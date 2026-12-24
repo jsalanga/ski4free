@@ -37,4 +37,5 @@ export type RideEvent =
   | { type: 'railOn'; kind: 'rail' | 'box' | 'log' } | { type: 'railOff'; time: number; side: number; kind: 'rail' | 'box' | 'log' } // side: 0 straight along it, 1 across it
   | { type: 'offCourse' } | { type: 'reset' }
   | { type: 'shortcut'; drop: number }
-  | { type: 'finish' };
+  | { type: 'finish' }
+  | { type: 'bottom' }; // Free Ride: reached the end of the run, nothing is over

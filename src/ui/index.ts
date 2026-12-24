@@ -1,5 +1,5 @@
 import './ui.css';
-import type { CourseInfo, CreateUI, Medal, RunResult, Screen, Settings } from '../core/contracts';
+import type { CourseInfo, CreateUI, Medal, RunResult, Screen, Settings, Mode } from '../core/contracts';
 import type { Discipline } from '../core/types';
 import { ICON, MEDAL_NAME, RATINGS, drawMap, medalIcon, profileSvg, ratingIcon } from './art';
 import { Hud, fmtInt, fmtTime } from './hud';
@@ -16,6 +16,7 @@ const HOWTO: [string, string, string, string][] = [
   ['Jump: hold to charge, release to pop', 'Space', 'A', 'Jump button'],
   ['Grabs, in the air', 'J K L', 'X Y B', 'Grab buttons'],
   ['Flips: press after takeoff', 'W and S', 'Left stick up and down', 'Flip buttons'],
+  ['Grind: jump at a rail or log', 'A D to turn, Space to pop off', 'Left stick, A', 'Drag to turn, Jump to pop off'],
   ['Restart and pause', 'R, and Esc or P', 'Back and Start', 'Icons at the top'],
 ];
 
@@ -33,7 +34,8 @@ export const createUI: CreateUI = (root, host) => {
   let sheet: Sheet | null = null;
   let sheetFrom: HTMLElement | null = null;
   let courseId = '';
-  let discipline: Discipline = 'ski';
+  let discipline: Discipline = host.last?.discipline === 'board' ? 'board' : 'ski';
+  let mode: Mode = host.last?.mode ?? 'score';
   let loadF = 0, loadLabel = 'Loading';
   let result: RunResult | null = null;
   let resultAt = 0;
@@ -56,7 +58,7 @@ export const createUI: CreateUI = (root, host) => {
   function syncLayers() {
     const riding = screen === 'ride';
     el.dataset.screen = screen;
-    hud.el.hidden = !(riding || screen === 'paused');
+    hud.el.hidden = !(riding || screen === 'paused' || screen === 'bottom');
     hud.touchEl.hidden = !(riding && touchWanted);
     el.classList.toggle('has-touch', touchWanted);
   }
@@ -89,6 +91,20 @@ export const createUI: CreateUI = (root, host) => {
     ${btn('install', 'Install app', 'ghost install', installPrompt ? '' : 'hidden')}
     <p class="fine">Unofficial game. Not affiliated with Mammoth Mountain.</p>
   </div></section>`;
+
+  const MODES: Record<Mode, [string, string, string]> = {
+    free: ['Free Ride', 'The whole mountain, no score and no clock.', 'var(--cyan)'],
+    score: ['Score Run', 'Tricks, combos and medals from top to bottom.', 'var(--sun)'],
+    classic: ['Classic Ski Free', 'An endless mountain. Something is hungry.', 'var(--coral)'],
+  };
+  const modeHtml = () => `<section class="scr mode" aria-label="Choose how to ride">
+  <div class="slab"><header>${backBtn()}<h2>How do you want to ride?</h2></header>
+    <nav class="modes">${host.modes.map(m => `<button type="button" data-act="mode-${m}" style="--c:${MODES[m][2]}" ${m === (host.modes.includes(mode) ? mode : 'score') ? 'data-first' : ''}><b>${MODES[m][0]}</b><small>${MODES[m][1]}</small></button>`).join('')}</nav>
+  </div></section>`;
+
+  const bottomHtml = () => `<section class="scr bottom" aria-label="Bottom of the run"><div class="card">
+  <h2>That's ${esc(course()?.name ?? 'the run')}</h2>
+  <nav>${btn('resume', 'Keep going', 'primary', 'data-first')}${btn('restart', 'Ride again')}${btn('another', 'Pick another run')}</nav></div></section>`;
 
   const mountainHtml = () => `<section class="scr mountain" aria-label="Choose a mountain">
   <div class="slab">
@@ -131,7 +147,7 @@ export const createUI: CreateUI = (root, host) => {
     <div class="facts"><figure class="map"><canvas width="512" height="512" role="img" aria-label="Relief map with ${esc(c.name)} highlighted"></canvas><figcaption>N ↑</figcaption></figure>
       <dl>${stat('Length', dist(c.length))}${stat('Drop', height(c.drop))}${stat('Average slope', Math.round(c.avgDeg) + '°')}${stat('Steepest', Math.round(c.maxDeg) + '°')}</dl></div>
     <div class="profile">${profileSvg(c)}<p><span>Start</span><span>Finish</span></p></div>
-    <div class="best"><span class="lbl">Your best</span>${bestRow(c)}</div>`;
+    ${mode === 'free' ? '' : `<div class="best"><span class="lbl">Your best</span>${bestRow(c)}</div>`}`;
     drawMap(body.querySelector('canvas')!, host, c.id);
     body.scrollTop = 0;
   }
@@ -141,7 +157,7 @@ export const createUI: CreateUI = (root, host) => {
   }
 
   const gearHtml = () => `<section class="scr gear" aria-label="Choose your gear">
-  <header>${backBtn()}<div><h2>Choose your gear</h2><p>${esc(course()?.name ?? '')}</p></div></header>
+  <header>${backBtn()}<div><h2>Choose your gear</h2><p>${esc(mode === 'classic' ? MODES.classic[0] : course()?.name ?? '')}</p></div></header>
   <div class="choices">
     <button type="button" class="choice" data-act="ride-ski" ${discipline === 'ski' ? 'data-first' : ''}>${ICON.ski}<span><b>Skis</b><small>Turn quicker and stay steadier.</small></span></button>
     <button type="button" class="choice alt" data-act="ride-board" ${discipline === 'board' ? 'data-first' : ''}>${ICON.board}<span><b>Snowboard</b><small>Carves deeper and spins faster.</small></span></button>
@@ -219,9 +235,9 @@ export const createUI: CreateUI = (root, host) => {
     applyMotion();
     if (s === 'ride') { if (was !== 'paused') hud.clear(); else hud.release(); }
     else hud.release();
-    if ((s === 'title' || s === 'mountain') && was !== 'loading') host.previewCourse(null);
-    if (s === 'course') { if (!host.mountain.courses.some(c => c.id === courseId)) courseId = host.mountain.courses[0]?.id ?? ''; if (courseId) host.previewCourse(courseId); }
-    view.innerHTML = s === 'loading' ? loadingHtml() : s === 'title' ? titleHtml() : s === 'mountain' ? mountainHtml() : s === 'course' ? courseHtml()
+    if ((s === 'title' || s === 'mode' || s === 'mountain') && was !== 'loading') host.previewCourse(null);
+    if (s === 'course') { const has = (id = '') => host.mountain.courses.some(c => c.id === id); if (!has(courseId)) courseId = has(host.last.course) ? host.last.course! : host.mountain.courses[0]?.id ?? ''; if (courseId) host.previewCourse(courseId); }
+    view.innerHTML = s === 'loading' ? loadingHtml() : s === 'title' ? titleHtml() : s === 'mode' ? modeHtml() : s === 'bottom' ? bottomHtml() : s === 'mountain' ? mountainHtml() : s === 'course' ? courseHtml()
       : s === 'gear' ? gearHtml() : s === 'paused' ? pausedHtml() : s === 'results' ? resultsHtml() : '';
     syncLayers();
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -232,16 +248,19 @@ export const createUI: CreateUI = (root, host) => {
 
   function back() {
     if (sheet) { host.sound('back'); closeSheet(); return; }
-    const to: Partial<Record<Screen, Screen>> = { mountain: 'title', course: 'mountain', gear: 'course' };
+    const to: Partial<Record<Screen, Screen>> = { mode: 'title', mountain: 'mode', course: 'mountain', gear: mode === 'classic' ? 'mode' : 'course' };
     if (to[screen]) { host.sound('back'); show(to[screen]!); }
-    else if (screen === 'paused') { host.sound('back'); host.resume(); }
+    else if (screen === 'paused' || screen === 'bottom') { host.sound('back'); host.resume(); }
     else if (screen === 'results') { host.sound('back'); toMenu(); }
   }
   function toMenu() { host.quitToMenu(); show('title'); }
-  function ride(d: Discipline) { discipline = d; hud.setDiscipline(d); host.sound('start'); host.startRun(course().id, d); }
+  function ride(d: Discipline) { discipline = d; hud.setDiscipline(d); host.sound('start'); host.startRun(mode === 'classic' ? 'classic' : course().id, d, mode); }
+  function pickMode(m: Mode) { mode = m; show(m === 'classic' ? 'gear' : 'mountain'); }
 
   const actions: Record<string, () => void> = {
-    start: () => show('mountain'),
+    start: () => show('mode'),
+    'mode-free': () => pickMode('free'), 'mode-score': () => pickMode('score'), 'mode-classic': () => pickMode('classic'),
+    another: () => { host.quitToMenu(); show('course'); },
     install: () => { void installPrompt?.prompt(); installPrompt = null; paintInstall(); focusFirst(view); },
     howto: () => openSheet('howto'), settings: () => openSheet('settings'), credits: () => openSheet('credits'),
     mountain: () => show('course'),
@@ -254,7 +273,7 @@ export const createUI: CreateUI = (root, host) => {
     next: () => {
       const list = host.mountain.courses, i = list.findIndex(c => c.id === result?.courseId);
       courseId = list[(i + 1) % list.length].id; discipline = result?.discipline ?? discipline;
-      hud.setDiscipline(discipline); host.startRun(courseId, discipline);
+      hud.setDiscipline(discipline); host.startRun(courseId, discipline, mode);
     },
   };
 
@@ -333,7 +352,7 @@ export const createUI: CreateUI = (root, host) => {
     el.classList.add('kb');
     const scope = sheet ? sheetEl : view;
     if (dir === 'back') back();
-    else if (dir === 'pause') { if (screen === 'paused') host.resume(); }
+    else if (dir === 'pause') { if (screen === 'paused' || screen === 'bottom') host.resume(); }
     else if (dir === 'accept') {
       if (screen === 'results' && performance.now() - resultAt < 500) return;
       const a = document.activeElement as HTMLElement | null;

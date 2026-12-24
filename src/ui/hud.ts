@@ -15,6 +15,7 @@ export const fmtTime = (s: number) => {
 const HUD_HTML = `
 <div class="hud-score"><span class="lbl">Score</span><b data-k="score">0</b>
   <div class="combo" data-k="combo" hidden><span data-k="pending">+0</span><em data-k="mult">×1</em><i><s data-k="timer"></s></i></div></div>
+<div class="hud-place"><b data-k="place"></b></div>
 <div class="hud-speed"><b data-k="speed">0</b><span data-k="unit">mph</span></div>
 <div class="hud-top"><div class="hud-time"><span class="lbl">Time</span><b data-k="time">0:00.0</b></div>
   <button type="button" class="hbtn" data-hud="restart" aria-label="Restart run" tabindex="-1">${ICON.restart}</button>
@@ -149,6 +150,8 @@ export class Hud {
     this.text('unit', metric ? 'km/h' : 'mph');
     this.text('score', fmtInt(h.score));
     this.text('time', fmtTime(h.time));
+    if (this.changed('mode', h.mode)) this.el.dataset.mode = h.mode;
+    if (h.mode === 'free') this.fade(h);
     const combo = h.pending > 0;
     this.show('combo', combo);
     if (combo) { this.text('pending', '+' + fmtInt(h.pending)); this.text('mult', '×' + Math.max(1, +h.multiplier.toFixed(1))); this.scale('timer', h.comboTime); }
@@ -166,6 +169,12 @@ export class Hud {
     const up = h.airborne && h.airTime > 0.15; if (up !== this.airborne) this.setAir(up);
   }
 
+  private calm = { v: 0, place: '', at: 0 };
+  /** Free Ride: speed and run name step back when neither is changing. */
+  private fade(h: HudState) {
+    this.text('place', h.place); const c = this.calm, now = performance.now(); if (Math.abs(h.speedKmh - c.v) > 9 || h.place !== c.place) { c.v = h.speedKmh; c.place = h.place; c.at = now; }
+    const quiet = now - c.at > 2600; if (this.changed('quiet', quiet)) this.el.classList.toggle('quiet', quiet);
+  }
   private later(el: HTMLElement, ms: number) { const id = window.setTimeout(() => { el.remove(); this.timers.delete(id); }, ms); this.timers.add(id); }
   /** Compact one-line popups, newest first. The large treatment is kept for big tricks and banked combos. */
   popup(p: TrickPopup) {

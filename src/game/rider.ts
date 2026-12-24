@@ -5,7 +5,7 @@ import { DISCIPLINE, TUNING as T } from './tuning';
 /** One straight stretch. Longer rails that bend are several joined by `next`; `on` marks every stretch but the first. */
 export interface Rail { ax: number; ay: number; az: number; bx: number; by: number; bz: number; kind?: 'rail' | 'box' | 'log'; next?: Rail; on?: boolean }
 export interface Obstacle { x: number; z: number; r: number }
-export interface RideWorld { field: Heightfield; trees: TreeField; course: CourseLine; rails: Rail[]; obstacles: Obstacle[]; groomed(x: number, z: number): number }
+export interface RideWorld { field: Heightfield; trees: TreeField; course: CourseLine; rails: Rail[]; obstacles: Obstacle[]; groomed(x: number, z: number): number; /** every tower and boulder on the mountain, for Free Ride */ all?: Obstacle[] }
 export type RideMode = 'ground' | 'air' | 'rail' | 'crash';
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -34,7 +34,10 @@ export class Rider {
   events: RideEvent[] = [];
   private cum: number[] = []; private coyote = 0; private jumpHeld = false; private flipReady = false; private carry = false; private passing = new Map<number, number>(); private nearSet = new Map<number, number>();
   private n2 = { x: 0, y: 1, z: 0 };
-  constructor(readonly w: RideWorld, readonly discipline: Discipline) {
+  /** Towers and boulders worth testing against. */
+  private near: Obstacle[] = [];
+  constructor(readonly w: RideWorld, readonly discipline: Discipline, readonly free = false) {
+    this.near = w.obstacles;
     let l = 0; const p = w.course.line; this.cum.push(0);
     for (let i = 1; i < p.length; i++) { l += Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]); this.cum.push(l); }
     this.placeAt(0);
@@ -93,7 +96,7 @@ export class Rider {
     else this.stepGround(inp, dt);
     this.speed = Math.hypot(this.vx, this.vy, this.vz);
     if (this.speed > this.topSpeed) this.topSpeed = this.speed;
-    if (!this.finished) { this.updateProgress(); this.bounds(inp, dt); if (this.mode !== 'crash') this.collide(); if (this.progress >= this.length - 6) { this.finished = true; this.emit({ type: 'finish' }); } }
+    if (!this.finished) { this.updateProgress(); this.bounds(inp, dt); if (this.mode !== 'crash') this.collide(); if (!this.free && this.progress >= this.length - 6) { this.finished = true; this.emit({ type: 'finish' }); } }
     this.jumpHeld = inp.jump;
   }
   /** Slope under the rider. Right before a lip it reads only the snow already ridden, so the lip throws you instead of flattening your path. */
@@ -239,7 +242,7 @@ export class Rider {
     const popOff = this.jumpHeld && !inp.jump && this.charge > 0;
     if (this.railT >= 1 || popOff || v < 1) { const spin = this.airSpin; this.rail = null; this.railCooldown = 0.3; this.offRail = 0.9; this.emit({ type: 'railOff', time: this.railTime, side: this.railSide / this.railTime, kind: r.kind ?? 'rail' }); if (popOff) this.pop(); else { this.takeOff(); this.vy += 0.8; } this.airSpin = spin; this.coyote = 0; }
   }
-  crash(reason: 'tree' | 'landing' | 'tower') { this.mode = 'crash'; this.crashT = T.crashTime; this.crashSpin = 0; this.rail = null; this.charge = 0; this.vx *= 0.55; this.vz *= 0.55; this.vy = Math.max(this.vy * 0.2, 2.2); this.emit({ type: 'crash', reason }); }
+  crash(reason: 'tree' | 'landing' | 'tower') { this.falls.push(this.time); this.mode = 'crash'; this.crashT = T.crashTime; this.crashSpin = 0; this.rail = null; this.charge = 0; this.vx *= 0.55; this.vz *= 0.55; this.vy = Math.max(this.vy * 0.2, 2.2); this.emit({ type: 'crash', reason }); }
   private stepCrash(dt: number) {
     this.crashT -= dt; this.vy -= T.airGravity * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt; this.crashSpin += this.speed * dt * 0.55;
     const h = this.w.field.height(this.x, this.z); if (this.y <= h) { this.y = h; if (this.vy < 0) this.vy *= -0.25; const k = Math.exp(-1.9 * dt); this.vx *= k; this.vz *= k; }
@@ -263,9 +266,19 @@ export class Rider {
     });
     // Only a tree you got past counts as a near miss
     if (this.passing.size) { if (this.mode === 'crash') this.passing.clear(); else for (const [i, d] of this.passing) if (Math.hypot(this.x - t.x[i], this.z - t.z[i]) > T.nearMiss) { this.passing.delete(i); this.nearSet.set(i, this.time); this.emit({ type: 'nearMiss', distance: d }); } }
-    if (alt < 9) for (const o of this.w.obstacles) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
+    if (alt < 9) for (const o of this.near) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
+  }
+  private roamT = 0; private bottomed = false; private falls: number[] = [];
+  /** Free Ride: the whole mountain is open. Only the edge of the map, or being truly stuck, puts you back. */
+  private roam(inp: RideInput, dt: number) {
+    if ((this.roamT -= dt) <= 0) { this.roamT = 0.5; if (Math.abs(this.lateral) > 30) this.updateProgress(true); this.near = (this.w.all ?? this.w.obstacles).filter(o => Math.abs(o.x - this.x) < 70 && Math.abs(o.z - this.z) < 70); }
+    const atEnd = this.progress > this.length - 6 && Math.abs(this.lateral) < this.halfWidth + 30; if (atEnd && !this.bottomed) { this.bottomed = true; this.emit({ type: 'bottom' }); } else if (this.progress < this.length - 80) this.bottomed = false;
+    const edge = this.w.field.half * this.w.field.s - 60; if (Math.abs(this.x) > edge || Math.abs(this.z) > edge) { this.recentre(); return; }
+    const a = this.anchor; if (Math.hypot(this.x - a.x, this.z - a.z) > 8 || this.mode === 'rail' || inp.brake > 0.3) { a.x = this.x; a.z = this.z; a.t = 0; } else a.t += dt;
+    if (a.t > T.stuckOn || this.falls.length >= 4 && this.time - this.falls[this.falls.length - 4] < 14) { a.t = 0; this.falls = []; if (this.bottomed) this.emit({ type: 'bottom' }); else this.recentre(); }
   }
   private bounds(inp: RideInput, dt: number) {
+    if (this.free) return this.roam(inp, dt);
     const main = Math.abs(this.lateral) - this.halfWidth - T.softEdge, over = this.trail ? Math.min(main, this.trail.off - 18) : main;
     const was = this.offCourse; this.offCourse = over > 0; if (this.offCourse && !was) this.emit({ type: 'offCourse' });
     if (over > 0 && this.mode !== 'crash') { const ln = this.ahead(20), dx = ln.x - this.x, dz = ln.z - this.z, l = Math.hypot(dx, dz) || 1, a = clamp(over / 12, 0, 1) * 7; this.vx += dx / l * a * dt; this.vz += dz / l * a * dt; if (this.mode === 'ground') this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1) * a * 0.16 * dt); }
@@ -283,7 +296,7 @@ export class Rider {
   }
   /** Puts the rider on the middle of the run, never further on than they got, clear of trees and towers and not facing up a jump. */
   recentre() {
-    const clear = (d: number) => { const s = this.lineAt(d); let ok = true; this.w.trees.near(s.x, s.z, 2.5, () => { ok = false; }); for (const o of this.w.obstacles) if (Math.hypot(o.x - s.x, o.z - s.z) < o.r + 2) ok = false; for (let q = 0; q < 10 && ok; q += 2) if (this.lineHeight(d + q + 2) > this.lineHeight(d + q) + 0.25) ok = false; return ok; };
+    const clear = (d: number) => { const s = this.lineAt(d); let ok = true; this.w.trees.near(s.x, s.z, 2.5, () => { ok = false; }); for (const o of this.w.all ?? this.w.obstacles) if (Math.hypot(o.x - s.x, o.z - s.z) < o.r + 2) ok = false; for (let q = 0; q < 10 && ok; q += 2) if (this.lineHeight(d + q + 2) > this.lineHeight(d + q) + 0.25) ok = false; return ok; };
     let d = this.progress; for (let b = 0; b <= 60; b += 4) if (this.progress - b >= 0 && clear(this.progress - b)) { d = this.progress - b; break; }
     this.placeAt(d, 6); this.switchStance = false; this.offCourse = false; this.grab = 0; this.airTime = 0; this.graceT = T.graceTime; this.anchor = { d: this.progress, x: this.x, z: this.z, t: 0 }; this.emit({ type: 'reset' });
   }

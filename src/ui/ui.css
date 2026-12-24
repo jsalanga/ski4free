@@ -70,6 +70,18 @@
 .fl .mtn-stats b{font-size:1.8em;font-style:italic;line-height:1.1;white-space:nowrap}
 .fl .soon{padding:1em 1.4em;border:2px dashed #8c9ac0;color:#c4cde4;font:italic 700 1.25em var(--cond);font-stretch:condensed;width:calc(100% - 1em)}
 
+/* mode, end of a free ride */
+.fl .mode .slab{width:max(27em,42vw);justify-content:flex-start}
+.fl .modes{display:flex;flex-direction:column;gap:.6em;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px 4px 4px 0}
+.fl .modes button{flex-shrink:0;display:block;text-align:left;width:calc(100% - 1em);padding:.75em 1.4em .8em;background:var(--navy2);box-shadow:inset .5em 0 0 var(--c);transition:transform .12s;clip-path:polygon(0 0,100% 0,calc(100% - 1em) 100%,0 100%)}
+.fl .modes button:hover,.fl .modes button:focus-visible{background:var(--snow);color:var(--navy);transform:translateX(.4em)}
+.fl .modes b{display:block;font:italic 900 2em/1.05 var(--cond);font-stretch:condensed}
+.fl .modes small{font-size:1em}
+.fl .bottom{pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding:0 var(--sr) calc(1.6em + var(--sb)) var(--sl)}
+.fl .bottom .card{pointer-events:auto;background:var(--navy);padding:1em 2em 1.2em;clip-path:polygon(1.2em 0,100% 0,calc(100% - 1.2em) 100%,0 100%);display:flex;flex-direction:column;align-items:center;gap:.7em;max-width:100%}
+.fl .bottom h2{font-size:1.7em}
+.fl .bottom nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.5em}
+
 /* course */
 .fl .course{display:flex;justify-content:space-between;gap:1em}
 .fl .rail{width:22em;max-width:32vw;display:flex;flex-direction:column;gap:.8em;padding:calc(1em + var(--st)) 0 calc(1em + var(--sb)) var(--sl);min-height:0;animation:fl-slide .3s both}
@@ -236,6 +248,13 @@
 .fl .charge i{display:block;height:.7em;background:#3a4a75;transform:skewX(-20deg)}
 .fl .charge s{background:var(--sun)}
 .fl .charge.full s{background:var(--coral)}
+
+.fl .hud-place{display:none;left:var(--sl);bottom:calc(6.6em + var(--sb));padding:.25em 1.8em .25em 1em;background:var(--navy);font:italic 800 1.35em var(--cond);font-stretch:condensed;clip-path:polygon(0 0,100% 0,calc(100% - .7em) 100%,0 100%);max-width:60%}
+.fl .hud[data-mode=free]>:is(.hud-score,.hud-course,.hud-pops,.hud-count),.fl .hud[data-mode=free] .hud-time{display:none}
+.fl .hud[data-mode=free] .hud-place{display:block;bottom:calc(5.4em + var(--sb))}
+.fl .hud[data-mode=free]>:is(.hud-place,.hud-speed){transition:opacity .5s}
+.fl .hud[data-mode=free].quiet>.hud-place{opacity:0}
+.fl .hud[data-mode=free].quiet>.hud-speed{opacity:.25}
 
 /* ---------- touch controls ---------- */
 .fl .touch{position:absolute;inset:0;touch-action:none;font-size:15px}

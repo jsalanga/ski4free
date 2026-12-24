@@ -1,6 +1,9 @@
 import type { Discipline, QualityTier, RideEvent } from './types';
 import type { CourseLine } from './types';
 
+/** Free Ride has no score, Score Run is points and medals, Classic is the endless chase. */
+export type Mode = 'free' | 'score' | 'classic';
+export interface LastPick { mode?: Mode; mountain?: string; course?: string; discipline?: Discipline }
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
 /** Official Mammoth five-step rating. */
 export type Rating = 'easiest' | 'slightly-difficult' | 'difficult' | 'very-difficult' | 'extremely-difficult';
@@ -9,7 +12,7 @@ export interface MountainInfo { id: string; name: string; region: string; summit
 export interface TrickPopup { label: string; points: number; kind: 'trick' | 'bonus' | 'bad' }
 export interface HudState {
   speedKmh: number; score: number; pending: number; multiplier: number; comboTime: number; // comboTime 1..0 remaining
-  progress: number; time: number; charge: number; airborne: boolean; airTime: number; offCourse: boolean; elevationM: number;
+  progress: number; time: number; charge: number; airborne: boolean; airTime: number; offCourse: boolean; elevationM: number; mode: Mode; place: string;
 }
 export interface RunResult { courseId: string; discipline: Discipline; score: number; time: number; medal: Medal; best: number; isBest: boolean; topSpeedKmh: number; airTime: number; bestCombo: number; crashes: number; nearMisses: number; bestTrick: string }
 export interface Settings { quality: QualityTier | 'auto'; music: number; sfx: number; muted: boolean; reduceMotion: boolean; units: 'mph' | 'kmh' }
@@ -25,12 +28,14 @@ export interface UIHost {
   saveSettings(s: Settings): void;
   /** Move the background camera to show a course on the live 3D mountain. null = title orbit. */
   previewCourse(courseId: string | null): void;
-  startRun(courseId: string, d: Discipline): void;
+  startRun(courseId: string, d: Discipline, mode: Mode): void;
+  /** Modes that can be picked, and what was picked last time. */
+  modes: Mode[]; last: LastPick;
   pause(): void; resume(): void; restart(): void; quitToMenu(): void;
   touch: TouchInput;            // UI writes, game reads every frame
   sound(name: 'hover' | 'select' | 'back' | 'start' | 'medal'): void;
 }
-export type Screen = 'loading' | 'title' | 'mountain' | 'course' | 'gear' | 'ride' | 'paused' | 'results';
+export type Screen = 'loading' | 'title' | 'mode' | 'mountain' | 'course' | 'gear' | 'ride' | 'paused' | 'bottom' | 'results';
 export interface GameUI {
   show(s: Screen): void; readonly screen: Screen;
   setLoading(f: number, label: string): void;
