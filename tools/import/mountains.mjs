@@ -22,6 +22,8 @@ const mammoth = {
   widths: id => id === 'easy-rider' ? [16, 24] : id === 'road-runner' ? [12, 22] : [16, 30],
   // Steep drops between two levels of the road: [leave at, rejoin at] in metres
   cuts: { 'road-runner': [[940, 1395], [1440, 1885]] },
+  // Courses, or stretches of them, that are roads cut into a hillside
+  roads: { 'road-runner': {}, climax: { soft: true } },
   rockBare: 1,
   trees: {
     target: 76000, ceiling: 3200,
@@ -36,7 +38,7 @@ const mammoth = {
 // Big Bear: 2130-2680 m, all below tree line. Jeffrey pine and white fir, smaller toward the dry, windy tops.
 const bigBear = {
   region: 'California, USA', base: 2300, osm: 'data-raw/bigbear/osm.json', attribution: ATTRIBUTION,
-  seam: null, cuts: {}, sigma: () => 10, widths: () => [14, 28],
+  seam: null, cuts: {}, roads: {}, sigma: () => 10, widths: () => [14, 28],
   // Bare dirt in the summer photos is under snow, so it says much less about rock than at Mammoth.
   rockBare: 0.4,
   trees: {
@@ -62,6 +64,7 @@ export const MOUNTAINS = {
     // Six Road, the cat track from the foot of The Wall to Miracle Mile. The mapped line cuts its corner across a
     // spur and climbs 7 m, so these points (local metres) follow the track in the aerial photo, downhill all the way.
     trace: { 1552342933: [[264, 189], [258, 180], [257, 165], [256, 150], [255, 127], [245, 115], [230, 108], [218, 100], [214, 83], [213, 63], [203, 40], [187, 20], [172, 2], [158, -19], [129, -60], [107, -93]] },
+    roads: { 'the-wall': { from: 340, to: 720 } },
     summit: { elevation: 8200 * 0.3048, within: 40, nearCourses: 250 },
     official: { summitFt: 8200, verticalFt: 1200 },
   },

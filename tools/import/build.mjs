@@ -115,13 +115,14 @@ log('snowpack done');
 // ---------- cut the groomed road into the hillside ----------
 // The survey data blurs the real road away, so rebuild its shape: flat bed, ridable bank uphill, small berm and fill downhill.
 const ROAD = { half: 7.5, reach: 44 };
-for (const c of courses.filter(c => c.id === 'road-runner' || c.id === 'climax')) {
-  const soft = c.id === 'climax'; // an expert face: only ease its worst side slope
+for (const c of courses.filter(c => CONFIG.roads[c.id])) {
+  // soft: an expert face, only ease its worst side slope. from/to: only that stretch (metres along) is a road.
+  const { soft, from, to } = CONFIG.roads[c.id], along = i => from === undefined ? 1 : smooth(from - 25, from + 25, i * 5) * (1 - smooth(to - 25, to + 25, i * 5));
   const P = c.points, n = P.length, at = (a, i) => a[clamp(i, 0, n - 1)], blur = (a, r) => a.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += at(a, i + k); return s / (2 * r + 1); });
   const norm = P.map((_, i) => { const a = at(P, i - 3), b = at(P, i + 3), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
   const y = blur(P.map(p => rawAt(snow, ...p)), 3), cross = blur(P.map((p, i) => { const [nx, nz] = norm[i]; return (rawAt(snow, p[0] + nx * 12, p[1] + nz * 12) - rawAt(snow, p[0] - nx * 12, p[1] - nz * 12)) / 24; }), 3);
   const ends = i => smooth(0, 14, i) * smooth(0, 14, n - 1 - i);
-  c.road = blur(cross.map((g, i) => (soft ? 0.65 * smooth(TAN(9), TAN(16), Math.abs(g)) : smooth(TAN(2.5), TAN(6), Math.abs(g))) * ends(i)), 5);
+  c.road = blur(cross.map((g, i) => (soft ? 0.65 * smooth(TAN(9), TAN(16), Math.abs(g)) : smooth(TAN(2.5), TAN(6), Math.abs(g))) * ends(i) * along(i)), 5);
   const best = new Float32Array(FN * FN).fill(1e9), next = new Float32Array(FN * FN); let cut = 0, fill = 0;
   stamp(P, ROAD.reach, FN, X0, 2, (k, d, s, t) => {
     if (d >= best[k]) return; best[k] = d; const lerp = a => a[s] * (1 - t) + a[s + 1] * t, st = lerp(c.road), yc = lerp(y), g = lerp(cross), h = snow[k];
