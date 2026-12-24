@@ -1,5 +1,5 @@
 import type { Heightfield, TreeField } from '../core/heightfield';
-import type { CourseLine, Discipline, RideEvent, RideInput } from '../core/types';
+import type { CourseLine, Discipline, RideEvent, RideInput, Shortcut } from '../core/types';
 import { DISCIPLINE, TUNING as T } from './tuning';
 
 export interface Rail { ax: number; ay: number; az: number; bx: number; by: number; bz: number }
@@ -54,6 +54,13 @@ export class Rider {
     this.updateProgress(true);
   }
   private emit(e: RideEvent) { this.events.push(e); }
+  /** The shortcut being ridden: nearest point, distance from it, and whether it is closer than the course itself. */
+  private trail: { q: Shortcut; at: number; off: number; on: boolean } | null = null;
+  /** A point `m` metres on, along the shortcut while on one, for recovery and for the pull back to the course. */
+  private ahead(m: number): { x: number; z: number } {
+    const t = this.trail; if (!t?.on) return this.lineAt(this.progress + m);
+    const p = t.q.pts; let i = t.at, left = m; while (i < p.length - 1 && left > 0) { left -= Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); i++; } return left > 0 ? this.lineAt(t.q.to + left) : { x: p[i][0], z: p[i][1] };
+  }
   private updateProgress(full = false) {
     const p = this.w.course.line, c = this.cum; let best = 1e9, bi = this.seg, bf = 0, side = 0, jumped = 0;
     const a = full ? 0 : Math.max(0, this.seg - 6), b = full ? p.length - 1 : Math.min(p.length - 1, this.seg + 14);
@@ -63,13 +70,14 @@ export class Rider {
       if (d < best) { best = d; bi = i; bf = f; side = Math.sign(ex * dz - ez * dx); }
     }
     // On a shortcut, pick the course up again on the lower level as soon as that is the closer one
-    this.cut = false;
+    const held = this.trail; this.trail = null; this.cut = false;
     for (const q of this.w.course.cuts ?? []) {
-      if (full || this.progress < q.from - 20 || this.progress > q.to) continue; let near = 1e9; for (const [x, z] of q.pts) near = Math.min(near, (x - this.x) ** 2 + (z - this.z) ** 2); if (near > 324) continue; this.cut = true;
+      if (full || this.progress < q.from - 20 || this.progress > q.to) continue; let near = 1e9, at = 0; for (let i = 0; i < q.pts.length; i++) { const e = (q.pts[i][0] - this.x) ** 2 + (q.pts[i][1] - this.z) ** 2; if (e < near) { near = e; at = i; } }
+      if (near > (held?.q === q ? 3600 : 324)) continue; this.cut = true; this.trail = { q, at, off: Math.sqrt(near), on: near < best };
       let m = 0; while (m < c.length - 2 && c[m + 1] < q.to - 60) m++;
-      for (let i = m; i < Math.min(p.length - 1, m + 26); i++) { if (i <= bi + 14) continue; const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][2] - p[i][2], f = clamp(((this.x - p[i][0]) * dx + (this.z - p[i][2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = this.x - p[i][0] - dx * f, ez = this.z - p[i][2] - dz * f, d = ex * ex + ez * ez; if (d < best && d < 900) { best = d; bi = i; bf = f; side = Math.sign(ex * dz - ez * dx); jumped = q.drop; } }
+      for (let i = m; i < Math.min(p.length - 1, m + 44); i++) { if (i <= bi + 14) continue; const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][2] - p[i][2], f = clamp(((this.x - p[i][0]) * dx + (this.z - p[i][2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = this.x - p[i][0] - dx * f, ez = this.z - p[i][2] - dz * f, d = ex * ex + ez * ez; if (d < best && d < 900) { best = d; bi = i; bf = f; side = Math.sign(ex * dz - ez * dx); jumped = q.drop; } }
     }
-    if (jumped) this.emit({ type: 'shortcut', drop: jumped });
+    if (jumped) { this.trail = null; this.cut = false; } if (jumped) this.emit({ type: 'shortcut', drop: jumped });
     this.seg = bi; this.progress = c[bi] + (c[bi + 1] - c[bi]) * bf; this.lateral = Math.sqrt(best) * (side || 1); this.halfWidth = p[bi][3];
   }
   step(inp: RideInput) { this.carry = inp.tuck >= 0.3 || inp.brake >= 0.3;
@@ -214,7 +222,7 @@ export class Rider {
     const h = this.w.field.height(this.x, this.z); if (this.y <= h) { this.y = h; if (this.vy < 0) this.vy *= -0.25; const k = Math.exp(-1.9 * dt); this.vx *= k; this.vz *= k; }
     this.w.trees.near(this.x, this.z, 1.4, i => { const dx = this.x - this.w.trees.x[i], dz = this.z - this.w.trees.z[i], l = Math.hypot(dx, dz) || 1; this.x = this.w.trees.x[i] + dx / l * 1.45; this.z = this.w.trees.z[i] + dz / l * 1.45; });
     if (this.crashT <= 0) {
-      const ln = this.lineAt(this.progress + 14); this.yaw = Math.atan2(ln.x - this.x, ln.z - this.z); const s = 5; this.vx = Math.sin(this.yaw) * s; this.vz = Math.cos(this.yaw) * s; this.vy = 0;
+      const ln = this.ahead(14); this.yaw = Math.atan2(ln.x - this.x, ln.z - this.z); const s = 5; this.vx = Math.sin(this.yaw) * s; this.vz = Math.cos(this.yaw) * s; this.vy = 0;
       this.mode = 'ground'; this.y = h; this.graceT = T.graceTime; this.airFlip = 0; this.airSpin = 0; this.yawRate = 0; this.switchStance = false; this.emit({ type: 'recover' });
     }
   }
@@ -235,9 +243,9 @@ export class Rider {
     if (alt < 9) for (const o of this.w.obstacles) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
   }
   private bounds(dt: number) {
-    const over = Math.abs(this.lateral) - this.halfWidth - T.softEdge - (this.cut ? 1e3 : 0);
+    const main = Math.abs(this.lateral) - this.halfWidth - T.softEdge, over = this.trail ? Math.min(main, this.trail.off - 18) : main;
     const was = this.offCourse; this.offCourse = over > 0; if (this.offCourse && !was) this.emit({ type: 'offCourse' });
-    if (over > 0 && this.mode !== 'crash') { const ln = this.lineAt(this.progress + 20), dx = ln.x - this.x, dz = ln.z - this.z, l = Math.hypot(dx, dz) || 1, a = clamp(over / 12, 0, 1) * 7; this.vx += dx / l * a * dt; this.vz += dz / l * a * dt; if (this.mode === 'ground') this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1) * a * 0.16 * dt); }
+    if (over > 0 && this.mode !== 'crash') { const ln = this.ahead(20), dx = ln.x - this.x, dz = ln.z - this.z, l = Math.hypot(dx, dz) || 1, a = clamp(over / 12, 0, 1) * 7; this.vx += dx / l * a * dt; this.vz += dz / l * a * dt; if (this.mode === 'ground') this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1) * a * 0.16 * dt); }
     if (over > T.hardEdge) { this.placeAt(this.progress, 6); this.graceT = T.graceTime; this.emit({ type: 'reset' }); }
   }
 }

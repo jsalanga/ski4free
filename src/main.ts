@@ -8,7 +8,7 @@ function fatal(message: string) {
   p.textContent = message; b.textContent = 'Reload'; b.onclick = () => location.reload(); d.append(p, b); document.body.append(d); b.focus();
 }
 let game: Game | null = null;
-registerPwa(() => game?.ui?.screen === 'ride');
+registerPwa(() => game?.ui?.screen === 'ride', () => !!game && game.state !== 'boot' && game.state !== 'menu');
 try {
   game = new Game(document.getElementById('view') as HTMLCanvasElement, document.getElementById('ui')!); (window as any).__game = game; game.onFatal = fatal;
   game.boot().catch(e => { console.error(e); const net = /fetch|network|load|http/i.test(String(e?.message)); fatal(net ? 'The mountain could not load. Check your connection, then reload.' : 'This browser could not start the 3D graphics. Try updating it, or turn on hardware acceleration in its settings.'); });

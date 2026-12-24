@@ -54,9 +54,11 @@ export class Terrain {
     const gr = texture(this.groomTex, uvC(p)); return snowSurface(p, s.x, s.y, s.z, s.w, c, shadowNode, gr);
   }
   /** Same snow as the terrain for park features, using the feature's own geometric normal. */
+  private featureMat: THREE.MeshBasicNodeMaterial | null = null;
   featureMaterial(shadowNode: any) {
+    if (this.featureMat) return this.featureMat;
     const m = new THREE.MeshBasicNodeMaterial(), n = this.a.field.n, p = positionWorld, uv = p.xz.div(2).add(n / 2 + 0.5).div(n), s = texture(this.surfTex, uv), g = N.normalWorld, uc = p.xz.div(4).add(512.5).div(1024);
-    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, texture(this.groomTex, uc)); return m;
+    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, texture(this.groomTex, uc)); return this.featureMat = m;
   }
   /** Stores metres across the active course so corduroy follows the run. R = lateral distance, G = groomed amount. */
   setCourse(line: [number, number, number, number][]) {

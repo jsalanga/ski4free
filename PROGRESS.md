@@ -67,7 +67,10 @@ All the work is committed; what's missing is a separate restore point for phases
 | 3 Road Runner | done: 99.9% of the road under 4 degrees side to side, two shortcuts |
 | 4 South Park | done: eighth course, 1.3 km, 289 m drop. It ends early because the real park runs past the detailed terrain |
 | 5 New riders | models and pose sheets made in Blender, waiting for approval; not in the game |
-| 6 Final checks | not started: frame rate on all eight courses, three screenshot reviews, code review |
+| 6 Final checks | partly done: frame rate over 60 fps average at 1440p Ultra on all eight courses, code review done and all 8 findings fixed, first of three screenshot reviews done. The other two wait for the new riders |
 
 Published at https://jsalanga.github.io/ski4free/. Every push to main is tested, built and deployed. Players are asked to reload when a new build is ready, never during a run.
 Medal scores come from scripted riders and need tuning from real play.
+
+Update checks: `node tools/check/update.mjs` (stale host, two updates at once, two tabs). Memory check: `node tools/check/leak.mjs`.
+Known and not fixed: a lift tower close to a jump on Saddle Bowl, trees crowding the rider on some results screens, soft close-up rock and tree textures, speckled shadow edges.
