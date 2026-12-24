@@ -4,6 +4,7 @@ import type { Heightfield } from '../core/heightfield';
 import type { Rider } from '../game/rider';
 import { cel, env, haze, noise } from './env';
 import { box, capsule, ellipsoid, meshSdf, subtract, union, type Sdf, type V3 } from './sdf';
+import { HeroPose, type HeroAsset } from './hero';
 import { settle } from './settle';
 import { N } from './tsl';
 const { attribute, positionLocal, normalLocal, normalWorld, positionWorld, cameraPosition, vec2, vec3, float, mix, smoothstep, step, abs, uniform, normalize, dot, max, pow, reflect, varying, sin } = N;
@@ -45,9 +46,33 @@ export class RiderModel {
   private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private crouch = 0.3; private land = 0; private lean = 0; private look = 0; private flipQ = new THREE.Quaternion(); private wasSwitch = false; private stanceYaw = 0; private airB = 0; private t = 0; private grabB = 0; private lastGrab = 1;
   private scarf: { p: THREE.Vector3[]; o: THREE.Vector3[] } = { p: [], o: [] }; private scarfGeo!: THREE.BufferGeometry; readonly scarfMesh: THREE.Mesh;
   readonly footL = new THREE.Vector3(); readonly footR = new THREE.Vector3();
-  constructor(readonly disc: Discipline, shadowNode: any, readonly fit: Outfit = OUTFITS[disc]) {
+  constructor(readonly disc: Discipline, shadowNode: any, readonly fit: Outfit = OUTFITS[disc], hero?: HeroAsset) {
     const inkM = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }), camD = positionWorld.sub(cameraPosition).length();
     this.ink = inkM; inkM.positionNode = positionLocal.add(normalLocal.mul(this.outlineW).mul(smoothstep(0, 14, camD).mul(1.6).add(0.55))); inkM.colorNode = haze(vec3(0.028, 0.022, 0.06));
+    if (hero) this.buildHero(hero, shadowNode); else this.buildBody(shadowNode);
+    for (const k in J) { this.pose[k] = v(J[k]); this.smooth[k] = v(J[k]); }
+    this.buildGear(shadowNode); this.root.add(this.body); this.scarfMesh = this.buildScarf(shadowNode);
+  }
+  private hero: HeroPose | null = null;
+  /** The Blender riders: colours are baked per vertex; shading, outline and gear are the game's own. */
+  private buildHero(a: HeroAsset, sh: any) {
+    this.hero = new HeroPose(a, this.disc); this.outlineW.value = 0.0065; for (let i = 0; i < a.joints.length; i++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.bones.push(b); this.body.add(b); } const skel = new THREE.Skeleton(this.bones, a.inverse);
+    // Deep bends stretch the cloth, and its skinned normals lag behind the real surface: rim light only where the two agree
+    const eye = normalize(cameraPosition.sub(positionWorld)), face = normalize(N.cross(N.dFdx(positionWorld), N.dFdy(positionWorld))), edge = smoothstep(0.55, 0.9, dot(normalize(normalWorld), face.mul(N.sign(dot(face, eye)))));
+    for (const { name, geometry: g } of a.parts) {
+      let m: THREE.Material; if (name === 'lens') { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()), r = g.getAttribute('position').clone(); for (let i = 0; i < r.count; i++) r.setY(i, r.getY(i) - c.y + 1.64); g.setAttribute('rest', r); m = this.material('goggles', sh); } else { const q = new THREE.MeshBasicNodeMaterial(); q.colorNode = this.shade(varying(attribute('tint', g.getAttribute('tint').itemSize === 4 ? 'vec4' : 'vec3')).xyz, sh, edge.mul(name === 'skin' ? 0.3 : 0.55)); m = q; }
+      const mesh = new THREE.SkinnedMesh(g, m); mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; this.body.add(mesh); if (name !== 'lens' && name !== 'strap') { const o = new THREE.SkinnedMesh(g, this.ink); o.bind(skel, new THREE.Matrix4()); o.frustumCulled = false; this.body.add(o); }
+    }
+  }
+  /** Gear height under the boots of the new riders. */
+  private driveHero(r: Rider, dt: number, roll: number) {
+    const board = this.disc === 'board', th = board ? 0.026 : 0.024, h = this.hero!.update(r, dt, this.t, this.land, this.lean, roll, th, this.bones), s = this.smooth, y = tmpA.set(0, 1, 0).clone(); s.neck.copy(h.neck); this.bodyF.copy(h.back).negate(); s.anL.copy(h.ankle.L); s.anR.copy(h.ankle.R); s.haL.copy(h.hand.L); s.haR.copy(h.hand.R);
+    if (board) { const g = this.gear[0]; g.quaternion.copy(h.board); g.position.copy(h.boardAt).add(new THREE.Vector3(0, -th + 0.002, 0).applyQuaternion(h.board)); }
+    else (['L', 'R'] as const).forEach((S, i) => { const g = this.gear[i]; g.quaternion.copy(h.sole[S]); g.position.copy(h.ankle[S]).add(new THREE.Vector3(0, -this.ankle - th + 0.002, 0.045).applyQuaternion(h.sole[S])); const p = this.poles[i]; p.position.copy(h.hand[S]); p.quaternion.setFromUnitVectors(y, h.stick[S].clone().negate()); });
+  }
+  private ankle = 0.118;
+  private buildBody(shadowNode: any) {
+    const inkM = this.ink;
     for (const [, a, b] of BONES) { const m = new THREE.Matrix4(); frame(v(J[a]), v(J[b]), new THREE.Vector3(0, 0, 1), m); this.rest.push(m.clone().invert()); const bn = new THREE.Bone(); bn.matrixAutoUpdate = false; this.bones.push(bn); this.body.add(bn); }
     const skel = new THREE.Skeleton(this.bones, BONES.map(() => new THREE.Matrix4())); for (let i = 0; i < BONES.length; i++) skel.boneInverses[i].copy(this.rest[i]);
     const P = parts();
@@ -58,8 +83,6 @@ export class RiderModel {
       const mesh = new THREE.SkinnedMesh(g, this.material(k, shadowNode)); mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; this.body.add(mesh);
       if (k !== 'goggles' && k !== 'strap') { const o = new THREE.SkinnedMesh(g, inkM); o.bind(skel, new THREE.Matrix4()); o.frustumCulled = false; this.body.add(o); }
     }
-    for (const k in J) { this.pose[k] = v(J[k]); this.smooth[k] = v(J[k]); }
-    this.buildGear(shadowNode); this.root.add(this.body); this.scarfMesh = this.buildScarf(shadowNode);
   }
   private shade(alb: any, sh: any, rim = 0.55) { const n = normalize(normalWorld); return haze(cel(alb, n, this.vis.mul(sh), rim, 0.03)); }
   private material(k: string, sh: any) {
@@ -93,7 +116,7 @@ export class RiderModel {
   private flipShow = 0;
   /** Back to a neutral stance, so nothing from the last run shows in the next one. */
   reset() {
-    for (const k in J) { this.pose[k].set(...J[k]); this.smooth[k].set(...J[k]); } this.up.set(0, 1, 0); this.crouch = 0.3; this.land = this.lean = this.airB = this.grabB = this.flipShow = this.stanceYaw = 0; this.lastGrab = 1; this.wasSwitch = false;
+    for (const k in J) { this.pose[k].set(...J[k]); this.smooth[k].set(...J[k]); } this.up.set(0, 1, 0); this.crouch = 0.3; this.land = this.lean = this.airB = this.grabB = this.flipShow = this.stanceYaw = 0; this.lastGrab = 1; this.wasSwitch = false; this.hero?.reset();
     for (const p of this.scarf.p) p.set(0, -999, 0);
   }
   onLand(impact: number) { this.land = Math.min(1, 0.25 + impact / 16); }
@@ -112,6 +135,7 @@ export class RiderModel {
     const roll = this.lean * (board ? 0.72 : 0.58) * (1 - this.airB * 0.6), slide = r.mode === 'ground' ? r.brake * (board ? 1.25 : 0.0) : 0, pivot = 0.85;
     this.q.setFromAxisAngle(tmpA.set(0, 0, 1), roll); this.flipQ.setFromAxisAngle(tmpA.set(1, 0, 0), this.flipShow); const yq = new THREE.Quaternion().setFromAxisAngle(tmpA.set(0, 1, 0), this.stanceYaw + slide); this.body.quaternion.copy(this.q).multiply(this.flipQ).multiply(yq);
     const lift = new THREE.Vector3(0, pivot, 0).applyQuaternion(this.flipQ); this.body.position.set(0, pivot - lift.y + 0.0, -lift.z); if (Math.abs(roll) > 0.01 && r.mode === 'ground') this.body.position.y += Math.abs(Math.sin(roll)) * (board ? 0.1 : 0.05);
+    if (this.hero) { this.driveHero(r, dt, roll); this.root.updateMatrixWorld(true); this.footL.copy(this.smooth.anL).applyMatrix4(this.body.matrixWorld); this.footR.copy(this.smooth.anR).applyMatrix4(this.body.matrixWorld); this.updateScarf(dt, r); return; }
     if (board) this.poseBoard(r, cr, sp, crash); else this.poseSki(r, cr, sp, crash);
     // Smooth, then drive bones
     const k = K(crash ? 14 : 20); for (const j in this.pose) this.smooth[j].lerp(this.pose[j], k); const s = this.smooth, fwd = this.bodyF, M = new THREE.Matrix4();

@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs'; import { launch } from './browser.mjs';
 const out = process.argv[2] ?? 'shots/session'; mkdirSync(out, { recursive: true });
 const b = await launch(), p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = []; p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push(e.message)); await p.routeWebSocket(/.*/, () => {});
-await p.goto('http://localhost:5199/?quality=ultra'); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
+await p.goto('http://localhost:5199/?quality=ultra&' + (process.env.Q ?? '')); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
 let k = 0; for (const [c, d] of [['south-park', 'board'], ['broadway', 'ski'], ['climax', 'board']]) { k++;
   await p.evaluate(([c, d]) => { const g = __game; g.manual = true; g.start(c, d, { tricks: true }); }, [c, d]);
   // `until`: advance without drawing to the n-th landing plus `after` seconds, or to the results

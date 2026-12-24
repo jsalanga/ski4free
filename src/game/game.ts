@@ -8,6 +8,7 @@ import { Engine } from '../render/engine';
 import { applyPreset, env, PRESETS } from '../render/env';
 import { buildFlakes, Powder, RideEffects } from '../render/effects';
 import { buildCourseProps, Lifts, propMaterial } from '../render/props';
+import { loadHero } from '../render/hero';
 import { RiderModel } from '../render/riderModel';
 import { buildRocks } from '../render/rocks';
 import { rockField } from './rocks';
@@ -52,7 +53,9 @@ export class Game {
     const e = this.engine, S = e.scene; applyPreset(PRESETS.morning); this.terrain = new Terrain(a, e.shadowNode); this.terrain.lodScale = e.cfg.lod; S.add(this.terrain.group); this.ui.setLoading(0.75, 'Planting the forest'); await tick();
     this.forest = new Forest(a, this.terrain.sunBaked, e.shadowNode); this.forest.ranges = [...e.cfg.trees]; S.add(this.forest.group); this.sky = buildSky(); S.add(this.sky); this.propMat = propMaterial(this.terrain.sunBaked, e.shadowNode); this.lifts = new Lifts(a, this.propMat); S.add(this.lifts.group); S.add(buildRocks(a, rockField(a), this.terrain.sunBaked, e.shadowNode, tier === 'mobile' ? 0.25 : tier === 'medium' ? 0.6 : 1));
     this.powder = new Powder(e.cfg.particles, a.field); S.add(this.powder.mesh); this.flakes = buildFlakes(e.cfg.flakes); S.add(this.flakes.mesh); this.ui.setLoading(0.85, 'Waxing the boards'); await tick();
-    for (const d of ['ski', 'board'] as const) { const m = new RiderModel(d, e.shadowNode); m.root.visible = m.scarfMesh.visible = false; S.add(m.root, m.scarfMesh); this.models.set(d, m); const f = new RideEffects(this.powder, a.field, d === 'board', this.terrain.sunBaked, e.cfg.trackLen); for (const t of f.tracks) { t.mesh.visible = false; S.add(t.mesh); } this.fxs.set(d, f); await tick(); }
+    // ?riders=new tries the Blender-made riders before they replace the current ones
+    const heroes = q.get('riders') === 'new' ? await Promise.all((['ski', 'board'] as const).map(d => loadHero(d, tier === 'mobile'))) : [];
+    for (const [i, d] of (['ski', 'board'] as const).entries()) { const m = new RiderModel(d, e.shadowNode, undefined, heroes[i]); m.root.visible = m.scarfMesh.visible = false; S.add(m.root, m.scarfMesh); this.models.set(d, m); const f = new RideEffects(this.powder, a.field, d === 'board', this.terrain.sunBaked, e.cfg.trackLen); for (const t of f.tracks) { t.mesh.visible = false; S.add(t.mesh); } this.fxs.set(d, f); await tick(); }
     this.ui.setLoading(0.93, 'Watching the sunrise'); await tick(); this.usePreset('easy-rider'); this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touched) { touched = true; this.ui.setTouchVisible(true); } }, true); addEventListener('keydown', () => { if (touched && !matchMedia('(pointer: coarse)').matches) { touched = false; this.ui.setTouchVisible(false); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && (this.state === 'ride' || this.state === 'count')) this.pause(); });
     this.input.onAny = () => this.audio.unlock(); this.input.onNav = d => { if (d === 'pause') { if (this.state === 'ride' || this.state === 'count') this.pause(); else if (this.state === 'paused') this.resume(); } else this.ui.nav(d); }; this.input.onRestart = () => this.restart();
     this.resize(); await this.prewarm(); this.toMenu(); this.frame(0.016); this.ui.setLoading(1, 'Ready'); await tick(); this.ui.show('title'); this.last = performance.now(); e.renderer.setAnimationLoop(() => { if (!this.manual) this.loop(); });
