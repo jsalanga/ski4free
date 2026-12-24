@@ -214,14 +214,14 @@
 .fl .msg.warn{background:var(--coral);color:var(--navy)}
 .fl .hud-pops{right:calc(.6em + var(--sr));top:20%;display:flex;flex-direction:column;align-items:flex-end;gap:.25em;max-width:40%}
 .fl .pop{display:flex;align-items:center;gap:.45em;max-width:100%;padding:.15em .6em;background:var(--navy);white-space:nowrap;transform-origin:right;animation:fl-pop 1.6s both;font-size:1em}
-.fl .pop:nth-child(n+2){font-size:.8em;filter:opacity(.65)}
+.fl .pop:nth-child(n+2):not(.bad){font-size:.84em}
 .fl .pop b{font-size:1.05em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-right:.15em}
 .fl .pop i{flex:none;font:700 .72em var(--body);padding:0 .4em;background:var(--snow);color:var(--navy)}
 .fl .pop i.sketchy{background:var(--coral)}
 .fl .pop span{flex:none;font:italic 800 .95em var(--cond);font-stretch:condensed;color:var(--sun)}
 .fl .pop.bonus{background:var(--cyan);color:var(--navy)}
-.fl .pop.bad{background:var(--coral);color:var(--navy)}
-.fl .pop.bonus span,.fl .pop.bad span{color:var(--navy)}
+.fl .pop.bad{background:#c8261c;color:#fff;animation-duration:2.2s;font-size:1.1em}
+.fl .pop.bonus span{color:var(--navy)}.fl .pop.bad span{color:#fff}
 .fl .pop.huge{background:var(--sun);color:var(--navy);box-shadow:-.25em .2em 0 var(--coral)}
 .fl .pop.huge b{font-size:1.5em}
 .fl .pop.huge span{color:var(--navy);font-size:1.3em}

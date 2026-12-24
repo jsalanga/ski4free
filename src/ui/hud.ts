@@ -172,7 +172,7 @@ export class Hud {
     if (p.points) add('span', (p.points > 0 ? '+' : '') + fmtInt(p.points));
     this.k.pops.prepend(d);
     while (this.k.pops.children.length > 3) this.k.pops.lastElementChild!.remove();
-    this.later(d, 1600);
+    this.later(d, p.kind === 'bad' ? 2200 : 1600);
   }
   message(text: string, kind: 'info' | 'warn' = 'info') {
     const d = document.createElement('div'); d.className = `msg ${kind}`; d.textContent = text;

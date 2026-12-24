@@ -50,5 +50,5 @@ export function flight(v: number, ang: number, h: number, to: number, slope: num
 /** A jump whose table ends where this arrival speed comes down, so a normal run lands on the downslope. */
 export function kicker(size: string, v: number, slope: number, d: number, lat: number, hip = false): Piece {
   const [deg, L, w] = SIZES[size], a = deg * Math.PI / 180, h = L * Math.tan(a) / POW, near = flight(v * 0.88, a, h, h * BACK, slope).x, far = flight(v * 1.22, a, h, h * 0.2, slope).x;
-  return { t: 'kicker', d, lat, h, L, w: hip ? w + 2 : w, table: Math.max(4, near * 0.94), land: Math.max(10, far - near + 5), side: hip ? 8 : 2.4, size };
+  return { t: 'kicker', d, lat, h, L, w: hip ? w + 2 : w, table: Math.max(4, near * 0.94), land: Math.max(10, far - near + 5), side: hip ? 8 : 3.6, size };
 }

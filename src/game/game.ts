@@ -109,7 +109,7 @@ export class Game {
   private lit(p: THREE.Vector3) { const f = this.assets.field, d = env.sunDir.value as THREE.Vector3; let l = 1; for (const s of [30, 80, 180, 400]) if (f.base(p.x + d.x * s, p.z + d.z * s) > p.y + 1 + d.y * s) { l = 0; break; } return l; }
   private onEvent(e: RideEvent) {
     const r = this.rider!; this.score!.handle(e, r); this.audio.event(e);
-    if (e.type === 'land') { this.model!.onLand(e.impact); if (e.impact > 2.5) this.fx!.burst(this.pos, r, Math.min(1, e.impact / 14)); this.chase.kick(Math.min(0.8, e.impact / 18)); } else if (e.type === 'crash') { this.fx!.burst(this.pos, r, 1); this.chase.kick(1); } else if (e.type === 'jump') this.fx!.burst(this.pos, r, 0.12); else if (e.type === 'reset') { this.ui.message('Back on course', 'info'); this.chase.snap(r, new THREE.Vector3(r.x, r.y, r.z), this.assets.field); this.copyPrev(); } else if (e.type === 'finish') { this.state = 'done'; this.doneT = 0; this.record(); }
+    if (e.type === 'land') { this.model!.onLand(e.impact); if (e.impact > 2.5) this.fx!.burst(this.pos, r, Math.min(1, e.impact / 14), true); this.chase.kick(Math.min(0.8, e.impact / 18)); } else if (e.type === 'crash') { this.fx!.burst(this.pos, r, 1); this.chase.kick(1); } else if (e.type === 'jump') this.fx!.burst(this.pos, r, 0.12); else if (e.type === 'reset') { this.ui.message('Back on course', 'info'); this.chase.snap(r, new THREE.Vector3(r.x, r.y, r.z), this.assets.field); this.copyPrev(); } else if (e.type === 'finish') { this.state = 'done'; this.doneT = 0; this.record(); }
   }
   private result = { medal: 'none' as Medal, isBest: false, old: 0 };
   /** Saves the score the moment the line is crossed, so a quick restart can't lose it. */
