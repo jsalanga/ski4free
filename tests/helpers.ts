@@ -5,8 +5,8 @@ import { Bot } from '../src/game/bot';
 import { buildCourse } from '../src/game/courses';
 import { Rider, type RideWorld } from '../src/game/rider';
 import { ScoreKeeper } from '../src/game/score';
-const D = 'public/mountains/mammoth/', buf = (f: string) => { const b = readFileSync(D + f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
-export const loadAssets = () => assemble(JSON.parse(readFileSync(D + 'mountain.json', 'utf8')), buf('height.bin'), buf('far.bin'), buf('cover.bin'), buf('trees.bin'));
+const buf = (f: string) => { const b = readFileSync('public/mountains/' + f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+export const loadAssets = (m = 'mammoth') => assemble(JSON.parse(readFileSync(`public/mountains/${m}/mountain.json`, 'utf8')), buf(`${m}/height.bin`), buf(`${m}/far.bin`), buf(`${m}/cover.bin`), buf(`${m}/trees.bin`));
 export function runBot(a: ReturnType<typeof loadAssets>, id: string, d: Discipline, tricks = false, max = 600) {
   const c = buildCourse(a, id), r = new Rider(c.world, d), s = new ScoreKeeper(d), b = new Bot({ tricks }), ev: Record<string, number> = {}; r.vx = Math.sin(r.yaw) * 5; r.vz = Math.cos(r.yaw) * 5; let slow = 0, maxSlow = 0, minGap = 0, maxLat = 0, airMax = 0; const crashes: number[] = [];
   while (!r.finished && r.time < max) { r.step(b.input(r)); s.update(r, 1 / 120); for (const e of r.events) { ev[e.type] = (ev[e.type] ?? 0) + 1; s.handle(e, r); if (e.type === 'crash') crashes.push(Math.round(r.progress)); if (e.type === 'land') airMax = Math.max(airMax, e.airTime); } r.events.length = 0; if (r.speed < 1.5 && r.mode !== 'crash') { slow += 1 / 120; maxSlow = Math.max(maxSlow, slow); } else slow = 0; minGap = Math.min(minGap, r.y - c.world.field.height(r.x, r.z)); maxLat = Math.max(maxLat, Math.abs(r.lateral) - r.halfWidth); if (!Number.isFinite(r.x + r.y + r.z + r.vx)) throw new Error('NaN position'); }

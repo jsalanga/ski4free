@@ -347,6 +347,8 @@
   .fl.has-touch .hud-speed{top:calc(9.2em + var(--st))}
 }
 @media (orientation:portrait) and (max-width:700px){
+  .fl .hud[data-mode=classic]>.hud-classic{font-size:.72em}
+  .fl .hud-notes:has(.msg.warn){bottom:calc(34% + var(--sb))}
   .fl{font-size:15px}
   .fl .slab,.fl .mountain .slab,.fl .paused .slab,.fl .results .slab{top:auto;width:100%;max-height:100%;justify-content:flex-start;padding:2.6em calc(1.2em + var(--sr)) calc(1em + var(--sb)) calc(1.2em + var(--sl));
     clip-path:polygon(0 1.8em,100% 0,100% 100%,0 100%);animation-name:fl-up}

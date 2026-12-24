@@ -7,7 +7,7 @@ import { boulder, rockMaterial } from './rocks';
 import { snowSurface } from './terrain';
 import { Forest } from './trees';
 import { N } from './tsl';
-const { attribute, positionGeometry, vec2, vec3, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, min, max, varying, uniform, length, Fn, step, mod } = N;
+const { abs, attribute, positionGeometry, vec2, vec3, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, min, max, varying, uniform, length, Fn, step, mod } = N;
 
 const GRID = 32, LEVELS = 5, MAXP = 1200, DEEP = 40;
 /** Copies a block of rows into a texture that is already on the GPU, without sending the rest again. */
@@ -21,7 +21,7 @@ function copyRows(renderer: any, src: THREE.DataTexture, dst: THREE.DataTexture,
 /** Snow for the live window. Same shading and B-spline as Terrain, read from textures used as rings along z. */
 export class EndlessTerrain {
   readonly group = new THREE.Group(); readonly heightTex: THREE.DataTexture; readonly surfTex: THREE.DataTexture; readonly coverTex: THREE.DataTexture; readonly groomTex: THREE.DataTexture; private strips: THREE.DataTexture[];
-  private geo = new THREE.InstancedBufferGeometry(); private inst: THREE.InstancedBufferAttribute; private camU = uniform(new THREE.Vector3()); private span = uniform(new THREE.Vector2(0, 100)); private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private m4 = new THREE.Matrix4(); private far: THREE.Mesh[] = []; private farGeo = new THREE.BufferGeometry(); private featureMat: THREE.MeshBasicNodeMaterial | null = null;
+  private geo = new THREE.InstancedBufferGeometry(); private inst: THREE.InstancedBufferAttribute; private camU = uniform(new THREE.Vector3()); private span = uniform(new THREE.Vector2(0, 100)); private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private m4 = new THREE.Matrix4(); private far: THREE.Mesh[] = []; private shape: Mountain | null = null; /** The run beyond the built snow, at its back and front end: middle of the valley (x) and how far it lies under the skyline sheet (y). */ private back = uniform(new THREE.Vector2()); private front = uniform(new THREE.Vector2()); private farGeo = new THREE.BufferGeometry(); private featureMat: THREE.MeshBasicNodeMaterial | null = null;
   /** Lowest and highest snow by ring slot and 100 m column, relative to the start of the chunk. */
   private range: Float32Array; sunBaked: (wp: any, withTrees?: boolean) => any;
   constructor(readonly world: EndlessWorld, private shadowNode: any, readonly lodScale: number) {
@@ -59,7 +59,8 @@ export class EndlessTerrain {
   sendAll() { for (const t of [this.heightTex, this.surfTex, this.coverTex, this.groomTex]) t.needsUpdate = true; }
   /** One of the four pieces of a chunk's upload. */
   send(renderer: any, c: Chunk, part: number) { const d = c.data, src = this.strips[part], dst = [this.heightTex, this.surfTex, this.coverTex, this.groomTex][part]; (src.image.data as any).set([d.height, d.surf, d.cover, d.groom][part]); copyRows(renderer, src, dst, c.slot * (part < 2 ? ROWS : CROWS)); }
-  show(z0: number, z1: number) { this.span.value.set(z0, z1); }
+  show(z0: number, z1: number) { if (this.span.value.x !== z0 || this.span.value.y !== z1) { this.valley(this.back.value, z0 + 40); this.valley(this.front.value, z1 - 40); } this.span.value.set(z0, z1); }
+  private valley(out: THREE.Vector2, z: number) { const m = this.shape; if (!m) return; const w = z + this.world.origin, x = m.at(w).x; out.set(x, Math.max(0, EndlessTerrain.relief(m, x, w) - m.height(x, w)) + 6); }
   update(cam: THREE.PerspectiveCamera) {
     this.camU.value.copy(cam.position); this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.m4, cam.coordinateSystem);
     const arr = this.inst.array as Float32Array, px = cam.position.x, pz = cam.position.z, { x: z0, y: z1 } = this.span.value, n = this.world.chunks, R = this.range; let c = 0;
@@ -83,13 +84,14 @@ export class EndlessTerrain {
     // Every noise scale here comes back to a whole number over a shift, and heights are taken from the falling plane
     const m = new THREE.MeshBasicNodeMaterial(), p = positionWorld, nn = normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0012)), rot = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6))), nf = mix(noise(p.xz.mul(0.002)), noise(rot.mul(0.003)), 0.5), up = p.y.add(p.z.mul(GRADE));
     const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.12, 0.26, steep.add(nf.z.sub(0.5).mul(0.08))), line = smoothstep(480, 220, up.add(nz.z.sub(0.5).mul(300))), forest = line.mul(smoothstep(0.06, 0.48, nz.x.mul(0.35).add(nz.z.mul(0.35)).add(nf.z.mul(0.3))).mul(0.8).add(0.2)).mul(mix(float(1), smoothstep(0.25, 0.6, mix(noise(p.xz.mul(0.006)).z, noise(rot.mul(0.009)).z, 0.5)).mul(0.45).add(0.55), smoothstep(5200, 2200, p.sub(cameraPosition).length()))).mul(float(1).sub(rock.mul(0.75)));
-    const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), env.sun.mul(env.sunPower), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit)); m.colorNode = haze(mix(mix(sn, rk, rock.mul(0.85)), fo, forest.mul(0.92)), p);
+    const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), env.sun.mul(env.sunPower), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit)); m.colorNode = haze(mix(mix(sn, rk, rock.mul(0.85)), fo, forest.mul(0.92).mul(smoothstep(30, 110, abs(p.x.sub(mix(this.back, this.front, step(this.span.x.add(this.span.y).mul(0.5), p.z)).x))))), p);
     // Sinks under the detailed snow wherever that covers it. The run starts some 140 m below this sheet
-    const w = N.modelWorldMatrix.mul(N.vec4(positionGeometry, 1)), inside = min(min(w.x.add(HALF_W), float(HALF_W).sub(w.x)), min(w.z.sub(this.span.x), this.span.y.sub(w.z))); m.positionNode = positionGeometry.sub(vec3(0, clamp(inside.mul(0.6), 0, 420).add(2), 0));
+    const w = N.modelWorldMatrix.mul(N.vec4(positionGeometry, 1)), end = mix(this.back, this.front, step(this.span.x.add(this.span.y).mul(0.5), w.z)), valley = float(1).sub(smoothstep(60, 470, abs(w.x.sub(end.x)))).mul(end.y), inside = min(min(w.x.add(HALF_W), float(HALF_W).sub(w.x)), min(w.z.sub(this.span.x), this.span.y.sub(w.z))); m.positionNode = positionGeometry.sub(vec3(0, max(clamp(inside.mul(0.6), 0, 420).add(2), valley), 0));
     for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(g, m); f.frustumCulled = false; this.far.push(f); this.group.add(f); }
   }
   /** Reshapes the skyline for a new mountain. */
   reshape(m: Mountain) {
+    this.shape = m; this.span.value.set(0, 0);
     const NX = 121, NZ = 101, S = 100, X0 = -6000, pos = this.farGeo.getAttribute('position') as THREE.BufferAttribute, nor = this.farGeo.getAttribute('normal') as THREE.BufferAttribute, rows = Array.from({ length: NZ }, () => new Float64Array(NX)); rows.forEach((r, j) => m.relief(j * S, X0, S, NX, r));
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const r = rows[j], a = rows[j ? j - 1 : NZ - 2], b = rows[j < NZ - 1 ? j + 1 : 1], dx = (r[Math.min(NX - 1, i + 1)] - r[Math.max(0, i - 1)]) / (2 * S), dz = (b[i] - a[i]) / (2 * S) - GRADE, l = 1 / Math.hypot(dx, dz, 1); pos.setXYZ(j * NX + i, X0 + i * S, r[i] - GRADE * j * S, j * S); nor.setXYZ(j * NX + i, -dx * l, l, -dz * l); }
     pos.needsUpdate = nor.needsUpdate = true;
@@ -138,6 +140,8 @@ export class EndlessView {
   }
   /** Shows the endless mountain. Hide the resort's terrain, forest, lifts, rocks and props yourself. */
   enter() { this.group.visible = true; this.snap = true; this.onShift({ dx: 0, dy: 0, dz: 0 }); }
+  /** Sends one chunk again behind the loading screen, so the first new snow doesn't cost a hitch on phones. */
+  warm() { const c = this.world.live[0]; if (c) for (let i = 0; i < 4; i++) this.terrain.send(this.renderer, c, i); this.cost.worst = 0; }
   /** Hides it and puts the shared shading values back as the resort needs them. */
   leave() { this.group.visible = false; env.valleyY.value = 250; env.ripple.value = 0; env.broad.value.set(0, 0); env.sky.value.set(0, 0); }
   /** Call once a frame after moving the camera, in place of terrain.update and forest.update. `ms` caps the streaming work. */

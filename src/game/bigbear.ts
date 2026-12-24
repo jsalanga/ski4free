@@ -11,7 +11,7 @@ export const SNOW_SUMMIT: MountainDef = {
     'miracle-mile': { name: 'Miracle Mile', tagline: 'A mile of rolling blue corduroy between the pines.', rating: 'more-difficult', conditions: 'Fresh groomers', preset: 'pines', medals: [6000, 20000, 50000], startSpeed: 7 },
     'westridge': { name: 'Westridge Park', tagline: 'The long freestyle run off the top. Jumps, rails, repeat.', rating: 'more-difficult', ratingNote: 'Freestyle terrain on the trail map', conditions: 'Park laps', preset: 'socal', medals: [9000, 31000, 78000], startSpeed: 7 },
     'log-chute': { name: 'Log Chute', tagline: 'Easygoing up top, then it tips over.', rating: 'most-difficult', ratingNote: 'The upper half is More difficult', conditions: 'Afternoon shade', preset: 'alpenglow', medals: [6000, 20000, 50000], startSpeed: 6 },
-    'the-wall': { name: 'The Wall', tagline: 'Exactly what it sounds like. Then Miracle Mile to calm down.', rating: 'expert', ratingNote: 'Joins Six Road and Miracle Mile, both More difficult', conditions: 'Cold snap', preset: 'cold', medals: [5000, 17000, 42000], startSpeed: 5 },
+    'the-wall': { name: 'The Wall', tagline: 'Exactly what it sounds like. Then Miracle Mile to calm down.', rating: 'expert', ratingNote: 'Joins Six Road and Miracle Mile, both More difficult', conditions: 'Cold snap', preset: 'cold', medals: [8000, 27000, 66000], startSpeed: 5 },
   },
 };
 export const BEAR_MOUNTAIN: MountainDef = {
@@ -29,7 +29,7 @@ export const BIG_BEAR_LAYOUTS: Record<string, Section[]> = {
   'miracle-mile': [{ from: 50, seq: 'rol kM hip | kL<+kM> who bend> | step kM log< hip> |' }],
   'westridge': [{ from: 60, seq: 'kM<+box> duo> kL | kL<+kM> kink< hip | long<+rail> kX who | down<+box> kL<+kM> bend> |' }],
   'log-chute': [{ from: 50, seq: 'log<+kM> hip log> | kL step | log rol> log< | lip kL<+kM> |' }],
-  'the-wall': [{ from: 34, seq: 'lip> step | kL<+kM> | rol hip who log< kL |' }],
+  'the-wall': [{ from: 34, seq: 'lip> step who lip< kM | rol kL<+kM> hip log< kL |' }],
   'easy-street': [{ from: 60, seq: 'who box<+kS> | rail> kM kS<+duo> | hip long< kM |' }],
   'park-run': [{ from: 60, seq: 'kL<+kM> duo<+box> kL | kink<+rail> hip kX | long<+down> kM who | bend> kL<+kM> |' }],
   'exhibition': [{ from: 45, seq: 'step kM lip< | kL<+kM> hip | duo> kL kink< | kX who long> |' }],

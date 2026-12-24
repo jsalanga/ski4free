@@ -3,6 +3,7 @@ import type { CourseInfo, MountainInfo, Rating } from '../core/contracts';
 import type { CourseLine } from '../core/types';
 import type { Obstacle, Rail, RideWorld } from './rider';
 import { kicker, profile, speedProfile, ss, type Piece } from './features';
+import { BEAR_MOUNTAIN, SNOW_SUMMIT } from './bigbear';
 import { LAYOUTS } from './layouts';
 import { rockField } from './rocks';
 
@@ -23,6 +24,7 @@ export interface MountainDef { id: string; name: string; region: string; summitF
 export const COURSE_ORDER = ['easy-rider', 'broadway', 'saddle-main-park', 'road-runner', 'cornice', 'hangmans', 'climax', 'south-park'];
 export const MOUNTAINS: MountainDef[] = [
   { id: 'mammoth', name: 'Mammoth Mountain', region: 'California', summitFt: 11053, verticalFt: 3100, preset: 'golden', order: COURSE_ORDER, defs: MAMMOTH },
+  SNOW_SUMMIT, BEAR_MOUNTAIN,
 ];
 export const courseDef = (id: string): CourseDef | undefined => MOUNTAINS.find(m => m.defs[id])?.defs[id];
 
