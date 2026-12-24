@@ -3,25 +3,46 @@
 | Phase | Status |
 |---|---|
 | 0 Foundation | done: WebGPU and WebGL 2 both run on this PC |
-| 1 Mountain | done: real terrain, 65,000 trees, 7 courses, ratings cross-checked; importer still polishing |
-| 2 Ride | done: scripted rider finishes all 7 courses on both disciplines |
-| 3 Look | in progress: review round 1 done |
-| 4 Tricks | built and unit tested, tuning left |
-| 5 Courses | built, tuning left |
-| 6 Game shell | menus, HUD and sound built, refining |
-| 7 Performance, mobile, PWA | support built, needs checking |
-| 8 Final pass | not started |
+| 1 Mountain | done: USGS terrain, 76,000 trees, 7 courses, ratings cross-checked |
+| 2 Ride | done: scripted rider finishes all 7 courses on skis and snowboard, with and without tricks |
+| 3 Look | done: 3 independent review rounds (scores below) |
+| 4 Tricks | done: spins, flips, grabs, rails, pipe, combos, medals |
+| 5 Courses | done: features, light and weather per course |
+| 6 Game shell | done: menus, HUD, sound, saves; full loop passes with no console errors |
+| 7 Performance, mobile, PWA | done: see measurements |
+| 8 Final pass | code review in progress |
+
+## Measurements (this PC, RTX 3070)
+Ultra at 2560x1440, resolution scaler off: 175 to 240 fps average on every course; lowest "1% low" 84 fps (Easy Rider, densest forest).
+Phone tier in emulation: 60 fps (capped). Not tested on a real phone.
+
+## Art review scores (out of 10)
+| Course | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| Easy Rider | 6.5 | 7 | 7.5 |
+| Broadway | 5 | 7.5 | 8 |
+| Saddle Bowl to Main Park | 6 | 6.5 | 7 |
+| Road Runner | 6 | 7.5 | 8 |
+| Cornice Bowl | 6 | 6.5 | 7 |
+| Hangman's Hollow | 3.5 | 5.5 | 6.5 |
+| Climax | - | 6 | 6.5 |
+
+Round 3's list was applied afterwards and has not been re-scored.
 
 ## Subagents used
-- `haiku-ratings-check` (Haiku): done
-- `sonnet-terrain-import` (Sonnet): first dataset delivered, polishing
-- `sonnet-audio` (Sonnet): done
-- `sonnet-menus-hud` (Sonnet): delivered, refining
+`haiku-ratings-check`, `sonnet-terrain-import`, `sonnet-audio`, `sonnet-menus-hud`, `opus-visual-critic`, `opus-code-reviewer`
 
 ## Decisions made during the build
 - "Fall Line" is a working title.
 - Climax was added as a bonus seventh course.
-- Ratings use the resort's official five-step scale, read from its interactive map data. The level names were matched by icon order, not a printed legend.
+- Ratings use the resort's official five-step scale, read from its interactive map data. Level names were matched by icon order, not a printed legend.
+- The sun is placed for looks on each course, not astronomically: these runs face north, so a true winter sun would never be in view.
+- The importer joined some mapped trails with computed gap sections of up to 287 m.
 
-## Blocked / open items
-- none
+## Known limits
+- Ground rock on very steep faces looks streaky at speed (Hangman's Hollow).
+- Sound was checked by measurement, not by ear.
+- Real phones, Safari, Firefox and physical gamepads are untested.
+
+## Checks
+`npm test`, `npm run build`, `npm run check:e2e` (menu loop, touch, offline), `node tools/check/fps.mjs`

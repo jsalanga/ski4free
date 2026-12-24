@@ -65,7 +65,7 @@ export const ramp = (l: any, soft: any = 0.05) => { const s = float(soft); retur
 /** Standard anime surface used by props, trees and the rider. */
 export const cel = (albedo: any, n: any, vis: any = 1, rim: any = 0.35, soft: any = 0.04) => {
   const l = dot(n, env.sunDir), t = ramp(l, soft).mul(vis), up = n.y.mul(0.5).add(0.5);
-  const amb = mix(env.shade.mul(0.62), env.bounce.mul(0.85), up), light = amb.add(env.sun.mul(env.sunPower).mul(t).mul(0.92));
+  const amb0 = mix(env.shade.mul(0.62), env.bounce.mul(0.85), up), amb = mix(amb0, vec3(dot(amb0, vec3(0.3, 0.5, 0.2))), 0.48).mul(1.12), light = amb.add(env.sun.mul(env.sunPower).mul(t).mul(0.92));
   const view = normalize(cameraPosition.sub(positionWorld)), fr = pow(float(1).sub(max(dot(n, view), 0)), 3.2);
   return albedo.mul(light).add(mix(env.skyLow, env.sun, vis).mul(smoothstep(0.35, 0.6, fr)).mul(rim).mul(l.mul(0.5).add(0.5)));
 };
