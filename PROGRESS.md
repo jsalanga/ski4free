@@ -1,5 +1,18 @@
 # Progress
 
+## Plan 3 (started 24 Dec 2026)
+| Phase | State |
+|---|---|
+| 1 Tuck toggle, switch riding | Code and tests done. Browser look pending |
+| 2 Real carving | Code and tests done. Browser look pending |
+| 3 Grinding | Code and tests done: 1,726 of 1,728 aimed jumps catch. Browser look pending |
+| 4 Mode menu, Free Ride | Code and tests done. Browser look pending |
+| 5 Classic Ski Free | Chase rules, camera and screens written. Endless mountain and yeti model in progress |
+| 6 Big Bear | Game can swap mountains. Terrain import in progress |
+| 7 Final checks | Not started |
+
+Browser checks, builds and Blender wait while the other project is using the PC (`tools/pc/ready.ps1`).
+
 | Phase | Status |
 |---|---|
 | 0 Foundation | done: WebGPU and WebGL 2 both run on this PC |
