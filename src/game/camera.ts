@@ -7,8 +7,20 @@ export class ChaseCamera {
   readonly cam: THREE.PerspectiveCamera; private yaw = 0; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private roll = 0; private fov = 62; private shake = 0; private vy = 0; private airB = 0; private t = 0; motion = 1; private aim = new THREE.Vector3();
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(62, aspect, 0.35, 60000); }
   kick(a: number) { this.shake = Math.min(1, this.shake + a); }
-  private low = 0;
-  snap(r: Rider, p: THREE.Vector3, f: Heightfield) { this.show = null; this.yaw = r.yaw; this.airB = 0; this.shake = 0; this.pos.set(p.x - Math.sin(r.yaw) * 6, p.y + 3, p.z - Math.cos(r.yaw) * 6); this.look.copy(p); this.vy = r.vy; for (let i = 0; i < 30; i++) this.update(r, p, f, 0.05); }
+  private low = 0; /** 0 behind the rider, 1 swung round in front, looking back up the hill. */ turned = 0; private run = 0;
+  /**
+   * The chase view, after the old game: ahead of the rider, pulled back and up. The rider sits about a third of the way down the screen,
+   * whatever is behind them shows above, and the hill still to come fills the rest, at least a second and a half of it.
+   */
+  private front(r: Rider, p: THREE.Vector3, field: Heightfield, slope: number, k: number) {
+    const v = r.speed, tall = this.cam.aspect < 1, D = Math.max(40, 2.1 * v + 6) * (tall ? 0.95 : 1), H = D * (tall ? 0.66 : 0.55), e = k * k * (3 - 2 * k), a = this.run + Math.PI * (1 - e), x0 = this.pos.x - p.x, z0 = this.pos.z - p.z, near = Math.hypot(x0, z0), d = near + (D - near) * e, sx = Math.sin(a), cz = Math.cos(a);
+    const x = p.x + sx * d, z = p.z + cz * d, hill = p.y + slope * d * e, y = Math.max((this.pos.y - p.y) * (1 - e) + p.y * (1 - e) + (hill + H) * e, field.height(x, z) + 1.5 + 7 * e);
+    this.cam.position.set(x, y, z); const fov = (tall ? 62 : 50), dx = p.x - x, dy = p.y + 1 - y, dz = p.z - z, h = Math.hypot(dx, dz), pitch = Math.atan2(dy, h) - Math.atan(0.34 * Math.tan(fov * Math.PI / 360)) * e, l = Math.hypot(h, dy); this.aim.set(x + dx / h * Math.cos(pitch) * l, y + Math.sin(pitch) * l, z + dz / h * Math.cos(pitch) * l);
+    this.cam.up.set(0, 1, 0); this.cam.lookAt(this.aim); this.cam.fov = this.fov + (fov - this.fov) * e; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
+  }
+  /** Moves the camera with the world. */
+  shift(dx: number, dy: number, dz: number) { this.pos.x += dx; this.pos.y += dy; this.pos.z += dz; this.look.x += dx; this.look.y += dy; this.look.z += dz; }
+  snap(r: Rider, p: THREE.Vector3, f: Heightfield) { this.show = null; this.turned = 0; this.run = r.yaw; this.yaw = r.yaw; this.airB = 0; this.shake = 0; this.pos.set(p.x - Math.sin(r.yaw) * 6, p.y + 3, p.z - Math.cos(r.yaw) * 6); this.look.copy(p); this.vy = r.vy; for (let i = 0; i < 30; i++) this.update(r, p, f, 0.05); }
   private show: { a: number; to: number; d: number; h: number } | null = null;
   /** Results view: swings round to the rider's front, choosing the side with no tree in the way or right behind them. */
   celebrate(r: Rider, p: THREE.Vector3, field: Heightfield, trees: { near(x: number, z: number, r: number, f: (i: number) => void): void }) {
@@ -37,5 +49,7 @@ export class ChaseCamera {
     this.shake *= Math.exp(-6 * dt); const rum = (this.shake * 0.16 + (r.mode === 'ground' ? sp * sp * 0.012 : r.mode === 'rail' ? 0.012 : 0)) * this.motion, n = (k: number) => Math.sin(this.t * 31 * k + k * 9) * Math.sin(this.t * 17.3 * k + k);
     this.cam.position.set(this.pos.x + n(1) * rum, this.pos.y + n(1.3) * rum, this.pos.z + n(0.8) * rum); this.roll += (r.lean * 0.075 * sp * this.motion - this.roll) * K(5); this.cam.up.set(-rx * Math.sin(-this.roll), Math.cos(this.roll), -rz * Math.sin(-this.roll)); this.cam.lookAt(this.look);
     this.fov += ((this.cam.aspect < 1 ? 70 : 60) + (sp * 22 + r.tuck * sp * 5) * (0.35 + 0.65 * this.motion) - this.fov) * K(4); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
+    // Follows the way the run goes, not every turn, so the picture stays calm
+    this.run += angleDiff(this.yaw - this.run) * K(0.9); if (this.turned > 0.001) this.front(r, p, field, slope, this.turned);
   }
 }

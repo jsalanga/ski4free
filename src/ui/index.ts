@@ -1,5 +1,5 @@
 import './ui.css';
-import type { CourseInfo, CreateUI, Medal, RunResult, Screen, Settings, Mode } from '../core/contracts';
+import type { CourseInfo, CreateUI, Medal, RunResult, Screen, Settings, Mode, ClassicResult } from '../core/contracts';
 import type { Discipline } from '../core/types';
 import { ICON, MEDAL_NAME, RATINGS, drawMap, medalIcon, profileSvg, ratingIcon } from './art';
 import { Hud, fmtInt, fmtTime } from './hud';
@@ -102,6 +102,20 @@ export const createUI: CreateUI = (root, host) => {
     <nav class="modes">${host.modes.map(m => `<button type="button" data-act="mode-${m}" style="--c:${MODES[m][2]}" ${m === (host.modes.includes(mode) ? mode : 'score') ? 'data-first' : ''}><b>${MODES[m][0]}</b><small>${MODES[m][1]}</small></button>`).join('')}</nav>
   </div></section>`;
 
+  let caught: ClassicResult | null = null;
+  const caughtHtml = () => { const r = caught!, stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`; return `<section class="scr results" aria-label="Results"><div class="slab"><div class="scroll">
+    <p class="kicker">${MODES.classic[0]} · ${r.discipline === 'ski' ? 'Skis' : 'Snowboard'}</p>
+    <h2>The yeti got you</h2><p class="score">${metric() ? `${fmtInt(r.dist)} m` : `${fmtInt(r.dist * 3.28084)} ft`}</p>
+    <p class="bestline">${r.isBest ? '<strong>Furthest yet</strong>' : `Furthest ${metric() ? `${fmtInt(r.best)} m` : `${fmtInt(r.best * 3.28084)} ft`}`}</p>
+    <dl class="stats">${stat('Time', fmtTime(r.time))}${stat('Top speed', metric() ? `${Math.round(r.topSpeedKmh)} km/h` : `${Math.round(r.topSpeedKmh * 0.621371)} mph`)}${stat('Escapes', String(r.escapes))}${stat('Best trick', esc(r.bestTrick || 'None yet'))}</dl>
+    <p>Mountain code <b>${esc(r.code)}</b></p><div class="code">${btn('share', 'Share this mountain')}<output></output></div>
+  </div><nav class="actions">${btn('new-mountain', 'New mountain', 'primary', 'data-first')}${btn('again', 'Same mountain')}${btn('menu', 'Menu')}</nav></div></section>`; };
+  function useCode() {
+    const i = view.querySelector<HTMLInputElement>('.code input'), out = view.querySelector('.code output'); if (!i || !out) return; const ok = i.value.trim() ? host.checkCode(i.value.trim()) : null;
+    if (ok) { chosen = ok; i.value = ok; out.textContent = 'Got it. Pick your gear to ride that mountain.'; } else { chosen = undefined; out.textContent = i.value.trim() ? 'That code does not match a mountain.' : 'A new mountain every time.'; }
+  }
+  let chosen: string | undefined;
+
   const bottomHtml = () => `<section class="scr bottom" aria-label="Bottom of the run"><div class="card">
   <h2>That's ${esc(course()?.name ?? 'the run')}</h2>
   <nav>${btn('resume', 'Keep going', 'primary', 'data-first')}${btn('restart', 'Ride again')}${btn('another', 'Pick another run')}</nav></div></section>`;
@@ -161,10 +175,10 @@ export const createUI: CreateUI = (root, host) => {
   <div class="choices">
     <button type="button" class="choice" data-act="ride-ski" ${discipline === 'ski' ? 'data-first' : ''}>${ICON.ski}<span><b>Skis</b><small>Turn quicker and stay steadier.</small></span></button>
     <button type="button" class="choice alt" data-act="ride-board" ${discipline === 'board' ? 'data-first' : ''}>${ICON.board}<span><b>Snowboard</b><small>Carves deeper and spins faster.</small></span></button>
-  </div></section>`;
+  </div>${mode === 'classic' ? `<div class="card code"><label for="mcode">Got a mountain code?</label><input id="mcode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">${btn('use-code', 'Use it')}<output>${host.bestDistance ? `Your furthest: ${metric() ? `${fmtInt(host.bestDistance)} m` : `${fmtInt(host.bestDistance * 3.28084)} ft`}` : 'A new mountain every time.'}</output></div>` : ''}</section>`;
 
   const pausedHtml = () => `<section class="scr paused" aria-label="Paused">
-  <div class="slab"><h2>Paused</h2><p class="kicker">${esc(course()?.name ?? '')}</p>
+  <div class="slab"><h2>Paused</h2><p class="kicker">${esc(mode === 'classic' ? MODES.classic[0] : course()?.name ?? '')}</p>
   <nav class="menu">${btn('resume', 'Resume', 'primary', 'data-first')}${btn('restart', 'Restart')}${btn('settings', 'Settings')}${btn('quit', 'Quit to menu')}</nav></div></section>`;
 
   function resultsHtml() {
@@ -238,7 +252,7 @@ export const createUI: CreateUI = (root, host) => {
     if ((s === 'title' || s === 'mode' || s === 'mountain') && was !== 'loading') host.previewCourse(null);
     if (s === 'course') { const has = (id = '') => host.mountain.courses.some(c => c.id === id); if (!has(courseId)) courseId = has(host.last.course) ? host.last.course! : host.mountain.courses[0]?.id ?? ''; if (courseId) host.previewCourse(courseId); }
     view.innerHTML = s === 'loading' ? loadingHtml() : s === 'title' ? titleHtml() : s === 'mode' ? modeHtml() : s === 'bottom' ? bottomHtml() : s === 'mountain' ? mountainHtml() : s === 'course' ? courseHtml()
-      : s === 'gear' ? gearHtml() : s === 'paused' ? pausedHtml() : s === 'results' ? resultsHtml() : '';
+      : s === 'results' && mode === 'classic' && caught ? caughtHtml() : s === 'gear' ? gearHtml() : s === 'paused' ? pausedHtml() : s === 'results' ? resultsHtml() : '';
     syncLayers();
     (document.activeElement as HTMLElement | null)?.blur?.();
     if (s === 'loading') paintLoading();
@@ -254,12 +268,14 @@ export const createUI: CreateUI = (root, host) => {
     else if (screen === 'results') { host.sound('back'); toMenu(); }
   }
   function toMenu() { host.quitToMenu(); show('title'); }
-  function ride(d: Discipline) { discipline = d; hud.setDiscipline(d); host.sound('start'); host.startRun(mode === 'classic' ? 'classic' : course().id, d, mode); }
-  function pickMode(m: Mode) { mode = m; show(m === 'classic' ? 'gear' : 'mountain'); }
+  function ride(d: Discipline) { discipline = d; hud.setDiscipline(d); host.sound('start'); if (mode === 'classic') { host.startClassic(d, chosen); chosen = undefined; } else host.startRun(course().id, d, mode); }
+  function pickMode(m: Mode) { mode = m; chosen = undefined; show(m === 'classic' ? 'gear' : 'mountain'); }
 
   const actions: Record<string, () => void> = {
     start: () => show('mode'),
     'mode-free': () => pickMode('free'), 'mode-score': () => pickMode('score'), 'mode-classic': () => pickMode('classic'),
+    'use-code': useCode, 'new-mountain': () => host.startClassic(discipline),
+    share: () => { const c = caught; if (!c) return; const url = `${location.origin}${location.pathname}?code=${encodeURIComponent(c.code)}`, out = view.querySelector('.code output'), text = `I got ${fmtInt(c.dist)} m before the yeti got me. Beat that on the same mountain:`; if (navigator.share) void navigator.share({ title: 'Ski4Free', text, url }).catch(() => {}); else void navigator.clipboard?.writeText(`${text} ${url}`).then(() => { if (out) out.textContent = 'Link copied.'; }, () => { if (out) out.textContent = url; }); },
     another: () => { host.quitToMenu(); show('course'); },
     install: () => { void installPrompt?.prompt(); installPrompt = null; paintInstall(); focusFirst(view); },
     howto: () => openSheet('howto'), settings: () => openSheet('settings'), credits: () => openSheet('credits'),
@@ -299,6 +315,7 @@ export const createUI: CreateUI = (root, host) => {
   });
   // The game ignores arrow keys on inputs, so sliders pass up and down on here.
   el.addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'text' && e.key === 'Enter') { e.preventDefault(); useCode(); view.querySelector<HTMLElement>('[data-first]')?.focus(); return; }
     if (!(e.target instanceof HTMLInputElement) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault(); nav(e.key === 'ArrowUp' ? 'up' : 'down');
   });
@@ -321,7 +338,7 @@ export const createUI: CreateUI = (root, host) => {
     const all = [...scope.querySelectorAll<HTMLElement>('button, input')].filter(n => n.offsetParent !== null || n.getClientRects().length);
     const cur = document.activeElement as HTMLElement;
     if (!all.includes(cur)) { focusFirst(scope); return; }
-    if (cur instanceof HTMLInputElement && (dir === 'left' || dir === 'right')) {
+    if (cur instanceof HTMLInputElement && cur.type === 'range' && (dir === 'left' || dir === 'right')) {
       if (dir === 'right') cur.stepUp(); else cur.stepDown();
       cur.dispatchEvent(new Event('input', { bubbles: true })); return;
     }
@@ -377,6 +394,7 @@ export const createUI: CreateUI = (root, host) => {
       if (screen !== 'results') show('results');
       else { view.innerHTML = resultsHtml(); focusFirst(view); }
     },
+    classicResults(r) { caught = r; discipline = r.discipline; mode = 'classic'; resultAt = performance.now(); show('results'); },
     setTouchVisible(v) { if (!v) hud.release(); touchWanted = v; syncLayers(); },
     nav,
   };

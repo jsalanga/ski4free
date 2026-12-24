@@ -13,8 +13,11 @@ export interface TrickPopup { label: string; points: number; kind: 'trick' | 'bo
 export interface HudState {
   speedKmh: number; score: number; pending: number; multiplier: number; comboTime: number; // comboTime 1..0 remaining
   progress: number; time: number; charge: number; airborne: boolean; airTime: number; offCourse: boolean; elevationM: number; mode: Mode; place: string;
+  /** Classic: metres ridden, and the yeti's place on screen (-1..1, +y up) and metres behind. */
+  dist: number; yeti: { x: number; y: number; gap: number; seen: boolean } | null;
 }
 export interface RunResult { courseId: string; discipline: Discipline; score: number; time: number; medal: Medal; best: number; isBest: boolean; topSpeedKmh: number; airTime: number; bestCombo: number; crashes: number; nearMisses: number; bestTrick: string }
+export interface ClassicResult { discipline: Discipline; dist: number; best: number; isBest: boolean; time: number; topSpeedKmh: number; escapes: number; code: string; bestTrick: string }
 export interface Settings { quality: QualityTier | 'auto'; music: number; sfx: number; muted: boolean; reduceMotion: boolean; units: 'mph' | 'kmh' }
 export interface TouchInput { steer: number; tuck: boolean; brake: boolean; jump: boolean; grab: 0 | 1 | 2 | 3; flip: number }
 
@@ -31,6 +34,8 @@ export interface UIHost {
   startRun(courseId: string, d: Discipline, mode: Mode): void;
   /** Modes that can be picked, and what was picked last time. */
   modes: Mode[]; last: LastPick;
+  /** Classic: a new mountain, or the one behind a shared code. Null when the code makes no sense. */
+  startClassic(d: Discipline, code?: string): void; checkCode(code: string): string | null; bestDistance: number;
   pause(): void; resume(): void; restart(): void; quitToMenu(): void;
   touch: TouchInput;            // UI writes, game reads every frame
   sound(name: 'hover' | 'select' | 'back' | 'start' | 'medal'): void;
@@ -44,6 +49,7 @@ export interface GameUI {
   message(text: string, kind?: 'info' | 'warn'): void;
   countdown(n: number | 'GO'): void;
   results(r: RunResult): void;
+  classicResults(r: ClassicResult): void;
   setTouchVisible(v: boolean): void;
   /** Switches the touch tuck off. */
   standUp(): void;

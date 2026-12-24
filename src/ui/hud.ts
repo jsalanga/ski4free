@@ -15,6 +15,8 @@ export const fmtTime = (s: number) => {
 const HUD_HTML = `
 <div class="hud-score"><span class="lbl">Score</span><b data-k="score">0</b>
   <div class="combo" data-k="combo" hidden><span data-k="pending">+0</span><em data-k="mult">×1</em><i><s data-k="timer"></s></i></div></div>
+<div class="hud-classic"><dl><dt>Time</dt><dd data-k="ctime">0:00.0</dd><dt>Dist</dt><dd data-k="cdist">0 m</dd><dt>Speed</dt><dd data-k="cspeed">0</dd></dl></div>
+<div class="hud-yeti" data-k="yeti" hidden><i></i><b data-k="ygap"></b></div>
 <div class="hud-place"><b data-k="place"></b></div>
 <div class="hud-speed"><b data-k="speed">0</b><span data-k="unit">mph</span></div>
 <div class="hud-top"><div class="hud-time"><span class="lbl">Time</span><b data-k="time">0:00.0</b></div>
@@ -151,7 +153,7 @@ export class Hud {
     this.text('score', fmtInt(h.score));
     this.text('time', fmtTime(h.time));
     if (this.changed('mode', h.mode)) this.el.dataset.mode = h.mode;
-    if (h.mode === 'free') this.fade(h);
+    if (h.mode === 'free') this.fade(h); else if (h.mode === 'classic') this.classic(h, metric);
     const combo = h.pending > 0;
     this.show('combo', combo);
     if (combo) { this.text('pending', '+' + fmtInt(h.pending)); this.text('mult', '×' + Math.max(1, +h.multiplier.toFixed(1))); this.scale('timer', h.comboTime); }
@@ -169,6 +171,12 @@ export class Hud {
     const up = h.airborne && h.airTime > 0.15; if (up !== this.airborne) this.setAir(up);
   }
 
+  /** The little box from the old game, and an arrow for a yeti that is out of the picture. */
+  private classic(h: HudState, metric: boolean) {
+    this.text('ctime', fmtTime(h.time)); this.text('cdist', metric ? `${fmtInt(h.dist)} m` : `${fmtInt(h.dist * 3.28084)} ft`); this.text('cspeed', metric ? `${Math.round(h.speedKmh)} km/h` : `${Math.round(h.speedKmh * 0.621371)} mph`);
+    const y = h.yeti, out = !!y && !y.seen; this.show('yeti', out); if (!y || !out) return;
+    const m = Math.max(Math.abs(y.x), Math.abs(y.y), 0.001), x = y.x / m * 0.86, v = y.y / m * 0.8; this.k.yeti.style.transform = `translate(-50%,-50%) translate(${(x * 50).toFixed(1)}vw,${(-v * 50).toFixed(1)}vh)`; (this.k.yeti.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(x, v).toFixed(2)}rad)`; this.text('ygap', metric ? `${Math.round(y.gap)} m` : `${Math.round(y.gap * 3.28084)} ft`);
+  }
   private calm = { v: 0, place: '', at: 0 };
   /** Free Ride: speed and run name step back when neither is changing. */
   private fade(h: HudState) {

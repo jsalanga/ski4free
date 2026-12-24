@@ -9,7 +9,7 @@ export class Input {
   touch: TouchInput = { steer: 0, tuck: false, brake: false, jump: false, grab: 0, flip: 0 };
   onNav: (d: NavDir) => void = () => {}; onRestart: () => void = () => {}; onAny: () => void = () => {};
   constructor() {
-    addEventListener('keydown', e => { this.onAny(); const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c) && !(e.target instanceof HTMLInputElement)) e.preventDefault(); if (e.repeat) return; this.keys.add(c); if (c === 'Escape' || c === 'KeyP') { this.onNav(this.riding ? 'pause' : 'back'); return; } if (this.riding) { if (c === 'KeyR') this.onRestart(); return; }
+    addEventListener('keydown', e => { this.onAny(); const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c) && !(e.target instanceof HTMLInputElement)) e.preventDefault(); if (e.repeat) return; if (e.target instanceof HTMLInputElement && e.target.type === 'text' && c !== 'Escape') return; /* typing a mountain code */ this.keys.add(c); if (c === 'Escape' || c === 'KeyP') { this.onNav(this.riding ? 'pause' : 'back'); return; } if (this.riding) { if (c === 'KeyR') this.onRestart(); return; }
       if (e.target instanceof HTMLInputElement) return; const m: Record<string, NavDir> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'accept', Space: 'accept', Backspace: 'back' }; if (m[c]) { e.preventDefault(); this.onNav(m[c]); } });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear()); for (const n of ['pointerdown', 'pointerup', 'click']) addEventListener(n, () => this.onAny());
   }
