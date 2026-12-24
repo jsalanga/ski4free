@@ -46,3 +46,13 @@ Round 3's list was applied afterwards and has not been re-scored.
 
 ## Checks
 `npm test`, `npm run build`, `npm run check:e2e` (menu loop, touch, offline), `node tools/check/fps.mjs`
+
+## Deviation: commits were not strictly one per phase
+The goal asked for a commit after each phase. Some phases were built in parallel and committed together, and this can't be corrected without inventing history:
+- Phase 0: `73cefb3`
+- Phases 1 and 2: `a8facf2` (riding core and renderer groundwork earlier, in `bb0a821`)
+- Phase 3: several commits, from the first art review pass to `f4608cb`
+- Phases 4 to 7, including phase 5: `6bbd2ed`
+- Phase 8: `c8c75b6`
+
+All the work is committed; what's missing is a separate restore point for phases 1, 4, 5, 6 and 7.
