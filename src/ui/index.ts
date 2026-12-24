@@ -81,7 +81,7 @@ export const createUI: CreateUI = (root, host) => {
 
   const titleHtml = () => `<section class="scr title" aria-label="Title">
   <div class="slab">
-    <p class="kicker">${esc(host.mountain.name)}, ${esc(host.mountain.region)}</p>
+    <p class="kicker">Ride real mountains</p>
     <h1 class="logo"><span>Ski4</span><span>Free</span></h1>
     <p class="strap">Pick a line. Let it run.</p>
     <nav class="menu">
