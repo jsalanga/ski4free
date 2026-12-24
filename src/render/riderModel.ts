@@ -45,6 +45,8 @@ export class RiderModel {
       const mesh = new THREE.SkinnedMesh(g, m); mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; this.body.add(mesh); if (name !== 'lens' && name !== 'strap') { const o = new THREE.SkinnedMesh(g, this.ink); o.bind(skel, new THREE.Matrix4()); o.frustumCulled = false; this.body.add(o); }
     }
   }
+  /** Middle of the head in the rider's own space, wherever the pose has put it. */
+  headAt(out: THREE.Vector3) { this.body.updateMatrix(); const n = this.smooth.neck; out.copy(n); return out.setLength(out.length() + 0.14).applyMatrix4(this.body.matrix); }
   private level = 0;
   /** Skis and boards are stiff: on curved snow, tip them up and lift the rider so neither end goes under. */
   private settleGear(field: Heightfield) {

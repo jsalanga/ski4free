@@ -265,6 +265,8 @@
 .fl .hud-classic dt{color:var(--navy);font-weight:700;font-size:1em}
 .fl .hud-classic dd{text-align:right;font:italic 900 1.4em/1.15 var(--cond);font-stretch:condensed;min-width:5em}
 .fl .hud[data-mode=classic]>.hud-yeti:not([hidden]){display:grid;place-items:center;left:50%;top:50%}
+/* The slope below the rider must stay clear, and the yeti comes in at the top: warnings go under the corner box */
+.fl .hud[data-mode=classic]>.hud-notes:has(.msg.warn){top:calc(8em + var(--st));bottom:auto;left:calc(.6em + var(--sl));right:auto;transform:none;align-items:flex-start}
 .fl .hud-yeti i{width:0;height:0;border:1.1em solid transparent;border-bottom:1.8em solid var(--coral);border-top:0;filter:drop-shadow(0 0 2px var(--navy))}
 .fl .hud-yeti b{background:var(--navy);padding:.1em .5em;font-size:1.1em}
 .fl .code{display:flex;flex-wrap:wrap;align-items:center;gap:.5em}
@@ -316,7 +318,7 @@
   .fl .mtn{padding:.5em 1.1em}
   .fl .mtns,.fl .modes{gap:.4em}
   .fl .mtn-name{font-size:1.75em}
-  .fl .mtn-stats{margin-top:.25em;gap:1.1em}
+  .fl .mtn-stats{margin-top:.25em;gap:.8em;font-size:.76em;white-space:nowrap}
   .fl .mtn-stats span{flex-direction:row;align-items:baseline;gap:.3em}
   .fl .mtn-stats b{font-size:1.25em}
   .fl .modes button{padding:.45em 1.2em .5em}

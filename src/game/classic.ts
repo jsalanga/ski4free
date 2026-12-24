@@ -12,7 +12,7 @@ import { Yeti } from './yeti';
 
 /** Seconds from the catch: the lunge, then the meal. The results come up when it is over. */
 type Meal = { t: number; from: THREE.Vector3; as: THREE.Quaternion };
-const tmp = new THREE.Vector3(), hand = new THREE.Vector3(), out = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tip = new THREE.Quaternion(), none = new THREE.Quaternion();
+const tmp = new THREE.Vector3(), hand = new THREE.Vector3(), out = new THREE.Vector3(), head = new THREE.Vector3(), nose = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tip = new THREE.Quaternion(), none = new THREE.Quaternion();
 /** Classic Ski Free: the endless mountain, the yeti, and what belongs to them. Made the first time the mode is opened. */
 export class Classic {
   readonly world: EndlessWorld; readonly view: EndlessView; readonly powder: Powder; readonly fx = new Map<Discipline, RideEffects>(); rider!: EndlessRider; chase = new Yeti(); active = false; /** Rider and yeti are drawn a little larger while the camera is far off. */ size = 1; private step = 0; private meal: Meal | null = null;
@@ -38,15 +38,15 @@ export class Classic {
     return foot;
   }
   /** Caught: the yeti stands an arm's length behind the rider and reaches. */
-  catch(at: THREE.Vector3, rider: RiderModel) { const y = this.chase, m = this.model; this.meal = { t: 0, from: at.clone(), as: rider.root.quaternion.clone() }; const x = at.x - Math.sin(y.yaw) * 1.9, z = at.z - Math.cos(y.yaw) * 1.9; m.root.visible = true; m.root.position.set(x, this.world.field.height(x, z), z); m.root.rotation.y = y.yaw; m.root.scale.setScalar(1); m.play('lunge', 0.1); }
+  catch(at: THREE.Vector3, rider: RiderModel) { const y = this.chase, m = this.model; this.meal = { t: 0, from: at.clone(), as: rider.root.quaternion.clone() }; const x = at.x - Math.sin(y.yaw) * 1.9, z = at.z - Math.cos(y.yaw) * 1.9; m.root.visible = true; m.root.position.set(x, this.world.field.height(x, z), z); m.root.rotation.y = y.yaw; m.root.scale.setScalar(1); m.showSki = false; m.play('lunge', 0.1); }
   /** The meal. Moves the rider from the snow to the hand to the mouth. True once it is finished. */
   eat(dt: number, light: number, rider: RiderModel): 'grab' | 'gulp' | 'done' | null {
     const e = this.meal!, m = this.model, c = m.asset.clips, was = e.t, reach = c.lunge.grab ?? 0.4, bite = c.lunge.dur + (c.gobble.mouth ?? 1), gulp = c.lunge.dur + (c.gobble.gulp ?? 1.4); e.t += dt; if (was < c.lunge.dur && e.t >= c.lunge.dur) m.play('gobble', 0.12); m.setLight(light); m.update(dt, 0);
     const passed = (t: number) => was < t && e.t >= t; if (e.t >= reach) {
       // Held by the middle until the paw is up, then tipped over and slurped head first, legs last
-      const go = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (e.t - a) / Math.max(0.05, b - a))); return k * k * (3 - 2 * k); }, k = go(reach, reach + 0.12), turn = go(bite - 0.28, bite + 0.04), left = 1 - go(bite + 0.06, gulp), yaw = m.root.rotation.y, H = 1.55;
-      out.set(Math.sin(yaw) * 0.62 + Math.cos(yaw) * 0.62, 0.48, Math.cos(yaw) * 0.62 - Math.sin(yaw) * 0.62).normalize(); /* feet point out of the mouth, up and to the side */ tip.setFromUnitVectors(UP, tmp.copy(out).negate()); tip.multiply(e.as); tip.copy(none.copy(e.as).slerp(tip, turn));
-      m.hand(hand); tmp.copy(e.from).lerp(hand.addScaledVector(UP, -0.9), k); tmp.lerp(m.mouth(hand).addScaledVector(out, H * left), turn); rider.root.quaternion.copy(tip); rider.root.visible = left > 0.03; rider.scarfMesh.visible = e.t < reach; rider.root.position.copy(tmp); rider.root.scale.setScalar(Math.max(0.03, turn < 1 ? 1 : left)); rider.root.updateMatrixWorld(true);
+      const go = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (e.t - a) / Math.max(0.05, b - a))); return k * k * (3 - 2 * k); }, k = go(reach, reach + 0.12), turn = go(bite - 0.28, bite + 0.04), left = 1 - go(bite + 0.06, gulp), yaw = m.root.rotation.y; rider.headAt(head); m.showSki = left <= 0.03; /* the leftover only once the rider is gone */
+      out.set(Math.sin(yaw) * 0.62 + Math.cos(yaw) * 0.62, 0.48, Math.cos(yaw) * 0.62 - Math.sin(yaw) * 0.62).normalize(); /* feet point out of the mouth, up and to the side */ tip.setFromUnitVectors(nose.copy(head).normalize().applyQuaternion(e.as), tmp.copy(out).negate()); tip.multiply(e.as); tip.copy(none.copy(e.as).slerp(tip, turn));
+      m.hand(hand); tmp.copy(e.from).lerp(hand.addScaledVector(UP, -0.9), k); tmp.lerp(m.mouth(hand).addScaledVector(out, -0.12).sub(nose.copy(head).multiplyScalar(turn < 1 ? 1 : left).applyQuaternion(tip)), turn); /* the head, wherever the crouch has it, meets the mouth */ rider.root.quaternion.copy(tip); rider.root.visible = left > 0.03; rider.scarfMesh.visible = e.t < reach; rider.root.position.copy(tmp); rider.root.scale.setScalar(Math.max(0.03, turn < 1 ? 1 : left)); rider.root.updateMatrixWorld(true);
     }
     return passed(reach) ? 'grab' : passed(bite) ? 'gulp' : e.t > c.lunge.dur + c.gobble.dur + 0.3 ? 'done' : null;
   }
