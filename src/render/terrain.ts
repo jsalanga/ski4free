@@ -106,21 +106,30 @@ export class Terrain {
     };
     visit(7, 0, 0); this.geo.instanceCount = c; this.inst.needsUpdate = true; return c;
   }
+  /** Big Bear Lake's surface in the survey, metres above sea level. It lies outside the detailed map, so only the skyline draws it. */
+  private static LAKES: Record<string, number> = { 'snow-summit': 2051.3, 'bear-mountain': 2051.3 };
   /** Sierra skyline: rings stretching from the edge of the detailed map out to 32 km. */
   private buildFar() {
-    const { far, json, field } = this.a, fn = json.far.size, fs = json.far.spacing, A = 720, R = 110, pos = new Float32Array(A * R * 3), nor = new Float32Array(A * R * 3), ix: number[] = [];
+    const { far, json, field } = this.a, fn = json.far.size, fs = json.far.spacing, A = 720, R = 110, pos = new Float32Array(A * R * 3), nor = new Float32Array(A * R * 3), wet = new Float32Array(A * R), ix: number[] = [], lake = (Terrain.LAKES[json.id] ?? 1e6) - json.baseElevation;
     const F = (x: number, z: number) => { const u = Math.min(fn - 1.001, Math.max(0, x / fs + fn / 2)), v = Math.min(fn - 1.001, Math.max(0, z / fs + fn / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * fn + i; return (far[k] * (1 - a) + far[k + 1] * a) * (1 - b) + (far[k + fn] * (1 - a) + far[k + fn + 1] * a) * b; };
     for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) {
       const th = a / A * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), sq = 1 / Math.max(Math.abs(c), Math.abs(s)), t = r / (R - 1), rad = 2040 * Math.pow(15.4, t), w = Math.min(1, t * 6), m = rad * (sq * (1 - w) + w), x = c * m, z = s * m, k = (r * A + a) * 3;
       let y = F(x, z); if (Math.abs(x) < 2042 && Math.abs(z) < 2042) y = field.base(Math.max(-2042, Math.min(2042, x)), Math.max(-2042, Math.min(2042, z))) - (r ? 0 : 0.5); if (rad > 28000) y -= (rad - 28000) * 0.1;
-      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; const e = Math.max(50, rad * 0.008), dx = (F(x + e, z) - F(x - e, z)) / (2 * e), dz = (F(x, z + e) - F(x, z - e)) / (2 * e), l = 1 / Math.hypot(dx, dz, 1); nor[k] = -dx * l; nor[k + 1] = l; nor[k + 2] = -dz * l;
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; const e = Math.max(50, rad * 0.008), dx = (F(x + e, z) - F(x - e, z)) / (2 * e), dz = (F(x, z + e) - F(x, z - e)) / (2 * e), l = 1 / Math.hypot(dx, dz, 1); nor[k] = -dx * l; nor[k + 1] = l; nor[k + 2] = -dz * l; wet[r * A + a] = rad < 14000 && Math.abs(F(x, z) - lake) < 0.8 ? 1 : 0;
     }
     for (let r = 0; r < R - 1; r++) for (let a = 0; a < A; a++) { const p = r * A + a, q = r * A + (a + 1) % A, u = p + A, v = q + A; ix.push(p, q, u, q, v, u); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(ix);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('wet', new THREE.BufferAttribute(wet, 1)); g.setIndex(ix);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), p = positionWorld, nn = normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0011)), rotP = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6))), nf = mix(noise(p.xz.mul(0.0019)), noise(rotP.mul(0.0031)), 0.5);
     const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.12, 0.26, steep.add(nf.z.sub(0.5).mul(0.08))), treeLine = smoothstep(820, 420, p.y.add(nz.z.sub(0.5).mul(420))), forest = treeLine.mul(smoothstep(0.06, 0.48, nz.x.mul(0.35).add(nz.z.mul(0.35)).add(nf.z.mul(0.3))).mul(0.8).add(0.2)).mul(mix(float(1), smoothstep(0.25, 0.6, mix(noise(p.xz.mul(0.0057)).z, noise(rotP.mul(0.0087)).z, 0.5)).mul(0.45).add(0.55), smoothstep(5200, 2200, p.sub(cameraPosition).length()))).mul(float(1).sub(rock.mul(0.75)));
     const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), env.sun.mul(env.sunPower), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit));
-    m.colorNode = haze(mix(mix(sn, rk, rock.mul(0.85)), fo, forest.mul(0.92)), p);
+    const col = mix(mix(sn, rk, rock.mul(0.85)), fo, forest.mul(0.92));
+    if (wet.some(v => v > 0)) { // open water: dark blue, the sky towards the far shore, and a path of light under the sun
+      const w = smoothstep(0.42, 0.58, varying(attribute('wet', 'float')).add(nf.z.sub(0.5).mul(0.25))), v = normalize(cameraPosition.sub(p)), rp = noise(p.xz.mul(0.006)), h = normalize(v.add(env.sunDir).add(vec3(rp.x.sub(0.5).mul(0.09), 0, rp.y.sub(0.5).mul(0.09)))), water = mix(vec3(0.015, 0.075, 0.17).mul(env.bounce.add(0.35)), env.skyMid.mul(0.62), pow(float(1).sub(max(v.y, 0)), 5).mul(0.75)).mul(rp.z.sub(0.5).mul(0.25).add(1)).add(env.sun.mul(pow(max(h.y, 0), 260).mul(1.1)));
+      m.colorNode = mix(haze(col, p), mix(water, haze(water, p), 0.45), w); return this.skyline(g, m);
+    }
+    m.colorNode = haze(col, p); return this.skyline(g, m);
+  }
+  private skyline(g: THREE.BufferGeometry, m: THREE.Material) {
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; return mesh;
   }
 }

@@ -7,7 +7,7 @@ import type { Section } from './layouts';
 export const SNOW_SUMMIT: MountainDef = {
   id: 'snow-summit', name: 'Snow Summit', region: 'Big Bear Lake, California', summitFt: 8200, verticalFt: 1200, preset: 'lake', order: ['summit-run', 'miracle-mile', 'westridge', 'log-chute', 'the-wall'],
   defs: {
-    'summit-run': { name: 'Summit Run', tagline: 'Top to bottom with Big Bear Lake in front of you the whole way.', rating: 'easier', conditions: 'Lake morning', preset: 'lake', medals: [5000, 16000, 40000], startSpeed: 6 },
+    'summit-run': { name: 'Summit Run', tagline: 'Top to bottom, with Big Bear Lake shining beyond the trees.', rating: 'easier', conditions: 'Lake morning', preset: 'lake', medals: [5000, 16000, 40000], startSpeed: 6 },
     'miracle-mile': { name: 'Miracle Mile', tagline: 'A mile of rolling blue corduroy between the pines.', rating: 'more-difficult', conditions: 'Fresh groomers', preset: 'pines', medals: [6000, 20000, 50000], startSpeed: 7 },
     'westridge': { name: 'Westridge Park', tagline: 'The long freestyle run off the top. Jumps, rails, repeat.', rating: 'more-difficult', ratingNote: 'Freestyle terrain on the trail map', conditions: 'Park laps', preset: 'socal', medals: [9000, 31000, 78000], startSpeed: 7 },
     'log-chute': { name: 'Log Chute', tagline: 'Easygoing up top, then it tips over.', rating: 'most-difficult', ratingNote: 'The upper half is More difficult', conditions: 'Afternoon shade', preset: 'alpenglow', medals: [6000, 20000, 50000], startSpeed: 6 },
