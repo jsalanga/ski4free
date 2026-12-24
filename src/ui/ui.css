@@ -262,6 +262,7 @@
 .fl .hud[data-mode=classic]>:is(.hud-score,.hud-course,.hud-speed,.hud-place),.fl .hud[data-mode=classic] .hud-time{display:none}
 .fl .hud[data-mode=classic]>.hud-classic{display:block;left:calc(.6em + var(--sl));top:calc(.8em + var(--st));background:var(--snow);color:var(--navy);border:3px solid var(--navy);padding:.4em .8em;box-shadow:.25em .25em 0 var(--coral)}
 .fl .hud-classic dl{display:grid;grid-template-columns:auto auto;column-gap:1em;align-items:baseline}
+.fl .hud-classic dd.boost{background:var(--coral);box-shadow:0 0 0 .15em var(--coral)}
 .fl .hud-classic dt{color:var(--navy);font-weight:700;font-size:1em}
 .fl .hud-classic dd{text-align:right;font:italic 900 1.4em/1.15 var(--cond);font-stretch:condensed;min-width:5em}
 .fl .hud[data-mode=classic]>.hud-yeti:not([hidden]){display:grid;place-items:center;left:50%;top:50%}

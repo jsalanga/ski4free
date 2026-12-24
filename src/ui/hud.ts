@@ -173,6 +173,7 @@ export class Hud {
 
   /** The little box from the old game, and an arrow for a yeti that is out of the picture. */
   private classic(h: HudState, metric: boolean) {
+    if (this.changed('boost', !!h.boost)) this.k.cspeed.classList.toggle('boost', !!h.boost);
     this.text('ctime', fmtTime(h.time)); this.text('cdist', metric ? `${fmtInt(h.dist)} m` : `${fmtInt(h.dist * 3.28084)} ft`); this.text('cspeed', metric ? `${Math.round(h.speedKmh)} km/h` : `${Math.round(h.speedKmh * 0.621371)} mph`);
     const y = h.yeti, out = !!y && !y.seen; this.show('yeti', out); if (!y || !out) return;
     const m = Math.max(Math.abs(y.x), Math.abs(y.y), 0.001), x = y.x / m * 0.86, v = y.y / m * 0.8; this.k.yeti.style.transform = `translate(-50%,-50%) translate(${(x * 50).toFixed(1)}vw,${(-v * 50).toFixed(1)}vh)`; (this.k.yeti.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(x, v).toFixed(2)}rad)`; this.text('ygap', metric ? `${Math.round(y.gap)} m` : `${Math.round(y.gap * 3.28084)} ft`);

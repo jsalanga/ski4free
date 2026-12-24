@@ -212,7 +212,8 @@ export const createUI: CreateUI = (root, host) => {
 
   function sheetBody(s: Sheet): [string, string] {
     if (s === 'howto') return ['How to ride', `<div class="howto">${HOWTO.map(([what, k, g, t]) => `<section><h3>${what}</h3><dl><dt>Keyboard</dt><dd>${k}</dd><dt>Gamepad</dt><dd>${g}</dd><dt>Touch</dt><dd>${t}</dd></dl></section>`).join('')}</div>
-      <p>Land lined up with the slope to keep your speed. Chain tricks to build a combo. A crash breaks it.</p>`];
+      <p>Land lined up with the slope to keep your speed. Chain tricks to build a combo. A crash breaks it.</p>
+      <p>In Classic Ski Free, gates, jumps and rails speed you up. That is the way to lose the yeti.</p>`];
     if (s === 'settings') return ['Settings', `
       <fieldset><legend>Graphics quality</legend>${seg('quality', [['auto', 'Auto'], ['ultra', 'Ultra'], ['medium', 'Medium'], ['mobile', 'Mobile']])}<p class="hint">Changing quality reloads the game.</p></fieldset>
       ${slider('music', 'Music')}${slider('sfx', 'Sound effects')}${toggle('muted', 'Mute all sound')}

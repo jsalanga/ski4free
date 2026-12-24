@@ -11,6 +11,7 @@ export interface CourseInfo { id: string; name: string; tagline: string; rating:
 export interface MountainInfo { id: string; name: string; region: string; summitFt: number; verticalFt: number; attribution: string[]; courses: CourseInfo[] }
 export interface TrickPopup { label: string; points: number; kind: 'trick' | 'bonus' | 'bad' }
 export interface HudState {
+  /** Classic only: a gate or a jump has just sped the rider up. */ boost?: boolean;
   speedKmh: number; score: number; pending: number; multiplier: number; comboTime: number; // comboTime 1..0 remaining
   progress: number; time: number; charge: number; airborne: boolean; airTime: number; offCourse: boolean; elevationM: number; mode: Mode; place: string;
   /** Classic: metres ridden, and the yeti's place on screen (-1..1, +y up) and metres behind. */

@@ -8,29 +8,46 @@ import { env } from '../render/env';
 import type { RiderModel } from '../render/riderModel';
 import { loadYeti, YetiModel } from '../render/yeti';
 import type { ChaseCamera } from './camera';
+import { GATES, Gates, PUSH } from './gates';
 import { Yeti } from './yeti';
+import { Kit } from '../render/props';
 
 /** Seconds from the catch: the lunge, then the meal. The results come up when it is over. */
 type Meal = { t: number; from: THREE.Vector3; as: THREE.Quaternion };
 const tmp = new THREE.Vector3(), hand = new THREE.Vector3(), out = new THREE.Vector3(), head = new THREE.Vector3(), nose = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tip = new THREE.Quaternion(), none = new THREE.Quaternion();
 /** Classic Ski Free: the endless mountain, the yeti, and what belongs to them. Made the first time the mode is opened. */
 export class Classic {
-  readonly world: EndlessWorld; readonly view: EndlessView; readonly powder: Powder; readonly fx = new Map<Discipline, RideEffects>(); rider!: EndlessRider; chase = new Yeti(); active = false; /** Rider and yeti are drawn a little larger while the camera is far off. */ size = 1; private step = 0; private meal: Meal | null = null;
+  readonly world: EndlessWorld; readonly view: EndlessView; readonly powder: Powder; readonly fx = new Map<Discipline, RideEffects>(); rider!: EndlessRider; chase = new Yeti(); active = false; /** Rider and yeti are drawn a little larger while the camera is far off. */ size = 1; gates!: Gates; /** Seconds of push left from a gate, a jump or a rail. */ push = 0; private onRamp = 9; private flags: THREE.InstancedMesh[] = []; private drawn = -1; private step = 0; private meal: Meal | null = null;
   constructor(readonly engine: Engine, readonly model: YetiModel) {
     const e = engine, mobile = e.tier === 'mobile'; this.world = new EndlessWorld({ length: mobile ? 2500 : 5000 });
     this.view = new EndlessView(this.world, e.renderer as THREE.WebGPURenderer, e.shadowNode, { lod: e.cfg.lod, trees: e.cfg.trees, props: mobile ? 500 : 900 }); this.powder = new Powder(e.cfg.particles, this.world.field);
-    for (const d of ['ski', 'board'] as const) this.fx.set(d, new RideEffects(this.powder, this.world.field, d === 'board', this.view.terrain.sunBaked, e.cfg.trackLen)); e.scene.add(this.view.group, this.powder.mesh, model.root); for (const f of this.fx.values()) for (const t of f.tracks) e.scene.add(t.mesh); this.leave();
+    for (const d of ['ski', 'board'] as const) this.fx.set(d, new RideEffects(this.powder, this.world.field, d === 'board', this.view.terrain.sunBaked, e.cfg.trackLen)); e.scene.add(this.view.group, this.powder.mesh, model.root); for (const f of this.fx.values()) for (const t of f.tracks) e.scene.add(t.mesh); this.flags = ['#e8353f', '#2466e8'].map(c => { const k = new Kit(); for (const s of [-1, 1]) { const x = s * GATES.half; k.cyl(0.09, 0.09, 3.6, x, 1.7, 0, c, 8); /* as big as the enlarged rider needs */ k.box(1.5, 1.05, 0.06, x - s * 0.8, 2.9, 0, c); } const m = new THREE.InstancedMesh(k.build(), this.view.propMat, 48); m.count = 0; m.frustumCulled = false; m.castShadow = true; this.view.group.add(m); return m; });
+    this.leave();
   }
   static async make(e: Engine) { return new Classic(e, new YetiModel(await loadYeti(e.tier === 'mobile'), e.shadowNode)); }
   /** Puts a new rider on the mountain, which world.start() has just made. */
-  enter(d: Discipline) { this.rider = new EndlessRider(this.world, d); this.chase = new Yeti(); this.meal = null; this.active = true; this.model.setGear(d === 'board'); this.powder.clear(); this.powder.mesh.visible = true; this.model.root.visible = false; this.view.enter(); return this.rider; }
+  enter(d: Discipline) { this.rider = new EndlessRider(this.world, d); this.chase = new Yeti(); this.gates = new Gates(this.world); this.gates.update(0); this.drawn = -1; this.push = 0; this.onRamp = 9; this.glow = 0; this.meal = null; this.active = true; this.model.setGear(d === 'board'); this.powder.clear(); this.powder.mesh.visible = true; this.model.root.visible = false; this.view.enter(); return this.rider; }
   leave() { this.active = false; this.meal = null; this.view.leave(); this.powder.mesh.visible = this.model.root.visible = false; for (const f of this.fx.values()) for (const t of f.tracks) t.mesh.visible = false; }
-  shift(s: Shift) { this.chase.shift(s.dx, s.dy, s.dz); this.powder.shift(s); for (const f of this.fx.values()) for (const t of f.tracks) t.shift(s); }
+  shift(s: Shift) { this.chase.shift(s.dx, s.dy, s.dz); this.gates.shift(s.dx, s.dy, s.dz); this.powder.shift(s); for (const f of this.fx.values()) for (const t of f.tracks) t.shift(s); }
   get chased() { return this.chase.state === 'chase' || this.chase.state === 'giveup' && this.chase.t < 2.2; }
-  /** One physics step of the chase. */
-  tick(dt: number) { this.chase.update(this.rider, this.rider.distance, dt, (x, z) => this.world.field.height(x, z)); }
+  /** Gates, jumps and rails push the rider on: that is how to lose the yeti. */
+  boost() { this.push = PUSH.time; this.glow = 1.4; this.chase.push(); }
+  /** A landing or the end of a slide. True if it earned a push: a ramp does, a hop on the flat does not. */
+  earned(e: { type: string; airTime?: number; time?: number }) { const yes = e.type === 'land' ? (e.airTime ?? 0) > 0.5 && this.onRamp < (e.airTime ?? 0) + 0.35 : e.type === 'railOff' && (e.time ?? 0) > 0.35; if (yes) this.boost(); return yes; }
+  /** For the speed display: a push is on, or has only just faded. */
+  get boosted() { return this.glow > 0; }
+  private glow = 0;
+  /** One physics step of the chase. True when a gate was passed. */
+  tick(dt: number): boolean {
+    const r = this.rider, g = this.gates; g.update(r.z); this.onRamp += dt; this.glow -= dt; if (r.mode === 'ground' && this.world.field.featureHeight(r.x, r.z) > 0.25) this.onRamp = 0;
+    const hit = !!g.pass(r.x, r.y, r.z); if (hit) this.boost();
+    if (this.push > 0 && r.mode === 'ground') { this.push -= dt; const h = Math.hypot(r.vx, r.vz); if (h > 1 && r.speed < PUSH.top) { const k = 1 + PUSH.accel * dt / Math.max(h, 5); r.vx *= k; r.vy *= k; r.vz *= k; } }
+     this.chase.update(this.rider, this.rider.distance, dt, (x, z) => this.world.field.height(x, z)); return hit;
+  }
+  private drawGates() { const g = this.gates; if (this.drawn === g.version) return; this.drawn = g.version; const n = [0, 0], M = new THREE.Matrix4(); for (const a of g.live) { const c = a.n % 2; if (n[c] < 48) this.flags[c].setMatrixAt(n[c]++, M.makeRotationY(a.yaw).setPosition(a.x, a.y, a.z)); } this.flags.forEach((f, i) => { f.count = n[i]; f.instanceMatrix.needsUpdate = true; }); }
   /** Draws the yeti. Returns true each time a foot lands. */
   draw(dt: number, light: number): boolean {
+    this.drawGates();
     const y = this.chase, m = this.model; m.root.visible = y.state !== 'away'; if (!m.root.visible) return false;
     if (!this.meal) { if (y.state === 'giveup') { if (m.current !== 'giveup' && y.speed < 6) m.play('giveup', 0.3); } else m.play('run', 0.15); m.root.position.set(y.x, y.y, y.z); m.root.rotation.y = y.yaw; m.root.scale.setScalar(1 + (this.size - 1) * 0.42); }
     m.setLight(light); m.update(dt, y.speed); const n = Math.floor(m.phase * 2), foot = m.current === 'run' && n !== this.step; this.step = n;

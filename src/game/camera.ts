@@ -20,7 +20,7 @@ export class ChaseCamera {
   }
   /** Moves the camera with the world. */
   shift(dx: number, dy: number, dz: number) { this.pos.x += dx; this.pos.y += dy; this.pos.z += dz; this.look.x += dx; this.look.y += dy; this.look.z += dz; }
-  snap(r: Rider, p: THREE.Vector3, f: Heightfield) { this.show = null; this.turned = 0; this.run = r.yaw; this.yaw = r.yaw; this.airB = 0; this.shake = 0; this.pos.set(p.x - Math.sin(r.yaw) * 6, p.y + 3, p.z - Math.cos(r.yaw) * 6); this.look.copy(p); this.vy = r.vy; for (let i = 0; i < 30; i++) this.update(r, p, f, 0.05); }
+  snap(r: Rider, p: THREE.Vector3, f: Heightfield) { this.show = null; this.run = r.yaw; this.yaw = r.yaw; this.airB = 0; this.shake = 0; this.pos.set(p.x - Math.sin(r.yaw) * 6, p.y + 3, p.z - Math.cos(r.yaw) * 6); this.look.copy(p); this.vy = r.vy; for (let i = 0; i < 30; i++) this.update(r, p, f, 0.05); }
   private show: { a: number; to: number; d: number; h: number; far: number } | null = null;
   /** Results view: swings round to the rider's front, choosing the side with no tree in the way or right behind them. */
   celebrate(r: Rider, p: THREE.Vector3, field: Heightfield, trees: { near(x: number, z: number, r: number, f: (i: number) => void): void }, far = 5.2) {
