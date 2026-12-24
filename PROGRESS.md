@@ -9,7 +9,7 @@
 | 4 Mode menu, Free Ride | Done, checked in the browser and live |
 | 5 Classic Ski Free | Done and live (36e8512): all menu, touch, update and offline checks passed; the hidden 5 km move cannot be seen on desktop or phone quality. Speed on a quiet PC not measured yet |
 | 6 Big Bear | Done and live (caaa3f6): Snow Summit and Bear Mountain, five real runs each, with the lake drawn from the survey. All tests, menus, offline and the live site checked. Showtime is Most Difficult on the resort map, not Expert as planned |
-| 7 Final checks | In progress: speed on a quiet PC, two screenshot reviews, code review |
+| 7 Final checks | done: 172 tests; menus, touch, update, offline and all ten Big Bear runs in the browser (tools/check/release.sh); 139 to 242 fps average at 1440p Ultra on the Big Bear runs (lowest 1% 61, Showtime) and 240 in the yeti chase, measured before the review fixes; two screenshot reviews; one code review with all 9 findings fixed. Left: dark specks where trees fade in the Big Bear menu views, a lift chair close to a jump on The Wall. Not tested on a real phone |
 
 Browser checks, builds and Blender wait while the other project is using the PC (`tools/pc/ready.ps1`).
 
