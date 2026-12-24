@@ -89,7 +89,7 @@ export const createUI: CreateUI = (root, host) => {
       ${btn('howto', 'How to ride')}${btn('settings', 'Settings')}${btn('credits', 'Credits')}
     </nav>
     ${btn('install', 'Install app', 'ghost install', installPrompt ? '' : 'hidden')}
-    <p class="fine">Unofficial game. Not affiliated with Mammoth Mountain.</p>
+    <p class="fine">Unofficial game. Not affiliated with any resort.</p>
   </div></section>`;
 
   const MODES: Record<Mode, [string, string, string]> = {
@@ -115,6 +115,10 @@ export const createUI: CreateUI = (root, host) => {
     if (ok) { chosen = ok; i.value = ok; out.textContent = 'Got it. Pick your gear to ride that mountain.'; } else { chosen = undefined; out.textContent = i.value.trim() ? 'That code does not match a mountain.' : 'A new mountain every time.'; }
   }
   let chosen: string | undefined;
+  async function pickMountain(id: string) {
+    if (await host.openMountain(id)) { courseId = ''; show('course'); return; }
+    show('mountain'); view.querySelector('.oops')!.textContent = navigator.onLine ? 'That mountain would not load. Try again in a moment.' : 'You are offline. Open this mountain once online and it will work anywhere.';
+  }
 
   const bottomHtml = () => `<section class="scr bottom" aria-label="Bottom of the run"><div class="card">
   <h2>That's ${esc(course()?.name ?? 'the run')}</h2>
@@ -123,13 +127,12 @@ export const createUI: CreateUI = (root, host) => {
   const mountainHtml = () => `<section class="scr mountain" aria-label="Choose a mountain">
   <div class="slab">
     <header>${backBtn()}<h2>Choose a mountain</h2></header>
-    <button type="button" class="mtn" data-act="mountain" data-first>
+    <div class="mtns">${host.mountains.map(m => `<button type="button" class="mtn" data-act="mountain" data-mountain="${esc(m.id)}" ${m.id === (host.mountains.some(q => q.id === host.last.mountain) ? host.last.mountain : host.mountains[0].id) ? 'data-first' : ''}>
       ${ICON.mountain}
-      <span class="mtn-name">${esc(host.mountain.name)}</span>
-      <span class="mtn-region">${esc(host.mountain.region)}</span>
-      <span class="mtn-stats"><span><b>${fmtInt(host.mountain.summitFt)} ft</b>Summit</span><span><b>${fmtInt(host.mountain.verticalFt)} ft</b>Vertical</span><span><b>${host.mountain.courses.length}</b>Courses</span></span>
-    </button>
-    <div class="soon">More mountains coming</div>
+      <span class="mtn-name">${esc(m.name)}</span>
+      <span class="mtn-region">${esc(m.region)}</span>
+      <span class="mtn-stats"><span><b>${fmtInt(m.summitFt)} ft</b>Summit</span><span><b>${fmtInt(m.verticalFt)} ft</b>Vertical</span><span><b>${m.courses}</b>Courses</span></span>
+    </button>`).join('')}</div><p class="oops" role="status"></p>
   </div></section>`;
 
   const courseHtml = () => `<section class="scr course" aria-label="Choose a course">
@@ -218,7 +221,7 @@ export const createUI: CreateUI = (root, host) => {
     return ['Credits', `
       <h3>Mountain data</h3><ul>${host.mountain.attribution.map(a => `<li>${esc(a)}</li>`).join('')}<li>© OpenStreetMap contributors</li></ul>
       <h3>The game</h3><p>Ski4Free is built with three.js. Art and sound are generated in code.</p>
-      <p>This is an unofficial game. It is not affiliated with or endorsed by Mammoth Mountain.</p>`];
+      <p>This is an unofficial game. It is not affiliated with or endorsed by any of the resorts in it.</p>`];
   }
   function openSheet(s: Sheet) {
     sheet = s; sheetFrom = document.activeElement as HTMLElement | null;
@@ -279,7 +282,7 @@ export const createUI: CreateUI = (root, host) => {
     another: () => { host.quitToMenu(); show('course'); },
     install: () => { void installPrompt?.prompt(); installPrompt = null; paintInstall(); focusFirst(view); },
     howto: () => openSheet('howto'), settings: () => openSheet('settings'), credits: () => openSheet('credits'),
-    mountain: () => show('course'),
+
     gear: () => show('gear'),
     'ride-ski': () => ride('ski'), 'ride-board': () => ride('board'),
     resume: () => host.resume(),
@@ -298,6 +301,7 @@ export const createUI: CreateUI = (root, host) => {
     const { act, set, v, toggle: tg, course: cid } = b.dataset;
     if (act === 'back') back();
     else if (act === 'close') back();
+    else if (act === 'mountain') { host.sound('select'); void pickMountain(b.dataset.mountain!); }
     else if (act) { if (!act.startsWith('ride-')) host.sound('select'); actions[act]?.(); }
     else if (cid) { host.sound('select'); selectCourse(cid); }
     else if (set) {

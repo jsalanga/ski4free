@@ -61,6 +61,10 @@
 .fl header{display:flex;flex-direction:column;align-items:flex-start;gap:.7em}
 .fl .mtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;padding:1.2em 1.4em;background:var(--snow);color:var(--navy)!important;clip-path:polygon(0 0,100% 0,calc(100% - 1em) 100%,0 100%);transition:transform .12s}
 .fl .mtn:hover{transform:translateX(.4em)}
+.fl .mtns{display:flex;flex-direction:column;gap:.7em;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px 4px 4px 0}
+.fl .mtns .mtn{flex-shrink:0;width:calc(100% - .5em)}
+.fl .mtns:has(.mtn+.mtn) .peak{display:none}
+.fl .oops{min-height:1.4em;color:var(--sun);font-weight:600}
 .fl .peak{width:9em;height:4.5em;margin-bottom:.4em}
 .fl .mtn .peak path+path{fill:#fff}
 .fl .mtn-name{font:italic 900 2.2em/1 var(--cond);font-stretch:condensed}

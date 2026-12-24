@@ -24,6 +24,9 @@ export interface TouchInput { steer: number; tuck: boolean; brake: boolean; jump
 /** What the game gives the UI. */
 export interface UIHost {
   mountain: MountainInfo;
+  mountains: { id: string; name: string; region: string; summitFt: number; verticalFt: number; courses: number }[];
+  /** Swaps to another mountain behind the loading screen. False if it could not be loaded, with the old one still there. */
+  openMountain(id: string): Promise<boolean>;
   /** height sample in metres for the relief map, world x/z in metres (map spans -2048..2048) */
   heightAt(x: number, z: number): number;
   bestScore(courseId: string, d: Discipline): { score: number; medal: Medal } | null;

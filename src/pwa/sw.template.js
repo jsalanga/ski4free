@@ -1,6 +1,7 @@
-// Offline support: the whole game, mountain data included, is cached on install and served cache-first.
+// Offline support: the game and its first mountain are cached on install and served cache-first. Other mountains are kept once opened.
 // Files are stored by content hash, so an update only downloads what changed.
 const CACHE = 'ski4free-__VERSION__', FILES = __FILES__;
+const later = f => f.startsWith('./mountains/') && !f.startsWith('./mountains/mammoth/');
 const key = f => new URL(f, registration.scope).href + '?h=' + FILES[f];
 /** True when a response holds exactly the file this build was made with. */
 const genuine = async (r, f) => { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await r.clone().arrayBuffer())); return Array.from(d.subarray(0, 6), b => b.toString(16).padStart(2, '0')).join('') === FILES[f]; };
@@ -12,7 +13,7 @@ async function download(f) {
   }
 }
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(Object.keys(FILES).map(async f => {
-  const had = await caches.match(key(f), { ignoreVary: true }); return c.put(key(f), had && await genuine(had, f) ? had : await download(f));
+  const had = await caches.match(key(f), { ignoreVary: true }); const ok = had && await genuine(had, f); if (!ok && later(f)) return; return c.put(key(f), ok ? had : await download(f));
 })))));
 // A new build waits until the player agrees to reload, so a run is never interrupted.
 self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });

@@ -14,6 +14,7 @@ export class Terrain {
   lodScale = 2.7;
   /** Fraction 0..1 of sunlight reaching a world position; shared with trees and props. */
   sunBaked: (wp: any, withTrees?: boolean) => any;
+  dispose() { for (const t of [this.heightTex, this.surfTex, this.coverTex, this.groomTex]) t.dispose(); }
   constructor(readonly a: MountainAssets, shadowNode: any) {
     // Ground trees with soft occlusion in the 4 m cover map
     { const c = a.cover, t = a.trees; for (let i = 0; i < t.count; i++) { const u = t.x[i] / 4 + 512, v = t.z[i] / 4 + 512, iu = Math.floor(u), iv = Math.floor(v); for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = iu + p, y = iv + q; if (x < 0 || y < 0 || x > 1023 || y > 1023) continue; const w = (1 - Math.abs(u - x)) * (1 - Math.abs(v - y)), k = (y * 1024 + x) * 4 + 3; c[k] = Math.max(70, c[k] * (1 - 0.42 * w)); } } }

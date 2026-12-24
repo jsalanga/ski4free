@@ -18,13 +18,19 @@ export const MAMMOTH: Record<string, CourseDef> = {
   'climax': { name: 'Climax', tagline: 'The highest run on the mountain, straight under the gondola.', rating: 'extremely-difficult', ratingNote: 'Finishes on Dry Creek', conditions: 'Summit wind', preset: 'summit', medals: [5000, 17000, 42000], startSpeed: 5 },
   'south-park': { name: 'South Park', tagline: 'Down Sunset, then the longest park on the mountain. Every hit has a next one.', rating: 'slightly-difficult', ratingNote: 'Starts on Sunset, an advanced run. The park itself has no official trail rating', conditions: 'Spring park laps', preset: 'spring', medals: [8000, 28000, 70000], startSpeed: 6 },
 };
+/** A mountain to pick. `credit` names the resort for the "not affiliated" line. */
+export interface MountainDef { id: string; name: string; region: string; summitFt: number; verticalFt: number; preset: string; order: string[]; defs: Record<string, CourseDef> }
 export const COURSE_ORDER = ['easy-rider', 'broadway', 'saddle-main-park', 'road-runner', 'cornice', 'hangmans', 'climax', 'south-park'];
+export const MOUNTAINS: MountainDef[] = [
+  { id: 'mammoth', name: 'Mammoth Mountain', region: 'California', summitFt: 11053, verticalFt: 3100, preset: 'golden', order: COURSE_ORDER, defs: MAMMOTH },
+];
+export const courseDef = (id: string): CourseDef | undefined => MOUNTAINS.find(m => m.defs[id])?.defs[id];
 
 export interface BuiltPiece { piece: Piece; x: number; z: number; yaw: number; uMin: number; uMax: number; vHalf: number; feature: TerrainFeature | null; rail?: Rail }
 export interface CourseBuild { id: string; def: CourseDef; line: CourseLine; pieces: BuiltPiece[]; world: RideWorld }
 
-export function buildCourse(a: MountainAssets, id: string, defs = MAMMOTH): CourseBuild {
-  const line = a.json.courses.find(c => c.id === id), def = defs[id]; if (!line || !def) throw new Error(`Unknown course ${id}`);
+export function buildCourse(a: MountainAssets, id: string): CourseBuild {
+  const line = a.json.courses.find(c => c.id === id), def = courseDef(id); if (!line || !def) throw new Error(`Unknown course ${id}`);
   const cum = [0]; for (let i = 1; i < line.line.length; i++) cum.push(cum[i - 1] + Math.hypot(line.line[i][0] - line.line[i - 1][0], line.line[i][2] - line.line[i - 1][2]));
   const at = (d: number) => { let i = 0; while (i < cum.length - 2 && cum[i + 1] < d) i++; const p = line.line[i], q = line.line[i + 1], f = (d - cum[i]) / (cum[i + 1] - cum[i] || 1), i0 = Math.max(0, i - 1), i1 = Math.min(line.line.length - 1, i + 2); return { x: p[0] + (q[0] - p[0]) * f, z: p[2] + (q[2] - p[2]) * f, yaw: Math.atan2(line.line[i1][0] - line.line[i0][0], line.line[i1][2] - line.line[i0][2]) }; };
   const pieces: BuiltPiece[] = [], rails: Rail[] = [], total = cum[cum.length - 1], f = a.field, obstacles = courseObstacles(a, line);
@@ -98,6 +104,6 @@ export function liftTowers(a: MountainAssets): Obstacle[] {
   towerCache = { key: a, t: out }; return out;
 }
 export function mountainInfo(a: MountainAssets): MountainInfo {
-  const courses: CourseInfo[] = COURSE_ORDER.filter(id => a.json.courses.some(c => c.id === id)).map(id => { const c = a.json.courses.find(k => k.id === id)!, d = MAMMOTH[id]; return { id, name: d.name, tagline: d.tagline, rating: d.rating, ratingNote: d.ratingNote, conditions: d.conditions, length: c.length, drop: c.drop, avgDeg: c.avgDeg, maxDeg: c.maxDeg, line: c.line, medals: { bronze: d.medals[0], silver: d.medals[1], gold: d.medals[2] } }; });
-  return { id: a.json.id, name: a.json.name, region: a.json.region, summitFt: 11053, verticalFt: 3100, attribution: a.json.attribution, courses };
+  const m = MOUNTAINS.find(q => q.id === a.json.id) ?? MOUNTAINS[0], courses: CourseInfo[] = m.order.filter(id => a.json.courses.some(c => c.id === id)).map(id => { const c = a.json.courses.find(k => k.id === id)!, d = m.defs[id]; return { id, name: d.name, tagline: d.tagline, rating: d.rating, ratingNote: d.ratingNote, conditions: d.conditions, length: c.length, drop: c.drop, avgDeg: c.avgDeg, maxDeg: c.maxDeg, line: c.line, medals: { bronze: d.medals[0], silver: d.medals[1], gold: d.medals[2] } }; });
+  return { id: m.id, name: m.name, region: m.region, summitFt: m.summitFt, verticalFt: m.verticalFt, attribution: a.json.attribution, courses };
 }
