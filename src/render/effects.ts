@@ -26,6 +26,8 @@ export class Powder {
     this.a.needsUpdate = this.b.needsUpdate = true;
   }
   clear() { this.life.fill(0); }
+  /** The world moved: so does everything in the air. */
+  shift(s: { dx: number; dy: number; dz: number }) { const a = this.a.array as Float32Array; for (let i = 0; i < a.length; i += 4) { a[i] += s.dx; a[i + 1] += s.dy; a[i + 2] += s.dz; } this.a.needsUpdate = true; }
 }
 /** Carved grooves that stay on the mountain for about a kilometre behind you. */
 export class Track {
@@ -44,6 +46,7 @@ export class Track {
     const dx = p.x - this.last.x, dz = p.z - this.last.z, d = Math.hypot(dx, dz); if (this.on && d < 0.32) return; if (this.on && d > 6) this.on = false; const l = d || 1; if (d < 6 && d > 0.01) { this.dirX = dx / l; this.dirZ = dz / l; }
     const w = this.width * wide; this.next(); if (!this.on) { this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.next(); this.on = true; } this.write(p.x, p.z, this.dirZ, -this.dirX, depth, w); this.last.copy(p); const h = this.head; this.next(); this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.next(); this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.head = h;
   }
+  shift(s: { dx: number; dy: number; dz: number }) { const a = this.pos.array as Float32Array; for (let i = 0; i < a.length; i += 3) { a[i] += s.dx; a[i + 1] += s.dy; a[i + 2] += s.dz; } this.last.x += s.dx; this.last.y += s.dy; this.last.z += s.dz; this.pos.clearUpdateRanges(); this.pos.needsUpdate = true; }
   private next() { this.head = (this.head + 1) % this.n; }
   clear() { (this.dat.array as Float32Array).fill(0); this.dat.clearUpdateRanges(); this.pos.clearUpdateRanges(); this.dat.needsUpdate = true; this.on = false; this.last.set(0, -1e5, 0); }
 }
@@ -51,7 +54,7 @@ export class Track {
 export function buildFlakes(n: number) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute('seed', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
   const R = uniform(new THREE.Vector3()), U = uniform(new THREE.Vector3()), V = uniform(new THREE.Vector3()), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), sd = attribute('seed', 'vec4'), B = 34, t = env.time, q = positionGeometry.xy;
-  const base = sd.xyz.mul(B).add(vec3(t.mul(env.wind.mul(5).add(0.6)), t.mul(sd.w.mul(0.8).add(1.1)).negate(), t.mul(env.wind.mul(3)))).add(sin(t.mul(1.3).add(sd.w.mul(40))).mul(0.4)), rel = fract(base.sub(cameraPosition).div(B)).sub(0.5).mul(B), c = cameraPosition.add(rel), dist = length(rel);
+  const base = sd.xyz.mul(B).add(vec3(t.mul(env.wind.mul(5).add(0.6)), t.mul(sd.w.mul(0.8).add(1.1)).negate(), t.mul(env.wind.mul(3)))).add(sin(t.mul(1.3).add(sd.w.mul(40))).mul(0.4)), rel = fract(base.sub(cameraPosition.add(vec3(0, env.sky.y.mul(-0.2), env.sky.y))).div(B)).sub(0.5).mul(B), c = cameraPosition.add(rel), dist = length(rel);
   const vd = V.sub(vec3(env.wind.mul(5), -1.4, env.wind.mul(3))), sx = dot(vd, R), sy = dot(vd, U), sl = max(length(vec2(sx, sy)), 0.001), ax = vec2(sx, sy).div(sl), str = sl.mul(0.0085).add(1).mul(1), size = sd.w.mul(0.014).add(0.013), long = size.mul(sl.mul(0.32).add(1)); const along = R.mul(ax.x).add(U.mul(ax.y)), side = R.mul(ax.y.negate()).add(U.mul(ax.x)); void str;
   m.positionNode = c.add(along.mul(q.x.mul(long))).add(side.mul(q.y.mul(size))); const uv = varying(q), dv = varying(dist), amt = varying(step(sd.w.mul(0.86), env.snowfall.mul(0.9).add(0.1)));
   m.colorNode = mix(env.bounce, env.sun.mul(1.25), 0.65); m.opacityNode = smoothstep(1, 0.1, length(uv)).mul(smoothstep(0.7, 2.6, dv)).mul(smoothstep(17, 11, dv)).mul(0.75).mul(amt); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 22;

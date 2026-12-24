@@ -31,6 +31,7 @@ export const createAudio: CreateAudio = () => {
     update(s, dt) { run(e => e.update(s, dt)); },
     // One-shots are dropped while suspended so they don't pile up and burst on return
     event(ev) { if (typeof document !== 'undefined' && document.hidden) return; run(e => e.event(ev)); },
+    yeti(name, near) { if (typeof document !== 'undefined' && document.hidden) return; run(e => e.yeti(name, near)); },
     ui(name) { run(e => e.ui(name)); },
     music(...a) { scene = [a[0], a[1] ?? scene[1]]; run(e => e.music(...a)); },
     setVolumes(m, s, muted) { volumes = [m, s, muted]; run(e => e.setVolumes(m, s, muted)); },

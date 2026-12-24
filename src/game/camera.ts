@@ -21,19 +21,20 @@ export class ChaseCamera {
   /** Moves the camera with the world. */
   shift(dx: number, dy: number, dz: number) { this.pos.x += dx; this.pos.y += dy; this.pos.z += dz; this.look.x += dx; this.look.y += dy; this.look.z += dz; }
   snap(r: Rider, p: THREE.Vector3, f: Heightfield) { this.show = null; this.turned = 0; this.run = r.yaw; this.yaw = r.yaw; this.airB = 0; this.shake = 0; this.pos.set(p.x - Math.sin(r.yaw) * 6, p.y + 3, p.z - Math.cos(r.yaw) * 6); this.look.copy(p); this.vy = r.vy; for (let i = 0; i < 30; i++) this.update(r, p, f, 0.05); }
-  private show: { a: number; to: number; d: number; h: number } | null = null;
+  private show: { a: number; to: number; d: number; h: number; far: number } | null = null;
   /** Results view: swings round to the rider's front, choosing the side with no tree in the way or right behind them. */
-  celebrate(r: Rider, p: THREE.Vector3, field: Heightfield, trees: { near(x: number, z: number, r: number, f: (i: number) => void): void }) {
+  celebrate(r: Rider, p: THREE.Vector3, field: Heightfield, trees: { near(x: number, z: number, r: number, f: (i: number) => void): void }, far = 5.2) {
+    if (this.turned > 0.5) { this.pos.copy(this.cam.position); this.look.copy(this.aim); this.fov = this.cam.fov; } this.turned = 0;
     const face = r.yaw + (r.switchStance ? Math.PI : 0) - (r.discipline === 'board' ? 0.2 : 0); let best = 1e9, to = face;
     for (const o of [0.55, -0.55, 0.25, -0.25, 0.9, -0.9, 1.3, -1.3]) {
       const x = Math.sin(face + o), z = Math.cos(face + o); let cost = Math.abs(o); for (const [d, w, k] of [[5.4, 3, 9], [2.8, 2, 9], [-5, 4, 4], [-11, 5, 1.5]]) trees.near(p.x + x * d, p.z + z * d, w, () => { cost += k; });
       cost += Math.max(0, field.height(p.x + x * 5.4, p.z + z * 5.4) - p.y - 0.8) * 4; if (cost < best) { best = cost; to = face + o; }
     }
-    const from = Math.atan2(this.pos.x - p.x, this.pos.z - p.z); this.show = { a: from, to: from + angleDiff(to - from), d: Math.hypot(this.pos.x - p.x, this.pos.z - p.z), h: this.pos.y - p.y };
+    const from = Math.atan2(this.pos.x - p.x, this.pos.z - p.z); this.show = { a: from, to: from + angleDiff(to - from), d: Math.hypot(this.pos.x - p.x, this.pos.z - p.z), h: this.pos.y - p.y, far };
   }
   private present(p: THREE.Vector3, field: Heightfield, dt: number) {
-    const s = this.show!, k = 1 - Math.exp(-2.6 * dt); s.a += (s.to - s.a) * k; s.d += (5.2 - s.d) * k; s.h += (1.25 - s.h) * k; const x = p.x + Math.sin(s.a) * s.d, z = p.z + Math.cos(s.a) * s.d;
-    this.pos.set(x, Math.max(p.y + s.h, field.height(x, z) + 0.8), z); this.look.lerp(this.aim.set(p.x, p.y + 1.05, p.z), 1 - Math.exp(-6 * dt)); this.fov += ((this.cam.aspect < 1 ? 58 : 40) - this.fov) * k; this.roll *= 1 - k;
+    const s = this.show!, k = 1 - Math.exp(-2.6 * dt); s.a += (s.to - s.a) * k; s.d += (s.far - s.d) * k; s.h += (s.far * 0.24 - s.h) * k; const x = p.x + Math.sin(s.a) * s.d, z = p.z + Math.cos(s.a) * s.d;
+    this.pos.set(x, Math.max(p.y + s.h, field.height(x, z) + 0.8), z); this.look.lerp(this.aim.set(p.x, p.y + (s.far > 6 ? 1.75 : 1.05), p.z), 1 - Math.exp(-6 * dt)); this.fov += ((this.cam.aspect < 1 ? 58 : 40) - this.fov) * k; this.roll *= 1 - k;
     this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.look); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
   update(r: Rider, p: THREE.Vector3, field: Heightfield, dt: number) {

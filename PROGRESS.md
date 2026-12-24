@@ -3,11 +3,11 @@
 ## Plan 3 (started 24 Dec 2026)
 | Phase | State |
 |---|---|
-| 1 Tuck toggle, switch riding | Code and tests done. Browser look pending |
-| 2 Real carving | Code and tests done. Browser look pending |
-| 3 Grinding | Code and tests done: 1,726 of 1,728 aimed jumps catch. Browser look pending |
-| 4 Mode menu, Free Ride | Code and tests done. Browser look pending |
-| 5 Classic Ski Free | Chase rules, camera and screens written. Endless mountain and yeti model in progress |
+| 1 Tuck toggle, switch riding | Done, checked in the browser and live |
+| 2 Real carving | Done, checked in the browser and live |
+| 3 Grinding | Done and live: 1,726 of 1,728 aimed jumps catch |
+| 4 Mode menu, Free Ride | Done, checked in the browser and live |
+| 5 Classic Ski Free | Endless mountain, yeti and chase are connected. Not yet seen in the browser, not published |
 | 6 Big Bear | Game can swap mountains. Terrain import in progress |
 | 7 Final checks | Not started |
 

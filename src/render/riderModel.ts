@@ -94,6 +94,7 @@ export class RiderModel {
   }
   onLand(impact: number) { this.land = Math.min(1, 0.25 + impact / 16); }
   setLight(v: number) { this.vis.value = v; }
+  shift(s: { dx: number; dy: number; dz: number }) { for (const v of [...this.scarf.p, ...this.scarf.o]) { v.x += s.dx; v.y += s.dy; v.z += s.dz; } }
   setOutline(w: number) { this.outlineW.value = w; }
   /** Pose from the rider state. Everything here is presentation only. */
   update(r: Rider, field: Heightfield, dt: number, pos: THREE.Vector3, yaw: number) {

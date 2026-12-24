@@ -39,6 +39,8 @@ export interface UIHost {
   modes: Mode[]; last: LastPick;
   /** Classic: a new mountain, or the one behind a shared code. Null when the code makes no sense. */
   startClassic(d: Discipline, code?: string): void; checkCode(code: string): string | null; bestDistance: number;
+  /** A mountain code that came with the link, until it is used. */
+  invite: string | null;
   pause(): void; resume(): void; restart(): void; quitToMenu(): void;
   touch: TouchInput;            // UI writes, game reads every frame
   sound(name: 'hover' | 'select' | 'back' | 'start' | 'medal'): void;
@@ -70,6 +72,8 @@ export interface GameAudio {
   ui(name: 'hover' | 'select' | 'back' | 'start' | 'medal' | 'count' | 'go' | 'trick' | 'combo'): void;
   /** Adaptive music: 'menu' calm, 'ride' energetic, 'results' warm. intensity 0..1 follows the combo. */
   music(scene: 'menu' | 'ride' | 'results' | 'off', intensity?: number): void;
+  /** The yeti: `near` 0..1 sets how loud. */
+  yeti(name: 'roar' | 'step' | 'grab' | 'gulp' | 'giveup', near?: number): void;
   setVolumes(music: number, sfx: number, muted: boolean): void;
 }
 export type CreateAudio = () => GameAudio;

@@ -275,7 +275,7 @@ export const createUI: CreateUI = (root, host) => {
   function pickMode(m: Mode) { mode = m; chosen = undefined; show(m === 'classic' ? 'gear' : 'mountain'); }
 
   const actions: Record<string, () => void> = {
-    start: () => show('mode'),
+    start: () => { const c = host.invite; host.invite = null; if (!c) return show('mode'); pickMode('classic'); const i = view.querySelector<HTMLInputElement>('.code input'); if (i) { i.value = c; useCode(); } },
     'mode-free': () => pickMode('free'), 'mode-score': () => pickMode('score'), 'mode-classic': () => pickMode('classic'),
     'use-code': useCode, 'new-mountain': () => host.startClassic(discipline),
     share: () => { const c = caught; if (!c) return; const url = `${location.origin}${location.pathname}?code=${encodeURIComponent(c.code)}`, out = view.querySelector('.code output'), text = `I got ${fmtInt(c.dist)} m before the yeti got me. Beat that on the same mountain:`; if (navigator.share) void navigator.share({ title: 'Ski4Free', text, url }).catch(() => {}); else void navigator.clipboard?.writeText(`${text} ${url}`).then(() => { if (out) out.textContent = 'Link copied.'; }, () => { if (out) out.textContent = url; }); },

@@ -3,7 +3,7 @@ import type { AudioState, GameAudio } from '../core/contracts';
 import type { RideEvent } from '../core/types';
 import { Music, type Scene } from './music';
 import { RideLayers } from './ride';
-import { playEvent, playUi, type UiName } from './sfx';
+import { playEvent, playUi, playYeti, type UiName, type YetiSound } from './sfx';
 import { clamp, glide, Synth } from './synth';
 
 const MUSIC_TRIM = 0.75, SFX_TRIM = 0.9, OPEN = 18000;
@@ -79,6 +79,7 @@ export class AudioEngine implements GameAudio {
     if (this.fresh(e.type)) playEvent(this.synth, this.fxIn, e, t);
   }
 
+  yeti(name: YetiSound, near = 1) { playYeti(this.synth, this.fxIn, name, near, this.now + 0.005); }
   ui(name: UiName) { if (this.fresh(name)) playUi(this.synth, this.uiIn, name, this.now + 0.005); }
 
   music(scene: Scene, intensity?: number) {

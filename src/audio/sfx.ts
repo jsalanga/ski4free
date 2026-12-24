@@ -69,3 +69,20 @@ export function playEvent(s: Synth, out: AudioNode, e: RideEvent, t: number) {
     }
   }
 }
+
+export type YetiSound = 'roar' | 'step' | 'grab' | 'gulp' | 'giveup';
+/** A big throat: rough low tones under growling noise. */
+const growl = (s: Synth, out: AudioNode, t: number, f: number, to: number, d: number, v: number) => {
+  s.tone(out, t, { f, to, type: 'sawtooth', peak: 0.3 * v, a: 0.06, h: d * 0.4, d: d * 0.6 }); s.tone(out, t, { f: f * 1.5, to: to * 1.46, type: 'square', peak: 0.1 * v, a: 0.08, h: d * 0.3, d: d * 0.6 });
+  s.noise(out, t, { f: f * 6, to: to * 5, q: 1.1, peak: 0.9 * v, a: 0.07, h: d * 0.4, d: d * 0.6, am: 27, pink: true });
+};
+export function playYeti(s: Synth, out: AudioNode, name: YetiSound, near: number, t: number) {
+  const v = clamp(near);
+  switch (name) {
+    case 'roar': growl(s, out, t, 95, 150, 0.45, 0.9); growl(s, out, t + 0.4, 150, 62, 1.0, 1); break;
+    case 'step': s.tone(out, t, { f: 78, to: 34, peak: 0.15 + 0.6 * v * v, d: 0.16 }); s.noise(out, t, { type: 'lowpass', f: 900, to: 250, peak: 0.1 + 0.4 * v * v, d: 0.12, pink: true }); break;
+    case 'grab': growl(s, out, t, 130, 80, 0.35, 0.9); s.noise(out, t, { f: 500, to: 2400, q: 1, peak: 0.5, a: 0.05, d: 0.15 }); break;
+    case 'gulp': for (const [i, d] of [0, 0.19, 0.37].entries()) s.noise(out, t + d, { f: 1500 - i * 250, q: 2, peak: 0.7, d: 0.06 }); s.tone(out, t + 0.62, { f: 210, to: 85, peak: 0.5, a: 0.03, d: 0.22 }); growl(s, out, t + 1.15, 85, 58, 0.4, 0.55); break;
+    case 'giveup': growl(s, out, t, 120, 55, 0.8, 0.55); break;
+  }
+}
