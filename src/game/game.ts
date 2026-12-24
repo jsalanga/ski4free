@@ -161,7 +161,7 @@ export class Game {
   private updateRide(dt: number, human: import('../core/types').RideInput) {
     const r = this.rider!, s = this.score!, f = this.snow, w = this.wild?.active ? this.wild : null;
     if (w) { // Swing round to face the rider while the yeti is about, in slight slow motion, with left and right following the screen
-      if (this.state === 'ride') this.twist = Math.max(0, Math.min(1, this.twist + (w.chased ? dt : -dt) / (this.save.settings.reduceMotion ? 0.3 : 1))); this.chase.turned = this.state === 'done' ? 0 : this.twist; const k = this.twist * this.twist * (3 - 2 * this.twist); human = { ...human, steer: human.steer * (1 - 2 * k) }; this.model!.setOutline(0.0065 + 0.012 * k); if (this.state === 'ride') dt *= 1 - 0.45 * Math.sin(Math.PI * this.twist);
+      if (this.state === 'ride') this.twist = Math.max(0, Math.min(1, this.twist + (w.chased ? dt : -dt) / (this.save.settings.reduceMotion ? 0.3 : 1))); this.chase.turned = this.state === 'done' ? 0 : this.twist; const k = this.twist * this.twist * (3 - 2 * this.twist); human = { ...human, steer: human.steer * (1 - 2 * k) }; this.model!.setOutline(0.0065 + 0.007 * k); w.size = 1 + 0.55 * k; this.model!.root.scale.setScalar(this.state === 'ride' ? w.size : 1); if (this.state === 'ride') dt *= 1 - 0.45 * Math.sin(Math.PI * this.twist);
     }
     if (this.state === 'count') { const c = Math.ceil(this.countT); if (c !== this.lastCount && c > 0) { this.lastCount = c; this.ui.countdown(c); this.audio.ui('count'); } this.countT -= dt * 1.35; if (this.countT <= 0) { this.ui.countdown('GO'); this.audio.ui('go'); this.go(); } }
     if (this.state === 'ride' || this.state === 'done' || this.state === 'bottom') {

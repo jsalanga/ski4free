@@ -227,6 +227,7 @@
 .fl .hud-notes{left:50%;top:calc(3em + var(--st));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.4em;width:max-content;max-width:90%;text-align:center}
 .fl .off{display:flex;align-items:center;gap:.5em;padding:.4em 1.2em;background:var(--sun);color:var(--navy);font:italic 900 1.4em var(--cond);font-stretch:condensed;border-inline:.7em solid var(--navy);animation:fl-blink .9s steps(2,start) infinite}
 .fl .msg{padding:.35em 1.2em;background:var(--navy);font-weight:700;animation:fl-msg 2.6s both}
+.fl .hud-notes:has(.msg.warn){top:auto;bottom:calc(16% + var(--sb))}
 .fl .msg.warn{background:var(--coral);color:var(--navy)}
 .fl .hud-pops{right:calc(.6em + var(--sr));top:20%;display:flex;flex-direction:column;align-items:flex-end;gap:.25em;max-width:40%}
 .fl .pop{display:flex;align-items:center;gap:.45em;max-width:100%;padding:.15em .6em;background:var(--navy);white-space:nowrap;transform-origin:right;animation:fl-pop 1.6s both;font-size:1em}
