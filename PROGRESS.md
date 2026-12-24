@@ -7,8 +7,8 @@
 | 2 Real carving | Done, checked in the browser and live |
 | 3 Grinding | Done and live: 1,726 of 1,728 aimed jumps catch |
 | 4 Mode menu, Free Ride | Done, checked in the browser and live |
-| 5 Classic Ski Free | Endless mountain, yeti and chase are connected. Not yet seen in the browser, not published |
-| 6 Big Bear | Game can swap mountains. Terrain import in progress |
+| 5 Classic Ski Free | Done and live (36e8512): all menu, touch, update and offline checks passed; the hidden 5 km move cannot be seen on desktop or phone quality. Speed on a quiet PC not measured yet |
+| 6 Big Bear | Terrain for both mountains built; all ten runs pass on a draft copy. Waiting for final terrain, then the browser look, offline check and publishing. Hidden from the live menu until then |
 | 7 Final checks | Not started |
 
 Browser checks, builds and Blender wait while the other project is using the PC (`tools/pc/ready.ps1`).
