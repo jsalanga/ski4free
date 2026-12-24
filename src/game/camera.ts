@@ -13,7 +13,7 @@ export class ChaseCamera {
    * whatever is behind them shows above, and the hill still to come fills the rest, at least a second and a half of it.
    */
   private front(r: Rider, p: THREE.Vector3, field: Heightfield, slope: number, k: number) {
-    const v = r.speed, tall = this.cam.aspect < 1, D = Math.max(40, 2.1 * v + 6) * (tall ? 0.95 : 1), H = D * (tall ? 0.66 : 0.55), e = k * k * (3 - 2 * k), a = this.run + Math.PI * (1 - e), x0 = this.pos.x - p.x, z0 = this.pos.z - p.z, near = Math.hypot(x0, z0), d = near + (D - near) * e, sx = Math.sin(a), cz = Math.cos(a);
+    const v = r.speed, tall = this.cam.aspect < 1, D = Math.max(38, 2.3 * v + 7) * (tall ? 0.95 : 1), H = D * (tall ? 0.62 : 0.49), e = k * k * (3 - 2 * k), a = this.run + Math.PI * (1 - e), x0 = this.pos.x - p.x, z0 = this.pos.z - p.z, near = Math.hypot(x0, z0), d = near + (D - near) * e, sx = Math.sin(a), cz = Math.cos(a);
     const x = p.x + sx * d, z = p.z + cz * d, hill = p.y + slope * d * e, y = Math.max((this.pos.y - p.y) * (1 - e) + p.y * (1 - e) + (hill + H) * e, field.height(x, z) + 1.5 + 7 * e);
     this.cam.position.set(x, y, z); const fov = (tall ? 62 : 50), dx = p.x - x, dy = p.y + 1 - y, dz = p.z - z, h = Math.hypot(dx, dz), pitch = Math.atan2(dy, h) - Math.atan(0.34 * Math.tan(fov * Math.PI / 360)) * e, l = Math.hypot(h, dy); this.aim.set(x + dx / h * Math.cos(pitch) * l, y + Math.sin(pitch) * l, z + dz / h * Math.cos(pitch) * l);
     this.cam.up.set(0, 1, 0); this.cam.lookAt(this.aim); this.cam.fov = this.fov + (fov - this.fov) * e; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
