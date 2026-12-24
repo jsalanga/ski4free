@@ -12,7 +12,7 @@ export class ChaseCamera {
     this.t += dt; const K = (s: number) => 1 - Math.exp(-s * dt), sp = Math.min(1, r.speed / 34), hs = Math.hypot(r.vx, r.vz), air = r.mode === 'air' ? Math.min(1, r.airTime * 2) : 0; this.airB += (air - this.airB) * K(4);
     const travel = hs > 2 ? Math.atan2(r.vx, r.vz) : r.yaw; this.yaw += angleDiff(travel - this.yaw) * K(r.mode === 'crash' ? 1 : 3.4 + sp * 1.6);
     this.vy += (r.vy - this.vy) * K(3.5); const slope = Math.max(-1.1, Math.min(0.4, this.vy / Math.max(5, hs)));
-    const dist = 5 + sp * 1.7 + this.airB * 1.8, height = 1.75 + sp * 0.3 + this.airB * 0.5 - slope * dist * 0.72, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
+    const dist = 3.9 + sp * 1.0 + this.airB * 1.5, height = 1.55 + sp * 0.15 + this.airB * 0.45 - slope * dist * 0.72, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
     const want = new THREE.Vector3(p.x - fx * dist - rx * r.lean * 0.75 * this.motion, p.y + height, p.z - fz * dist - rz * r.lean * 0.75 * this.motion);
     this.pos.x += (want.x - this.pos.x) * K(15); this.pos.z += (want.z - this.pos.z) * K(15); this.pos.y += (want.y - this.pos.y) * K(11); this.pos.x += r.vx * dt * 0.9 * (1 - K(15)); this.pos.z += r.vz * dt * 0.9 * (1 - K(15)); this.pos.y += this.vy * dt * 0.8 * (1 - K(11));
     let g = -1e9; for (const s of [0, 0.35, 0.7]) g = Math.max(g, field.height(this.pos.x + (p.x - this.pos.x) * s, this.pos.z + (p.z - this.pos.z) * s) + 0.95 - s * 0.7 - Math.max(0, (p.y + 1 - this.pos.y)) * s * 0); if (this.pos.y < g) this.pos.y = g;

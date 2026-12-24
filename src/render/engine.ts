@@ -16,8 +16,8 @@ export class Engine {
   private sunUV = uniform(new THREE.Vector2(0.5, 0.5)); private sunVis = uniform(0); speed = uniform(0); fade = uniform(1); private aspect = uniform(1); private slow = 0; private fast = 0; private ema = 1 / 60; dynamic = true; private v = new THREE.Vector3();
   constructor(readonly canvas: HTMLCanvasElement, readonly tier: QualityTier, readonly forceWebGL: boolean) { this.cfg = { ...QUALITY[tier] }; }
   async init(cam: THREE.PerspectiveCamera) {
-    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL, powerPreference: 'high-performance' } as any); await this.renderer.init(); this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL } as any); await this.renderer.init(); this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.sunLight, R = this.cfg.shadowRange, c = s.shadow.camera; s.castShadow = true; s.shadow.mapSize.set(this.cfg.shadowSize, this.cfg.shadowSize); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03; this.scene.add(s, s.target); this.shadowNode = (shadow as any)(s);
     this.pipe = new (THREE as any).RenderPipeline(this.renderer); this.setCamera(cam); this.resize();
   }
@@ -27,8 +27,8 @@ export class Engine {
     if (taps) { const rays = Fn(() => { const d = this.sunUV.sub(screenUV).mul(0.85 / taps), j = noise(screenUV.mul(vec2(this.aspect, 1)).mul(3.7)).w; let acc: any = float(0); for (let i = 0; i < taps; i++) acc = acc.add(float(1).sub(src.sample(clamp(screenUV.add(d.mul(float(i).add(j))), 0.001, 0.999)).a).mul(Math.pow(0.93, i))); const dist = length(this.sunUV.sub(screenUV).mul(vec2(this.aspect, 1))); return acc.div(taps * 0.62).mul(smoothstep(1.15, 0.05, dist)); })(); col = col.add(env.hazeSun.mul(rays).mul(this.sunVis).mul(env.glow.mul(0.16).add(0.07))); }
     const g = Fn(() => {
       let c: any = max(col, 0).toVar(); const a = 0.62; c = mix(c, float(a).add(float(1 - a).mul(float(1).sub(exp(c.sub(a).div(1 - a).negate().mul(0.8))))), step(a, c));
-      const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.13); c = mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), 0.2); c = c.mul(mix(vec3(0.965, 0.985, 1.06), vec3(1.02, 1, 0.985), smoothstep(0.1, 0.7, l)));
-      const q = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), r = length(q), ang = atan(q.y, q.x), streak = noise(vec2(ang.mul(3.1), env.time.mul(1.9).add(r.mul(0.25)))).x.mul(0.5).add(noise(vec2(ang.mul(9.3), env.time.mul(2.7))).y.mul(0.5)); c = c.add(vec3(0.95, 0.98, 1).mul(smoothstep(0.62, 0.74, streak)).mul(smoothstep(0.52, 1.0, r)).mul(this.speed).mul(0.5));
+      const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.13); c = mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), 0.2); c = c.mul(mix(vec3(0.965, 0.985, 1.06), vec3(1.005, 1, 1), smoothstep(0.1, 0.7, l)));
+      const q = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), r = length(q), ang = atan(q.y, q.x), streak = noise(vec2(ang.mul(3.1), env.time.mul(1.9).add(r.mul(0.25)))).x.mul(0.5).add(noise(vec2(ang.mul(9.3), env.time.mul(2.7))).y.mul(0.5)); c = c.add(vec3(0.95, 0.98, 1).mul(smoothstep(0.66, 0.76, streak)).mul(smoothstep(0.62, 1.15, r)).mul(this.speed).mul(0.3));
       c = c.mul(float(1).sub(smoothstep(0.55, 1.25, r).mul(0.3))); return vec4(mix(vec3(0.012, 0.03, 0.09), c, this.fade), 1);
     })(); this.pipe.outputNode = g; this.pipe.needsUpdate = true;
   }

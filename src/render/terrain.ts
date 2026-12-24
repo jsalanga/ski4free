@@ -10,7 +10,7 @@ export class Terrain {
   readonly surfTex: THREE.DataTexture; readonly heightTex: THREE.DataTexture; readonly coverTex: THREE.DataTexture;
   private mesh: THREE.Mesh; private inst: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
   private camU = uniform(new THREE.Vector3()); private minmax: Float32Array[] = []; private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private m4 = new THREE.Matrix4();
-  private surf: Uint16Array;
+  private surf: Uint16Array; private groomTex: THREE.DataTexture; private groom = new Uint16Array(1024 * 1024 * 2);
   lodScale = 2.7;
   /** Fraction 0..1 of sunlight reaching a world position; shared with trees and props. */
   sunBaked: (wp: any, withTrees?: boolean) => any;
@@ -22,7 +22,7 @@ export class Terrain {
     this.coverTex = new THREE.DataTexture(a.cover as any, a.json.cover.size, a.json.cover.size, THREE.RGBAFormat); this.coverTex.magFilter = THREE.LinearFilter; this.coverTex.minFilter = THREE.LinearMipmapLinearFilter; this.coverTex.generateMipmaps = true; this.coverTex.needsUpdate = true;
     const uvS = (p: any) => p.xz.div(2).add(n / 2 + 0.5).div(n), uvC = (p: any) => p.xz.div(4).add(512.5).div(1024);
     this.sunBaked = (wp, trees = true) => { const t = texture(this.surfTex, uvS(wp)); return trees ? t.w : t.z; };
-    this.buildMinMax();
+    this.buildMinMax(); this.groomTex = new THREE.DataTexture(this.groom as any, 1024, 1024, THREE.RGFormat, THREE.HalfFloatType); this.groomTex.magFilter = this.groomTex.minFilter = THREE.LinearFilter; this.groomTex.needsUpdate = true;
 
     // Quadtree patches: one grid, instanced, morphing between detail levels
     const g = new THREE.InstancedBufferGeometry(), v: number[] = [], ix: number[] = [];
@@ -49,12 +49,19 @@ export class Terrain {
   }
   private snowShader(uvS: any, uvC: any, shadowNode: any) {
     const p = positionWorld, s = texture(this.surfTex, uvS(p)), c = texture(this.coverTex, uvC(p));
-    return snowSurface(p, s.x, s.y, s.z, s.w, c, shadowNode);
+    const gr = texture(this.groomTex, uvC(p)); return snowSurface(p, s.x, s.y, s.z, s.w, c, shadowNode, gr);
   }
   /** Same snow as the terrain for park features, using the feature's own geometric normal. */
   featureMaterial(shadowNode: any) {
     const m = new THREE.MeshBasicNodeMaterial(), n = this.a.field.n, p = positionWorld, uv = p.xz.div(2).add(n / 2 + 0.5).div(n), s = texture(this.surfTex, uv), g = N.normalWorld;
-    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, vec4(0, 0, 0.55, 1), shadowNode); return m;
+    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, vec4(0, 0, 0.55, 1), shadowNode, vec4(0)); return m;
+  }
+  /** Stores metres across the active course so corduroy follows the run. R = lateral distance, G = groomed amount. */
+  setCourse(line: [number, number, number, number][]) {
+    const g = this.groom, best = new Float32Array(1024 * 1024).fill(1e9), H = THREE.DataUtils.toHalfFloat; g.fill(0);
+    for (let i = 0; i < line.length - 1; i++) { const [ax, , az, hw] = line[i], [bx, , bz] = line[i + 1], dx = bx - ax, dz = bz - az, q = dx * dx + dz * dz || 1, ql = Math.sqrt(q), ci = Math.round(ax / 4 + 512), cj = Math.round(az / 4 + 512);
+      for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) { const u = ci + a, v = cj + b; if (u < 0 || v < 0 || u > 1023 || v > 1023) continue; const x = (u - 512) * 4 - ax, z = (v - 512) * 4 - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / q)), ex = x - dx * t, ez = z - dz * t, d = ex * ex + ez * ez, k = v * 1024 + u; if (d < best[k]) { best[k] = d; const s = (z * dx - x * dz) / ql, e = Math.max(0, Math.min(1, (hw + 3 - Math.sqrt(d)) / 5)); g[k * 2] = H(s); g[k * 2 + 1] = H(e); } } }
+    this.groomTex.needsUpdate = true;
   }
   private bakeNormals() {
     const { data, n, s } = this.a.field, o = this.surf, H = THREE.DataUtils.toHalfFloat, one = H(1);
@@ -114,13 +121,13 @@ export class Terrain {
 }
 
 /** The signature snow: cel-toned light over realistic micro detail, corduroy, wind ripples, rock and sparkle. */
-export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any) {
+export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any, gr: any) {
   const v = cameraPosition.sub(p), d = v.length(), view = v.div(d), near = smoothstep(70, 8, d), mid = smoothstep(420, 60, d);
   const macro = normalize(vec3(nx, max(float(1).sub(nx.mul(nx)).sub(nz.mul(nz)), 0.01).sqrt(), nz));
   const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.mul(0.9)), nBig = noise(p.xz.mul(0.0043));
-  const run = smoothstep(0.35, 0.7, cover.z), off = float(1).sub(run);
+  const run = max(smoothstep(0.35, 0.7, cover.z), gr.y), off = float(1).sub(run);
   // Groomer corduroy runs down the fall line, in wavering passes
-  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = p.x.mul(fall.y).sub(p.z.mul(fall.x)).add(n1.x.sub(0.5).mul(1.2)), cord = sin(across.mul(34)).mul(near).mul(run).mul(0.085), pass_ = smoothstep(0.93, 1, abs(sin(across.mul(0.52)))).mul(run).mul(mid);
+  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.5)), gm = gr.y, cord = sin(across.mul(30)).mul(smoothstep(17, 5, d)).mul(gm).mul(0.1), pass_ = smoothstep(0.97, 1, abs(sin(across.mul(0.55)))).mul(gm).mul(smoothstep(160, 30, d));
   // Wind ripples and soft pillows off-piste
   const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), rip = sin(wdir.mul(2.3).add(n2.x.mul(9)).add(n1.y.mul(14))), ripple = rip.mul(off).mul(mid).mul(0.07).mul(smoothstep(0.35, 0.7, n1.z));
   const bump = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.16, 0.42, off)).mul(mid).add(vec2(n3.x.sub(0.5), n3.y.sub(0.5)).mul(0.13).mul(near)).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.22).mul(off));
@@ -129,7 +136,7 @@ export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees:
   // Soft cel tones that still read the shape of every roll
   const tone = smoothstep(-0.02, 0.07, l).mul(0.42).add(smoothstep(0.16, 0.3, l).mul(0.3)).add(smoothstep(0.3, 0.95, l).mul(0.28)), lit = tone.mul(vis);
   const ao = mix(0.62, 1, cover.w), skyAmt = N1.y.mul(0.5).add(0.5), shadeC = mix(env.shade, env.bounce, smoothstep(0.75, 1, skyAmt).mul(0.55).add(nBig.z.mul(0.18))).mul(ao);
-  const sunC = env.sun.mul(env.sunPower);
+  const sunC = mix(vec3(1), env.sun, 0.62).mul(env.sunPower);
   let col = mix(shadeC.mul(0.86), sunC.mul(vec3(1, 0.995, 0.985)), lit);
   // Warm bleed along shadow edges, the painted-light trick
   const edge = smoothstep(0.02, 0.35, vis).mul(smoothstep(0.98, 0.6, vis)); col = col.add(env.hazeSun.mul(vec3(1, 0.55, 0.42)).mul(edge).mul(0.16));

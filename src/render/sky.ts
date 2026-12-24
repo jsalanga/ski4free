@@ -7,14 +7,15 @@ export function buildSky(): THREE.Mesh {
   const g = new THREE.SphereGeometry(1, 48, 32), m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }), d = normalize(varying(positionLocal));
   const s = max(dot(d, env.sunDir), 0); let c = skyColor(d);
   c = c.add(env.sun.mul(smoothstep(0.99925, 0.9995, s).mul(5))).add(env.hazeSun.mul(pow(s, 260)).mul(1.4)).add(env.hazeSun.mul(pow(s, 20)).mul(0.16));
-  const layer = (h: number, sc: number, sp: number, thr: any, k: number) => {
-    const uv = d.xz.div(max(d.y, 0.015).add(0.09)).mul(h).add(cameraPosition.xz.mul(0.000016 * k)).add(vec2(env.time.mul(sp), env.time.mul(sp * 0.4)));
-    const w = noise(uv.mul(sc * 0.5)), q = uv.add(vec2(w.x.sub(0.5), w.y.sub(0.5)).mul(0.5)), a = noise(q.mul(sc)), b = noise(q.mul(sc * 3.1)), den = a.z.mul(0.72).add(b.z.mul(0.28));
-    const toS = env.sunDir.xz.mul(0.045), l = noise(q.add(toS).mul(sc)).z.mul(0.72).add(noise(q.add(toS).mul(sc * 3.1)).z.mul(0.28));
-    const cov = smoothstep(thr, thr.add(0.045), den), body = smoothstep(-0.03, 0.05, den.sub(l)).mul(0.6).add(smoothstep(0.03, 0.07, den.sub(l)).mul(0.4)), fade = smoothstep(0.01, 0.16, d.y).mul(smoothstep(1.2, 0.4, d.y));
-    return { a: cov.mul(fade).mul(0.93), c: mix(mix(env.shade, env.skyLow, 0.55), env.cloudTint.mul(env.sun).mul(1.12), body).add(env.hazeSun.mul(pow(s, 6)).mul(0.35)) };
+  const layer = (h: number, sc: number, sp: number, thr: any, k: number, wisp: number) => {
+    const uv = d.xz.div(max(d.y, 0.0).add(0.16)).mul(h).add(cameraPosition.xz.mul(0.000016 * k)).add(vec2(env.time.mul(sp), env.time.mul(sp * 0.4)));
+    const den = (q: any) => { const a = noise(q.mul(vec2(sc, sc * wisp))), b = noise(q.mul(vec2(sc * 2.7, sc * 2.7 * wisp)).add(0.37)), e = noise(q.mul(sc * 7.1).add(0.71)); return a.x.mul(0.52).add(b.z.mul(0.34)).add(e.z.mul(0.14)); };
+    const v0 = den(uv), toS = env.sunDir.xz.mul(0.1), v1 = den(uv.add(toS)), cov = smoothstep(thr, thr.add(0.05), v0), thick = smoothstep(thr, thr.add(0.3), v0);
+    const l = v0.sub(v1).mul(3.2).add(0.42).sub(thick.mul(0.35)), body = smoothstep(0.12, 0.24, l).mul(0.45).add(smoothstep(0.42, 0.52, l).mul(0.55)), fade = smoothstep(0.015, 0.14, d.y);
+    const edge = float(1).sub(smoothstep(thr, thr.add(0.11), v0)), c1 = mix(mix(env.shade, env.skyLow, 0.62), env.cloudTint.mul(mix(vec3(1), env.sun, 0.75)).mul(1.08), body);
+    return { a: cov.mul(fade), c: c1.add(env.hazeSun.mul(edge).mul(pow(s, 5)).mul(0.8)) };
   };
-  const hi = layer(0.5, 0.35, 0.0012, float(0.66).sub(env.cloud.mul(0.2)), 1), lo = layer(0.34, 0.62, 0.0026, float(0.7).sub(env.cloud.mul(0.22)), 2.4);
-  c = mix(c, hi.c, clamp(hi.a.mul(0.55), 0, 1)); c = mix(c, lo.c, clamp(lo.a, 0, 1));
+  const hi = layer(0.6, 0.16, 0.0008, float(0.66).sub(env.cloud.mul(0.16)), 1, 2.6), lo = layer(0.42, 0.42, 0.0016, float(0.66).sub(env.cloud.mul(0.2)), 2.4, 1);
+  c = mix(c, hi.c, clamp(hi.a.mul(0.4), 0, 1)); c = mix(c, lo.c, clamp(lo.a.mul(0.95), 0, 1));
   m.colorNode = vec3(c); const mesh = new THREE.Mesh(g, m); mesh.scale.setScalar(40000); mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.onBeforeRender = () => {}; return mesh;
 }

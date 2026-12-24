@@ -8,9 +8,9 @@ const { attribute, positionGeometry, vec3, float, sin, cos, fract, mix, smoothst
 function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat = 0): THREE.BufferGeometry {
   const p: number[] = [], n: number[] = [], s: number[] = [], ix: number[] = []; let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let t = 0; t < tiers; t++) {
-    const f = t / tiers, y0 = 0.1 + f * 0.83, top = Math.min(1, y0 + 1.75 / tiers * (1 - f * 0.35) + 0.03), rad = (0.225 + squat * 0.12) * Math.pow(1 - f, 0.85) + 0.022, droop = 0.05 * (1 - f) + 0.012, base = p.length / 3, off = rnd() * 6.28;
+    const f = t / tiers, y0 = 0.1 + f * 0.83, top = Math.min(1, y0 + 2.3 / tiers * (1 - f * 0.35) + 0.035), rad = (0.225 + squat * 0.12) * Math.pow(1 - f, 0.85) + 0.022, droop = 0.05 * (1 - f) + 0.012, base = p.length / 3, off = rnd() * 6.28;
     p.push(0, top, 0); n.push(0, 1, 0); s.push(0.9);
-    for (let k = 0; k < seg * 2; k++) { const a = off + k / (seg * 2) * Math.PI * 2, tip = k % 2 === 0, q = rad * (tip ? 0.88 + rnd() * 0.3 : 0.56), y = y0 - (tip ? droop * (0.8 + rnd() * 0.5) : -droop * 0.45); p.push(Math.cos(a) * q, y, Math.sin(a) * q); n.push(Math.cos(a) * 0.86, 0.5, Math.sin(a) * 0.86); s.push(tip ? 0.1 : 0.42); }
+    for (let k = 0; k < seg * 2; k++) { const a = off + k / (seg * 2) * Math.PI * 2, tip = k % 2 === 0, q = rad * (tip ? 0.8 + rnd() * 0.42 : 0.6), y = y0 - (tip ? droop * (0.8 + rnd() * 0.5) : -droop * 0.45); p.push(Math.cos(a) * q, y, Math.sin(a) * q); n.push(Math.cos(a) * 0.86, 0.5, Math.sin(a) * 0.86); s.push(tip ? 0.1 : 0.42); }
     for (let k = 0; k < seg * 2; k++) ix.push(base, base + 1 + (k + 1) % (seg * 2), base + 1 + k);
     if (tiers > 4) { const c = p.length / 3; p.push(0, y0 + droop, 0); n.push(0, -1, 0); s.push(-0.4); for (let k = 0; k < seg * 2; k++) ix.push(c, base + 1 + k, base + 1 + (k + 1) % (seg * 2)); }
   }
@@ -28,7 +28,7 @@ export class Forest {
     for (let i = 0; i < t.count; i++) { const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
     this.packed = new Float32Array(t.count * 4); let o = 0;
     for (const [k, l] of map) { const start = o, cx = Math.floor((k + 2048) / 4096), cz = k - cx * 4096; let y0 = 1e9, y1 = -1e9; for (const i of l) { const y = a.field.base(t.x[i], t.z[i]); this.packed.set([t.x[i], y, t.z[i], t.kind[i] ? -t.h[i] : t.h[i]], o * 4); y0 = Math.min(y0, y); y1 = Math.max(y1, y + t.h[i]); o++; } this.cells.push({ x: cx * size, z: cz * size, y0: y0 - 1, y1, start, count: l.length }); }
-    const defs: [THREE.BufferGeometry, number][] = [[conifer(9, 8, true, 7), 6000], [conifer(5, 5, false, 11), 30000], [conifer(3, 3, false, 5), t.count]];
+    const defs: [THREE.BufferGeometry, number][] = [[conifer(13, 11, true, 7), 6000], [conifer(7, 6, false, 11), 30000], [conifer(3, 3, false, 5), t.count]];
     defs.forEach(([src, mx], l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'normal', 'snow']) g.setAttribute(k, src.getAttribute(k)); const cap = Math.min(mx, t.count), at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tree', at); g.instanceCount = 0;
       const mesh = new THREE.Mesh(g, this.material(l, sunBaked, shadowNode)); mesh.frustumCulled = false; mesh.castShadow = l < 2; this.group.add(mesh); this.lods.push({ geo: g, attr: at, max: cap, n: 0, mesh });
