@@ -1,7 +1,7 @@
 import type { Discipline, RideEvent } from '../core/types';
 import type { Medal, TrickPopup } from '../core/contracts';
 import type { Rider } from './rider';
-export const SCORE = { spin180: 220, flip: 750, grabPerSec: 420, grabBase: 160, airPerSec: 160, minAir: 0.45, nearMiss: 180, railPerSec: 520, railBase: 200, speedPerSec: 22, powderPerSec: 65, comboTime: 5.2, maxMult: 12, quality: { perfect: 1.5, clean: 1, sketchy: 0.5 } } as const;
+export const SCORE = { spin180: 220, flip: 750, grabPerSec: 420, grabBase: 160, airPerSec: 160, minAir: 0.45, nearMiss: 180, railPerSec: 520, railBase: 200, speedPerSec: 22, powderPerSec: 65, comboTime: 3.4, maxMult: 12, quality: { perfect: 1.5, clean: 1, sketchy: 0.5 } } as const;
 const GRABS: Record<Discipline, string[]> = { ski: ['', 'Safety', 'Mute', 'Japan'], board: ['', 'Indy', 'Tail Grab', 'Nose Grab'] };
 export interface TrickInput { spin: number; flip: number; grab: number; grabTime: number; airTime: number; switchTakeoff: boolean }
 /** Names and values one air. Pure, so it is easy to test. */
@@ -33,6 +33,7 @@ export class ScoreKeeper {
     else if (e.type === 'land') { if (e.airTime > 0.3) this.airTotal += e.airTime; const t = rateTrick({ spin: r.airSpin, flip: r.airFlip, grab: this.lastGrab, grabTime: r.grabTime, airTime: e.airTime, switchTakeoff: this.switchAt }, this.d), sp = Math.max(0, Math.min(1, (r.speed - 4) / 6)); if (t && sp > 0.05) { const q = SCORE.quality[e.quality] * sp, p = this.addTrick(t.label, t.points * q); this.onPopup({ label: `${t.label}${e.quality === 'perfect' ? ' · Perfect' : e.quality === 'sketchy' ? ' · Sketchy' : ''}`, points: p, kind: 'trick' }); } this.lastGrab = 0; this.switchAt = r.switchStance; }
     else if (e.type === 'nearMiss') { this.nearMisses++; const p = this.addTrick('Near Miss', SCORE.nearMiss, 0.5 as number); this.mult = Math.min(SCORE.maxMult, Math.round(this.mult * 2) / 2); this.onPopup({ label: 'Near Miss', points: p, kind: 'bonus' }); }
     else if (e.type === 'railOff') { if (e.time > 0.15) { const p = this.addTrick(this.d === 'ski' ? 'Rail Slide' : 'Boardslide', SCORE.railBase + e.time * SCORE.railPerSec); this.onPopup({ label: this.d === 'ski' ? 'Rail Slide' : 'Boardslide', points: p, kind: 'trick' }); } }
+    else if (e.type === 'shortcut') { const p = this.addTrick('Drop-in', 600 + Math.round(e.drop) * 10); this.onPopup({ label: 'Drop-in', points: p, kind: 'bonus' }); }
     else if (e.type === 'crash') { this.crashes++; const lost = Math.round(this.pending * this.mult); this.pending = 0; this.mult = 1; this.timer = 0; this.lastGrab = 0; this.onPopup({ label: lost ? 'Combo lost' : 'Wipeout', points: -lost, kind: 'bad' }); }
     else if (e.type === 'recover' || e.type === 'reset') { this.switchAt = r.switchStance; this.lastGrab = 0; }
     else if (e.type === 'finish') { // A trick still in the air at the line counts as landed clean

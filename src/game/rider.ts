@@ -28,7 +28,7 @@ export class Rider {
   speed = 0; topSpeed = 0;
   crashT = 0; graceT = 0; crashSpin = 0;
   progress = 0; seg = 0; lateral = 0; halfWidth = 20; offCourse = false;
-  finished = false; time = 0; powder = 0;
+  cut = false; finished = false; time = 0; powder = 0;
   rail: Rail | null = null; railT = 0; railTime = 0; private railCooldown = 0;
   events: RideEvent[] = [];
   private cum: number[] = []; private coyote = 0; private jumpHeld = false; private flipReady = false; private carry = false; private passing = new Map<number, number>(); private nearSet = new Map<number, number>();
@@ -55,13 +55,21 @@ export class Rider {
   }
   private emit(e: RideEvent) { this.events.push(e); }
   private updateProgress(full = false) {
-    const p = this.w.course.line, c = this.cum; let best = 1e9, bi = this.seg, bf = 0, side = 0;
+    const p = this.w.course.line, c = this.cum; let best = 1e9, bi = this.seg, bf = 0, side = 0, jumped = 0;
     const a = full ? 0 : Math.max(0, this.seg - 6), b = full ? p.length - 1 : Math.min(p.length - 1, this.seg + 14);
     for (let i = a; i < b; i++) {
       const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][2] - p[i][2], q = dx * dx + dz * dz || 1;
       const f = clamp(((this.x - p[i][0]) * dx + (this.z - p[i][2]) * dz) / q, 0, 1), ex = this.x - p[i][0] - dx * f, ez = this.z - p[i][2] - dz * f, d = ex * ex + ez * ez;
       if (d < best) { best = d; bi = i; bf = f; side = Math.sign(ex * dz - ez * dx); }
     }
+    // On a shortcut, pick the course up again on the lower level as soon as that is the closer one
+    this.cut = false;
+    for (const q of this.w.course.cuts ?? []) {
+      if (full || this.progress < q.from - 20 || this.progress > q.to) continue; let near = 1e9; for (const [x, z] of q.pts) near = Math.min(near, (x - this.x) ** 2 + (z - this.z) ** 2); if (near > 324) continue; this.cut = true;
+      let m = 0; while (m < c.length - 2 && c[m + 1] < q.to - 60) m++;
+      for (let i = m; i < Math.min(p.length - 1, m + 26); i++) { if (i <= bi + 14) continue; const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][2] - p[i][2], f = clamp(((this.x - p[i][0]) * dx + (this.z - p[i][2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = this.x - p[i][0] - dx * f, ez = this.z - p[i][2] - dz * f, d = ex * ex + ez * ez; if (d < best && d < 900) { best = d; bi = i; bf = f; side = Math.sign(ex * dz - ez * dx); jumped = q.drop; } }
+    }
+    if (jumped) this.emit({ type: 'shortcut', drop: jumped });
     this.seg = bi; this.progress = c[bi] + (c[bi + 1] - c[bi]) * bf; this.lateral = Math.sqrt(best) * (side || 1); this.halfWidth = p[bi][3];
   }
   step(inp: RideInput) { this.carry = inp.tuck >= 0.3 || inp.brake >= 0.3;
@@ -79,8 +87,14 @@ export class Rider {
     if (!this.finished) { this.updateProgress(); this.bounds(dt); if (this.mode !== 'crash') this.collide(); if (this.progress >= this.length - 6) { this.finished = true; this.emit({ type: 'finish' }); } }
     this.jumpHeld = inp.jump;
   }
+  /** Slope under the rider. Right before a lip it reads only the snow already ridden, so the lip throws you instead of flattening your path. */
+  private surface(out: { x: number; y: number; z: number }) {
+    const f = this.w.field, l = Math.hypot(this.vx, this.vz); if (l < 5) return f.normal(this.x, this.z, out);
+    const hx = this.vx / l * 0.62, hz = this.vz / l * 0.62, edge = 2 * f.height(this.x, this.z) - f.height(this.x - hx, this.z - hz) - f.height(this.x + hx, this.z + hz);
+    return edge > 0.07 ? f.normal(this.x - hx, this.z - hz, out, 0.5) : f.normal(this.x, this.z, out);
+  }
   private stepGround(inp: RideInput, dt: number) {
-    const d = DISCIPLINE[this.discipline], f = this.w.field, n = f.normal(this.x, this.z, this.normal);
+    const d = DISCIPLINE[this.discipline], f = this.w.field, n = this.surface(this.normal);
     const sp = Math.hypot(this.vx, this.vy, this.vz);
     const groomed = this.w.groomed(this.x, this.z); this.powder = 1 - groomed;
     // Steering eases in; turn radius widens with speed
@@ -127,7 +141,7 @@ export class Rider {
     const f = this.w.field, h = f.height(this.x, this.z), gap = this.y - h; this.groundGap = gap;
     if (grounded) {
       if (gap > (T.stickAccel - 0) * dt * dt && this.speed > 5) { this.takeOff(); return; }
-      this.y = h; const n = f.normal(this.x, this.z, this.n2), vn = this.vx * n.x + this.vy * n.y + this.vz * n.z;
+      this.y = h; const n = this.surface(this.n2), vn = this.vx * n.x + this.vy * n.y + this.vz * n.z;
       // Follow the surface while keeping speed, so rolls and compressions don't bleed momentum
       const s0 = Math.hypot(this.vx, this.vy, this.vz); this.vx -= n.x * vn; this.vy -= n.y * vn; this.vz -= n.z * vn;
       const s1 = Math.hypot(this.vx, this.vy, this.vz); if (s1 > 0.01 && Math.abs(vn) < s0 * 0.35) { const r = 1 + (s0 / s1 - 1) * 0.9; this.vx *= r; this.vy *= r; this.vz *= r; }
@@ -221,7 +235,7 @@ export class Rider {
     if (alt < 9) for (const o of this.w.obstacles) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
   }
   private bounds(dt: number) {
-    const over = Math.abs(this.lateral) - this.halfWidth - T.softEdge;
+    const over = Math.abs(this.lateral) - this.halfWidth - T.softEdge - (this.cut ? 1e3 : 0);
     const was = this.offCourse; this.offCourse = over > 0; if (this.offCourse && !was) this.emit({ type: 'offCourse' });
     if (over > 0 && this.mode !== 'crash') { const ln = this.lineAt(this.progress + 20), dx = ln.x - this.x, dz = ln.z - this.z, l = Math.hypot(dx, dz) || 1, a = clamp(over / 12, 0, 1) * 7; this.vx += dx / l * a * dt; this.vz += dz / l * a * dt; if (this.mode === 'ground') this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1) * a * 0.16 * dt); }
     if (over > T.hardEdge) { this.placeAt(this.progress, 6); this.graceT = T.graceTime; this.emit({ type: 'reset' }); }

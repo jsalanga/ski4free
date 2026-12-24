@@ -1,7 +1,9 @@
 export type Discipline = 'ski' | 'board';
 export type QualityTier = 'ultra' | 'medium' | 'mobile';
 
-export interface CourseLine { id: string; osmIds: number[]; line: [number, number, number, number][]; length: number; drop: number; avgDeg: number; maxDeg: number }
+export interface CourseLine { id: string; osmIds: number[]; line: [number, number, number, number][]; length: number; drop: number; avgDeg: number; maxDeg: number; /** How much of a cut road each point is, 0..1. */ road?: number[]; cuts?: Shortcut[] }
+/** A drop from one level of a road to a lower one, in metres along the course. */
+export interface Shortcut { from: number; to: number; pts: [number, number][]; drop: number }
 export interface MountainJson {
   id: string; name: string; region: string;
   origin: { utmE: number; utmN: number; zone: number };
@@ -34,4 +36,5 @@ export type RideEvent =
   | { type: 'nearMiss'; distance: number }
   | { type: 'railOn' } | { type: 'railOff'; time: number }
   | { type: 'offCourse' } | { type: 'reset' }
+  | { type: 'shortcut'; drop: number }
   | { type: 'finish' };

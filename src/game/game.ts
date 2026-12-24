@@ -20,7 +20,7 @@ import { ChaseCamera } from './camera';
 import { buildCourse, COURSE_ORDER, mountainInfo, type CourseBuild } from './courses';
 import { Input } from './input';
 import { angleDiff, Rider } from './rider';
-import { medalFor, ScoreKeeper } from './score';
+import { medalFor, SCORE, ScoreKeeper } from './score';
 import { TUNING } from './tuning';
 
 const SAVE = 'ski4free-v1', OLD_SAVE = 'fall-line-v1';
@@ -101,7 +101,7 @@ export class Game {
     const k = this.acc / TUNING.step; this.pos.set(this.prev.x + (r.x - this.prev.x) * k, this.prev.y + (r.y - this.prev.y) * k, this.prev.z + (r.z - this.prev.z) * k); const yaw = this.prev.yaw + (Math.abs(angleDiff(r.yaw - this.prev.yaw)) > 2 ? angleDiff(r.yaw - this.prev.yaw) : angleDiff(r.yaw - this.prev.yaw) * k);
     if (dt > 0) { const m = this.model!; this.vis += (this.lit(this.pos) - this.vis) * Math.min(1, dt * 10); m.setLight(this.vis); this.powder.vis.value = this.vis; m.update(r, f, dt, this.pos, yaw); this.fx!.update(r, dt, m.footL, m.footR, this.pos); this.chase.update(r, this.pos, f, dt); if (this.orbit) { const [a, l, h] = this.orbit, c = this.chase.cam; c.position.set(this.pos.x + Math.sin(yaw + a) * l, Math.max(this.pos.y + h, f.height(this.pos.x + Math.sin(yaw + a) * l, this.pos.z + Math.cos(yaw + a) * l) + 0.3), this.pos.z + Math.cos(yaw + a) * l); c.up.set(0, 1, 0); c.fov = 40; c.lookAt(this.pos.x, this.pos.y + 0.95, this.pos.z); c.updateProjectionMatrix(); c.updateMatrixWorld(); } }
     this.engine.speed.value += ((r.mode === 'crash' ? 0 : Math.max(0, Math.min(1, (r.speed - 17) / 15))) * this.chase.motion - this.engine.speed.value) * Math.min(1, dt * 4);
-    const h = this.hud; h.speedKmh = r.speed * 3.6; h.score = s.score; h.pending = s.pending; h.multiplier = s.mult; h.comboTime = Math.max(0, s.timer / 5.2); h.progress = r.progress / r.length; if (this.state !== 'done') h.time = r.time; h.charge = r.charge; h.airborne = r.mode === 'air'; h.airTime = r.airTime; h.offCourse = r.offCourse; h.elevationM = r.y + this.assets.json.baseElevation; this.ui.updateHud(h);
+    const h = this.hud; h.speedKmh = r.speed * 3.6; h.score = s.score; h.pending = s.pending; h.multiplier = s.mult; h.comboTime = Math.max(0, s.timer / SCORE.comboTime); h.progress = r.progress / r.length; if (this.state !== 'done') h.time = r.time; h.charge = r.charge; h.airborne = r.mode === 'air'; h.airTime = r.airTime; h.offCourse = r.offCourse; h.elevationM = r.y + this.assets.json.baseElevation; this.ui.updateHud(h);
     this.audio.update({ speed: r.speed, mode: r.mode, slip: r.slip, lean: r.lean, brake: r.brake, powder: r.powder, tuck: r.tuck, wind: env.wind.value, discipline: r.discipline, paused: this.state === 'paused' }, dt); if (this.state === 'ride') this.audio.music('ride', Math.min(1, (s.mult - 1) / 8));
     if (this.state === 'done') { this.doneT += dt; if (this.doneT > 1.6 && !this.saved) this.finish(); }
   }
