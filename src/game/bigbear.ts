@@ -32,7 +32,7 @@ export const BIG_BEAR_LAYOUTS: Record<string, Section[]> = {
   'the-wall': [{ from: 34, seq: 'lip> step who lip< kM | rol kL<+kM> hip log< kL |' }],
   'easy-street': [{ from: 60, seq: 'who box<+kS> | rail> kM kS<+duo> | hip long< kM |' }],
   'park-run': [{ from: 60, seq: 'kL<+kM> duo<+box> kL | kink<+rail> hip kX | long<+down> kM who | bend> kL<+kM> |' }],
-  'exhibition': [{ from: 45, seq: 'step kM lip< | kL<+kM> hip | duo> kL kink< | kX who long> |' }],
-  'showtime': [{ from: 40, seq: 'lip step kM | hip> kL | down< kL<+kM> bend> | kX hip duo< |' }],
-  'geronimo': [{ from: 40, seq: 'step lip> | rock kL | hip who kM long< | kL<+kM> log> rol |' }],
+  'exhibition': [{ from: 45, seq: 'step hip kink< kM lip< who kX kL long> kL<+kM> duo> kM |' }],
+  'showtime': [{ from: 40, seq: 'lip kX hip> rol kL<+kM> down< kL step hip kM bend> duo< |' }],
+  'geronimo': [{ from: 40, seq: 'rock who kM log> kL step hip lip> kL<+kM> long< rol |' }],
 };
