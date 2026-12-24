@@ -34,3 +34,12 @@ it('no limb flips over while a pose settles', () => {
     expect(worst, where).toBeLessThan(0.6);
   }
 });
+
+it('in a hard turn the legs tip at least twice as far as the chest', () => {
+  for (const [d, n, bank] of [['ski', 'skier', 0.8], ['board', 'boarder', 0.8 * 0.86]] as const) for (const lean of [-1, 1]) {
+    const joints = Object.keys(rig[n].bones), h = new HeroPose({ rig: rig[n], joints, parts: [], inverse: [] } as HeroAsset, d), bones = joints.map(() => new THREE.Bone()), tip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lean * bank);
+    for (let i = 0; i < 90; i++) h.update({ mode: 'ground', speed: 18, tuck: 0, charge: 0, brake: 0, grab: 0, spinVel: 0, flipVel: 0, switchStance: false, finished: false } as any, 1 / 60, i / 60, 0, lean, lean * bank, 0.024, bones);
+    const at = (k: string) => new THREE.Vector3().setFromMatrixPosition(bones[joints.indexOf(k)].matrix).applyQuaternion(tip), a = (u: THREE.Vector3, v: THREE.Vector3) => Math.atan2(u.x - v.x, v.y - u.y) * 57.3 * lean, hip = at('pelvis'), legs = a(at('footL').add(at('footR')).multiplyScalar(0.5), hip), chest = a(hip, at('neck'));
+    expect(legs, `${n} ${lean} legs`).toBeGreaterThan(35); expect(chest, `${n} ${lean} chest ${chest.toFixed(0)} legs ${legs.toFixed(0)}`).toBeLessThan(legs / 2); for (const k of ['shinL', 'shinR']) expect(at(k).y, `${n} ${lean} knee above the snow`).toBeGreaterThan(0.1);
+  }
+});
