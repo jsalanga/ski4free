@@ -129,7 +129,7 @@ export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees:
   const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.add(vec2(p.y.mul(0.6), p.y.mul(-0.5))).mul(0.9)), nBig = noise(p.xz.mul(0.0043));
   const run = max(smoothstep(0.35, 0.7, cover.z), gr.y), off = float(1).sub(run);
   // Groomer corduroy runs down the fall line, in wavering passes
-  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.5)), gm = gr.y, cord = sin(across.mul(30)).mul(smoothstep(40, 10, d)).mul(gm).mul(0.13), pass_ = smoothstep(0.97, 1, abs(sin(across.mul(0.55)))).mul(gm).mul(smoothstep(160, 30, d));
+  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.15)), gm = gr.y, cord = sin(across.mul(30)).mul(smoothstep(1.5, 0.5, N.fwidth(across.mul(30)))).mul(smoothstep(40, 10, d)).mul(gm).mul(0.13), pass_ = smoothstep(0.97, 1, abs(sin(across.mul(0.55)))).mul(gm).mul(smoothstep(160, 30, d));
   // Wind ripples and soft pillows off-piste
   const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), rip = sin(wdir.mul(2.3).add(n2.x.mul(9)).add(n1.y.mul(14))), ripple = rip.mul(off).mul(mid).mul(0.07).mul(smoothstep(0.35, 0.7, n1.z));
   const bump = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.06, 0.2, off)).mul(mid).add(vec2(n3.x.sub(0.5), n3.y.sub(0.5)).mul(0.13).mul(near)).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.22).mul(off).mul(mid.mul(0.7).add(0.3)));
