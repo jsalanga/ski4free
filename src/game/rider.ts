@@ -31,7 +31,7 @@ export class Rider {
   finished = false; time = 0; powder = 0;
   rail: Rail | null = null; railT = 0; railTime = 0; private railCooldown = 0;
   events: RideEvent[] = [];
-  private cum: number[] = []; private coyote = 0; private jumpHeld = false; private nearSet = new Map<number, number>();
+  private cum: number[] = []; private coyote = 0; private jumpHeld = false; private flipReady = false; private carry = false; private passing = new Map<number, number>(); private nearSet = new Map<number, number>();
   private n2 = { x: 0, y: 1, z: 0 };
   constructor(readonly w: RideWorld, readonly discipline: Discipline) {
     let l = 0; const p = w.course.line; this.cum.push(0);
@@ -64,7 +64,7 @@ export class Rider {
     }
     this.seg = bi; this.progress = c[bi] + (c[bi + 1] - c[bi]) * bf; this.lateral = Math.sqrt(best) * (side || 1); this.halfWidth = p[bi][3];
   }
-  step(inp: RideInput) {
+  step(inp: RideInput) { this.carry = inp.tuck >= 0.3 || inp.brake >= 0.3;
     const dt = T.step; this.time += dt;
     if (this.graceT > 0) this.graceT -= dt;
     if (this.railCooldown > 0) this.railCooldown -= dt;
@@ -121,7 +121,7 @@ export class Rider {
     this.vx += n.x * p * 0.3; this.vy = Math.max(this.vy, this.vy * 0.4) + p * (0.7 + 0.3 * n.y); this.vz += n.z * p * 0.3; this.y += 0.05;
     this.emit({ type: 'jump', power: this.charge }); this.charge = 0; this.takeOff();
   }
-  private takeOff() { this.mode = 'air'; this.airTime = 0; this.airSpin = 0; this.airFlip = 0; this.spinVel = this.yawRate * 0.5; this.flipVel = 0; this.grab = 0; this.grabTime = 0; this.coyote = T.coyoteTime; }
+  private takeOff() { this.mode = 'air'; this.flipReady = !this.carry; this.airTime = 0; this.airSpin = 0; this.airFlip = 0; this.spinVel = this.yawRate * 0.5; this.flipVel = 0; this.grab = 0; this.grabTime = 0; this.coyote = T.coyoteTime; }
   private integrate(dt: number, grounded: boolean) {
     this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt;
     const f = this.w.field, h = f.height(this.x, this.z), gap = this.y - h; this.groundGap = gap;
@@ -144,7 +144,8 @@ export class Rider {
     const travel = Math.atan2(this.vx, this.vz);
     if (Math.abs(inp.steer) > 0.1 && this.airTime > 0.06) this.spinVel += (-inp.steer * T.spinRate * d.spin - this.spinVel) * Math.min(1, dt * 7);
     else { let e = wrap(travel - this.yaw); if (Math.abs(e) > Math.PI / 2) e = wrap(e + Math.PI); const want = clamp(e * 7, -5, 5); this.spinVel += (want - this.spinVel) * Math.min(1, dt * (soon < 0.5 ? 12 : 5)); }
-    const flip = inp.tuck - inp.brake;
+    // Tuck or brake carried over from the snow must be released once before it flips
+    if (inp.tuck < 0.3 && inp.brake < 0.3) this.flipReady = true; const flip = this.flipReady ? inp.tuck - inp.brake : 0;
     if (Math.abs(flip) > 0.3 && this.airTime > 0.14) this.flipVel += (flip * T.flipRate - this.flipVel) * Math.min(1, dt * 7);
     else { const turns = Math.round(this.airFlip / (2 * Math.PI)) * 2 * Math.PI, e = turns - this.airFlip; const want = Math.abs(e) < 2.3 ? clamp(e * 7, -6.5, 6.5) : Math.sign(this.flipVel || 1) * 4.6; this.flipVel += (want - this.flipVel) * Math.min(1, dt * 9); }
     const ds = this.spinVel * dt; this.yaw = wrap(this.yaw + ds); this.airSpin += ds; this.airFlip += this.flipVel * dt;
@@ -212,9 +213,11 @@ export class Rider {
     const t = this.w.trees, alt = this.y - this.w.field.height(this.x, this.z), sp = this.speed;
     t.near(this.x, this.z, T.nearMiss + 0.6, (i, d) => {
       const r = T.treeRadius * (t.kind[i] ? 0.8 : 1) + 0.3; if (alt > t.h[i] * 0.85) return;
-      if (d < r) { this.hit(t.x[i], t.z[i], r, d, 'tree'); this.nearSet.set(i, this.time); return; }
-      if (d < T.nearMiss && sp > T.nearMissSpeed && this.mode !== 'crash') { const last = this.nearSet.get(i); if (last === undefined) { this.nearSet.set(i, this.time); this.emit({ type: 'nearMiss', distance: d }); } }
+      if (d < r) { this.hit(t.x[i], t.z[i], r, d, 'tree'); this.nearSet.set(i, this.time); this.passing.delete(i); return; }
+      if (d < T.nearMiss && sp > T.nearMissSpeed && this.mode !== 'crash') { const last = this.nearSet.get(i); if (last === undefined) this.passing.set(i, Math.min(d, this.passing.get(i) ?? 9)); }
     });
+    // Only a tree you got past counts as a near miss
+    if (this.passing.size) { if (this.mode === 'crash') this.passing.clear(); else for (const [i, d] of this.passing) if (Math.hypot(this.x - t.x[i], this.z - t.z[i]) > T.nearMiss) { this.passing.delete(i); this.nearSet.set(i, this.time); this.emit({ type: 'nearMiss', distance: d }); } }
     if (alt < 9) for (const o of this.w.obstacles) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
   }
   private bounds(dt: number) {

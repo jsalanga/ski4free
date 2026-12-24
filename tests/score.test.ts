@@ -3,7 +3,7 @@ import { Rider } from '../src/game/rider';
 import { medalFor, rateTrick, SCORE, ScoreKeeper } from '../src/game/score';
 import { slopeWorld } from './helpers';
 const base = { spin: 0, flip: 0, grab: 0, grabTime: 0, airTime: 1, switchTakeoff: false }, T = Math.PI * 2;
-const rider = () => new Rider(slopeWorld(10), 'board');
+const rider = () => { const r = new Rider(slopeWorld(10), 'board'); r.vz = 14; r.speed = 14; return r; };
 const land = (s: ScoreKeeper, r: Rider, spin = Math.PI, quality: 'perfect' | 'clean' | 'sketchy' = 'clean') => { r.airSpin = spin; s.handle({ type: 'land', quality, impact: 3, airTime: 1 }, r); };
 describe('tricks', () => {
   it('names spins, flips and grabs', () => { expect(rateTrick({ ...base, spin: T }, 'ski')!.label).toBe('360'); expect(rateTrick({ ...base, flip: -T }, 'ski')!.label).toBe('Backflip'); expect(rateTrick({ ...base, flip: T * 2 }, 'ski')!.label).toBe('Double Frontflip'); expect(rateTrick({ ...base, spin: T, grab: 1, grabTime: 0.5 }, 'board')!.label).toBe('360 Indy'); expect(rateTrick({ ...base, spin: T, switchTakeoff: true }, 'board')!.label).toBe('Switch 360'); });

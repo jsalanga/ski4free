@@ -15,7 +15,7 @@ const HOWTO: [string, string, string, string][] = [
   ['Tuck and brake', 'W and S, or up and down', 'Triggers', 'Tuck and Brake buttons'],
   ['Jump: hold to charge, release to pop', 'Space', 'A', 'Jump button'],
   ['Grabs, in the air', 'J K L', 'X Y B', 'Grab buttons'],
-  ['Flips, in the air', 'W and S', 'Left stick up and down', 'Flip buttons'],
+  ['Flips: press after takeoff', 'W and S', 'Left stick up and down', 'Flip buttons'],
   ['Restart and pause', 'R, and Esc or P', 'Back and Start', 'Icons at the top'],
 ];
 

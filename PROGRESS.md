@@ -10,10 +10,10 @@
 | 5 Courses | done: features, light and weather per course |
 | 6 Game shell | done: menus, HUD, sound, saves; full loop passes with no console errors |
 | 7 Performance, mobile, PWA | done: see measurements |
-| 8 Final pass | code review in progress |
+| 8 Final pass | done: all 11 code review findings fixed, final build and checks pass |
 
 ## Measurements (this PC, RTX 3070)
-Ultra at 2560x1440, resolution scaler off: 175 to 240 fps average on every course; lowest "1% low" 84 fps (Easy Rider, densest forest).
+Ultra at 2560x1440, resolution scaler off: 178 to 274 fps average on every course (final run); lowest "1% low" 86 fps (Easy Rider, densest forest).
 Phone tier in emulation: 60 fps (capped). Not tested on a real phone.
 
 ## Art review scores (out of 10)

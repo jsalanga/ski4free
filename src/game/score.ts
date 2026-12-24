@@ -18,22 +18,27 @@ export function rateTrick(t: TrickInput, d: Discipline): { label: string; points
 export function medalFor(score: number, m: { bronze: number; silver: number; gold: number }): Medal { return score >= m.gold ? 'gold' : score >= m.silver ? 'silver' : score >= m.bronze ? 'bronze' : 'none'; }
 /** Combo bank: tricks add to a pending pot and raise the multiplier. Ride clean until it banks; crash and it's gone. */
 export class ScoreKeeper {
-  score = 0; pending = 0; mult = 1; timer = 0; airTotal = 0; crashes = 0; nearMisses = 0; bestCombo = 0; bestTrick = ''; private bestPts = 0; private switchAt = false; private lastGrab = 0; private repeats = new Map<string, number>(); private acc = 0; private railSpin = 0;
+  score = 0; pending = 0; mult = 1; timer = 0; airTotal = 0; crashes = 0; nearMisses = 0; bestCombo = 0; bestTrick = ''; private bestPts = 0; private switchAt = false; private lastGrab = 0; private repeats = new Map<string, number>(); private acc = 0; private closed = false;
   onPopup: (p: TrickPopup) => void = () => {};
   constructor(readonly d: Discipline) {}
   private addTrick(label: string, pts: number, step = 1) {
     // Repeating the same trick is worth less, so variety pays
-    const n = this.repeats.get(label) ?? 0; this.repeats.set(label, n + 1); pts = Math.round(pts * Math.max(0.35, 1 - n * 0.18) / 10) * 10;
+    const n = this.repeats.get(label) ?? 0; this.repeats.set(label, n + 1); pts = Math.round(pts * Math.max(0.1, 1 - n * 0.18) / 10) * 10;
     this.pending += pts; this.mult = Math.min(SCORE.maxMult, this.mult + step); this.timer = SCORE.comboTime; if (pts > this.bestPts) { this.bestPts = pts; this.bestTrick = label; } return pts;
   }
   bank() { if (this.pending > 0) { const v = Math.round(this.pending * this.mult); this.score += v; this.bestCombo = Math.max(this.bestCombo, v); if (this.mult > 2) this.onPopup({ label: `Combo x${this.mult} banked`, points: v, kind: 'bonus' }); } this.pending = 0; this.mult = 1; this.timer = 0; }
   handle(e: RideEvent, r: Rider) {
+    if (this.closed) return;
     if (e.type === 'jump') { this.switchAt = r.switchStance; }
-    else if (e.type === 'land') { if (e.airTime > 0.3) this.airTotal += e.airTime; const t = rateTrick({ spin: r.airSpin, flip: r.airFlip, grab: this.lastGrab, grabTime: r.grabTime, airTime: e.airTime, switchTakeoff: this.switchAt }, this.d); if (t) { const q = SCORE.quality[e.quality], p = this.addTrick(t.label, t.points * q); this.onPopup({ label: `${t.label}${e.quality === 'perfect' ? ' · Perfect' : e.quality === 'sketchy' ? ' · Sketchy' : ''}`, points: p, kind: 'trick' }); } this.lastGrab = 0; this.switchAt = r.switchStance; }
+    else if (e.type === 'land') { if (e.airTime > 0.3) this.airTotal += e.airTime; const t = rateTrick({ spin: r.airSpin, flip: r.airFlip, grab: this.lastGrab, grabTime: r.grabTime, airTime: e.airTime, switchTakeoff: this.switchAt }, this.d), sp = Math.max(0, Math.min(1, (r.speed - 4) / 6)); if (t && sp > 0.05) { const q = SCORE.quality[e.quality] * sp, p = this.addTrick(t.label, t.points * q); this.onPopup({ label: `${t.label}${e.quality === 'perfect' ? ' · Perfect' : e.quality === 'sketchy' ? ' · Sketchy' : ''}`, points: p, kind: 'trick' }); } this.lastGrab = 0; this.switchAt = r.switchStance; }
     else if (e.type === 'nearMiss') { this.nearMisses++; const p = this.addTrick('Near Miss', SCORE.nearMiss, 0.5 as number); this.mult = Math.min(SCORE.maxMult, Math.round(this.mult * 2) / 2); this.onPopup({ label: 'Near Miss', points: p, kind: 'bonus' }); }
     else if (e.type === 'railOff') { if (e.time > 0.15) { const p = this.addTrick(this.d === 'ski' ? 'Rail Slide' : 'Boardslide', SCORE.railBase + e.time * SCORE.railPerSec); this.onPopup({ label: this.d === 'ski' ? 'Rail Slide' : 'Boardslide', points: p, kind: 'trick' }); } }
     else if (e.type === 'crash') { this.crashes++; const lost = Math.round(this.pending * this.mult); this.pending = 0; this.mult = 1; this.timer = 0; this.lastGrab = 0; this.onPopup({ label: lost ? 'Combo lost' : 'Wipeout', points: -lost, kind: 'bad' }); }
-    else if (e.type === 'finish') this.bank();
+    else if (e.type === 'recover' || e.type === 'reset') { this.switchAt = r.switchStance; this.lastGrab = 0; }
+    else if (e.type === 'finish') { // A trick still in the air at the line counts as landed clean
+      if (r.mode === 'air') { const t = rateTrick({ spin: r.airSpin, flip: r.airFlip, grab: this.lastGrab, grabTime: r.grabTime, airTime: r.airTime, switchTakeoff: this.switchAt }, this.d); if (t) this.onPopup({ label: t.label, points: this.addTrick(t.label, t.points), kind: 'trick' }); this.airTotal += r.airTime; }
+      this.bank(); this.closed = true;
+    }
   }
   update(r: Rider, dt: number) {
     if (r.mode === 'air' && r.grab) this.lastGrab = r.grab;

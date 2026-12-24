@@ -13,10 +13,10 @@ export const QUALITY: Record<QualityTier, QualityCfg> = {
 };
 export class Engine {
   renderer!: THREE.WebGPURenderer; scene = new THREE.Scene(); private pipe!: any; private scenePass: any; sunLight = new THREE.DirectionalLight('#fff', 1); shadowNode: any; cfg: QualityCfg; scale = 1; backend = '';
-  private sunUV = uniform(new THREE.Vector2(0.5, 0.5)); private sunVis = uniform(0); speed = uniform(0); fade = uniform(1); private aspect = uniform(1); private slow = 0; private fast = 0; private ema = 1 / 60; dynamic = true; private v = new THREE.Vector3();
+  private sunUV = uniform(new THREE.Vector2(0.5, 0.5)); private sunVis = uniform(0); speed = uniform(0); fade = uniform(1); private aspect = uniform(1); private slow = 0; private fast = 0; private ema = 1 / 60; private before = 0; private hold = 0; onLost: () => void = () => {}; dynamic = true; private v = new THREE.Vector3();
   constructor(readonly canvas: HTMLCanvasElement, readonly tier: QualityTier, readonly forceWebGL: boolean) { this.cfg = { ...QUALITY[tier] }; }
   async init(cam: THREE.PerspectiveCamera) {
-    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL } as any); await this.renderer.init(); this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL } as any); await this.renderer.init(); (this.renderer as any).onDeviceLost = (i: unknown) => { console.error('Graphics device lost', i); this.onLost(); }; this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.sunLight, R = this.cfg.shadowRange, c = s.shadow.camera; s.castShadow = true; s.shadow.mapSize.set(this.cfg.shadowSize, this.cfg.shadowSize); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03; this.scene.add(s, s.target); this.shadowNode = (shadow as any)(s);
     this.pipe = new (THREE as any).RenderPipeline(this.renderer); this.setCamera(cam); this.resize();
@@ -39,6 +39,9 @@ export class Engine {
     const v = this.v.copy(env.sunDir.value as THREE.Vector3).multiplyScalar(1000).add(cam.position).project(cam), f = new THREE.Vector3(); cam.getWorldDirection(f); const facing = f.dot(env.sunDir.value as THREE.Vector3); this.sunUV.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5); this.sunVis.value = Math.max(0, Math.min(1, (facing - 0.25) * 2.2));
     this.pipe.render(); if (this.dynamic) this.adapt(dt);
   }
-  private adapt(dt: number) { if (dt > 0.2) return; this.ema += (dt - this.ema) * 0.05; if (this.ema > 1 / 52) { this.slow += dt; this.fast = 0; } else if (this.ema < 1 / 58.5) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0; if (this.slow > 1.2 && this.scale > this.cfg.minScale) { this.scale = Math.max(this.cfg.minScale, this.scale - 0.1); this.slow = 0; this.resize(); } else if (this.fast > 12 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.05); this.fast = 0; this.resize(); } }
+  private adapt(dt: number) { if (dt > 0.2) return; this.ema += (dt - this.ema) * 0.05; if (this.ema > 1 / 52) { this.slow += dt; this.fast = 0; } else if (this.ema < 1 / 58.5) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0; this.hold = Math.max(0, this.hold - dt);
+    // A drop that didn't help means the display or CPU sets the pace, so give the pixels back
+    if (this.slow > 1.2 && this.before && this.ema > this.before * 0.94) { this.scale = Math.min(1, this.scale + 0.1); this.before = 0; this.hold = 45; this.slow = 0; this.resize(); }
+    else if (this.slow > 1.2 && !this.hold && this.scale > this.cfg.minScale) { this.before = this.ema; this.scale = Math.max(this.cfg.minScale, this.scale - 0.1); this.slow = 0; this.resize(); } else if (this.ema < 1 / 58.5) this.before = 0; if (this.fast > 12 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.05); this.fast = 0; this.resize(); } }
 }
 void pow;

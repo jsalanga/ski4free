@@ -7,7 +7,7 @@ let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'PASS' : 'FAIL', n, 
 const watch = (p, errs) => { p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.text().slice(0, 240)); }); p.on('pageerror', e => errs.push('PAGE ' + e.message)); };
 const ready = p => p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
 const act = (p, a) => p.click(`[data-act="${a}"]:visible`), st = p => p.evaluate(() => `${__game.state}/${__game.ui.screen}`);
-const quick = p => p.evaluate(() => { const g = __game; g.manual = true; const rd = g.engine.render; g.engine.render = () => {}; let n = 0; while (g.state !== 'done' && n++ < 40000) g.frame(1 / 30); g.bot = null; g.engine.render = rd; g.manual = false; });
+const quick = p => p.evaluate(() => { const g = __game; g.manual = true; const rd = g.engine.render; g.engine.render = () => {}; let n = 0; while (g.state !== 'done' && n++ < 40000) { g.frame(1 / 30); if (g.rider.length - g.rider.progress < 9) g.bot = null; } g.engine.render = rd; g.manual = false; });
 const b = await launch();
 try {
   if (!only || only === 'loop') { const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = []; watch(p, errs); await p.goto(URL + '?bot&quality=ultra'); await ready(p); const ids = await p.evaluate(() => __game.assets.json.courses.map(c => c.id)); ok('seven courses offered', ids.length === 7);
