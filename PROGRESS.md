@@ -57,3 +57,17 @@ The goal asked for a commit after each phase. Some phases were built in parallel
 - Phase 8: `c8c75b6`
 
 All the work is committed; what's missing is a separate restore point for phases 1, 4, 5, 6 and 7.
+
+## Plan 2
+
+| Phase | Status |
+|---|---|
+| 1 Bug fixes | done: picture shape after results, leftover lean after landing |
+| 2 Courses worth riding | done: riders who only steer get at least 5 airs of 0.8 s per run, no gap over 8 s, no crashes (tests/fun.test.ts) |
+| 3 Road Runner | done: 99.9% of the road under 4 degrees side to side, two shortcuts |
+| 4 South Park | done: eighth course, 1.3 km, 289 m drop. It ends early because the real park runs past the detailed terrain |
+| 5 New riders | models and pose sheets made in Blender, waiting for approval; not in the game |
+| 6 Final checks | not started: frame rate on all eight courses, three screenshot reviews, code review |
+
+Published at https://jsalanga.github.io/ski4free/. Every push to main is tested, built and deployed. Players are asked to reload when a new build is ready, never during a run.
+Medal scores come from scripted riders and need tuning from real play.
