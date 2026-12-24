@@ -127,12 +127,12 @@ export const createUI: CreateUI = (root, host) => {
   const mountainHtml = () => `<section class="scr mountain" aria-label="Choose a mountain">
   <div class="slab">
     <header>${backBtn()}<h2>Choose a mountain</h2></header>
-    <div class="mtns">${host.mountains.map(m => `<button type="button" class="mtn" data-act="mountain" data-mountain="${esc(m.id)}" ${m.id === (host.mountains.some(q => q.id === host.last.mountain) ? host.last.mountain : host.mountains[0].id) ? 'data-first' : ''}>
+    <p class="oops" role="status"></p><div class="mtns">${host.mountains.map(m => `<button type="button" class="mtn" data-act="mountain" data-mountain="${esc(m.id)}" ${m.id === (host.mountains.some(q => q.id === host.last.mountain) ? host.last.mountain : host.mountains[0].id) ? 'data-first' : ''}>
       ${ICON.mountain}
       <span class="mtn-name">${esc(m.name)}</span>
       <span class="mtn-region">${esc(m.region)}</span>
       <span class="mtn-stats"><span><b>${fmtInt(m.summitFt)} ft</b>Summit</span><span><b>${fmtInt(m.verticalFt)} ft</b>Vertical</span><span><b>${m.courses}</b>Courses</span></span>
-    </button>`).join('')}</div><p class="oops" role="status"></p>
+    </button>`).join('')}</div>
   </div></section>`;
 
   const courseHtml = () => `<section class="scr course" aria-label="Choose a course">
