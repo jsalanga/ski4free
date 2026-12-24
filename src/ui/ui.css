@@ -272,19 +272,28 @@
   .fl .rail header .btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .fl .detail .body{padding-top:calc(.7em + var(--st))}
   .fl .detail h3{font-size:1.7em}
-  .fl .map{max-width:14em}
+  .fl .detail .body{gap:.4em}
+  .fl .map{max-width:10em}
+  .fl .facts{grid-template-columns:auto minmax(0,1fr)}
+  .fl .facts dl{display:grid;grid-template-columns:1fr 1fr}
+  .fl .profile-svg{height:3em}
+  .fl .title .menu .btn{padding-inline:.9em;white-space:nowrap}
+  .fl .results .stats{grid-template-columns:repeat(4,1fr);gap:.2em 1em;padding-top:.3em}
+  .fl .results .scroll{gap:.5em}
+  .fl .results .stats .wide{grid-column:span 2}
   .fl .headline>.medal-svg{width:4.5em;height:4.7em}
   .fl .score{font-size:3em}
   .fl .results .slab{width:max(34em,62vw)}
   .fl .hud-count{top:16%}
   .fl .hud-count b{font-size:6.5em}
-  .fl .hud-pops{top:24%}
+  .fl .hud-pops{top:18%}
   .fl .pop b{font-size:1.2em}
   .fl .pop.huge b{font-size:1.8em}
   .fl .pop.huge span{font-size:1.3em}
   .fl .hud-pops{max-width:34%}
   .fl .touch .pad{transform:scale(.9);transform-origin:bottom right}
-  .fl.has-touch .hud-speed{top:calc(7em + var(--st))}
+  .fl.has-touch .hud-speed{top:calc(9.2em + var(--st))}
+  .fl .pop{padding-block:.15em}
 }
 @media (orientation:portrait) and (max-width:700px){
   .fl{font-size:15px}
@@ -316,10 +325,16 @@
   .fl .item{width:11.5em;height:100%;gap:.4em;padding-left:.6em}
   .fl .item[aria-current]{box-shadow:inset 0 -.35em 0 var(--coral)}
   .fl .num{display:none}
-  .fl .detail{width:100%;max-width:none;height:58%;flex:none;clip-path:none;border-top:.4em solid var(--coral);animation-name:fl-up}
-  .fl .detail .body{padding:.8em 1em}
+  .fl .detail{width:100%;max-width:none;height:62%;flex:none;clip-path:none;border-top:.4em solid var(--coral);animation-name:fl-up}
+  .fl .detail .body{padding:.7em 1em;gap:.45em}
   .fl .detail h3{font-size:1.8em}
-  .fl .map{max-width:100%}
+  .fl .facts{grid-template-columns:auto minmax(0,1fr)}
+  .fl .map{width:11em}
+  .fl .facts dl{display:grid;grid-template-columns:1fr 1fr;min-width:0}
+  .fl .profile-svg{height:3.4em}
+  .fl .pop.huge b{font-size:1.7em}
+  .fl .pop.huge span{font-size:1.3em}
+  .fl .pop b{font-size:1.2em}
   .fl .foot{padding:.5em 1em calc(.7em + var(--sb))}
 
   .fl .gear header{padding-right:2em}
@@ -335,7 +350,7 @@
   .fl .hud-course{width:92%;top:calc(7.6em + var(--st))}
   .fl .hud-notes{top:calc(9.4em + var(--st));width:92%}
   .fl .hud-pops{top:26%;max-width:60%}
-  .fl .hud-count{top:30%}
+  .fl .hud-count{top:40%}
   .fl .hud-speed b{font-size:2.6em}
   .fl.has-touch .hud-speed{top:calc(12em + var(--st))}
   .fl:not(.has-touch) .hud-jump{bottom:calc(8em + var(--sb))}

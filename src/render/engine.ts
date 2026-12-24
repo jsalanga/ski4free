@@ -7,7 +7,7 @@ const { pass, uniform, screenUV, vec2, vec3, vec4, float, mix, smoothstep, max, 
 
 export interface QualityCfg { pixelRatio: number; samples: number; shadowSize: number; shadowRange: number; trees: [number, number, number]; particles: number; flakes: number; trackLen: number; shafts: number; bloom: boolean; lod: number; minScale: number }
 export const QUALITY: Record<QualityTier, QualityCfg> = {
-  ultra: { pixelRatio: 1.5, samples: 4, shadowSize: 3072, shadowRange: 85, trees: [80, 360, 2300], particles: 2600, flakes: 2600, trackLen: 2800, shafts: 22, bloom: true, lod: 2.7, minScale: 0.75 },
+  ultra: { pixelRatio: 1.5, samples: 4, shadowSize: 3072, shadowRange: 85, trees: [130, 480, 2600], particles: 3600, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 2.7, minScale: 0.75 },
   medium: { pixelRatio: 1.25, samples: 4, shadowSize: 2048, shadowRange: 70, trees: [45, 220, 1500], particles: 1300, flakes: 1200, trackLen: 1500, shafts: 12, bloom: true, lod: 2.1, minScale: 0.6 },
   mobile: { pixelRatio: 1.5, samples: 0, shadowSize: 1024, shadowRange: 45, trees: [20, 120, 850], particles: 500, flakes: 400, trackLen: 700, shafts: 0, bloom: true, lod: 1.6, minScale: 0.5 },
 };

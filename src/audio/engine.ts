@@ -6,7 +6,7 @@ import { RideLayers } from './ride';
 import { playEvent, playUi, type UiName } from './sfx';
 import { clamp, glide, Synth } from './synth';
 
-const MUSIC_TRIM = 0.75, SFX_TRIM = 0.9;
+const MUSIC_TRIM = 0.75, SFX_TRIM = 0.9, OPEN = 18000;
 const GAP: Partial<Record<UiName | RideEvent['type'], number>> = { hover: 0.04, trick: 0.06, combo: 0.08, nearMiss: 0.12, land: 0.08, offCourse: 1 };
 
 export class AudioEngine implements GameAudio {
@@ -15,10 +15,11 @@ export class AudioEngine implements GameAudio {
   private score: Music;
   private musicIn: GainNode; private musicTone: BiquadFilterNode; private musicDuck: GainNode; private musicVol: GainNode;
   private gate: GainNode; private sfxVol: GainNode; private uiIn: GainNode; private fxIn: GainNode; private mute: GainNode;
-  private lastUpdate = -1; private riding = false; private wasAir = false; private lastPlayed = new Map<string, number>();
+  private open: number; private lastUpdate = -1; private riding = false; private wasAir = false; private lastPlayed = new Map<string, number>();
 
   constructor(readonly ctx: BaseAudioContext) {
     const s = (this.synth = new Synth(ctx));
+    this.open = Math.min(OPEN, ctx.sampleRate * 0.45);
     // master: limiter -> makeup trim -> soft ceiling -> mute
     this.mute = s.gain(1, ctx.destination);
     const ceiling = ctx.createWaveShaper(), curve = new Float32Array(2049);
@@ -28,7 +29,7 @@ export class AudioEngine implements GameAudio {
     limiter.threshold.value = -8; limiter.knee.value = 6; limiter.ratio.value = 16; limiter.attack.value = 0.002; limiter.release.value = 0.18; limiter.connect(trim);
     // music: scenes -> tone filter -> duck -> volume
     this.musicVol = s.gain(0.6 * MUSIC_TRIM, limiter); this.musicDuck = s.gain(1, this.musicVol);
-    this.musicTone = s.filter('lowpass', 18000, 0.5, this.musicDuck); this.musicIn = s.gain(1, this.musicTone);
+    this.musicTone = s.filter('lowpass', this.open, 0.5, this.musicDuck); this.musicIn = s.gain(1, this.musicTone);
     // sfx: ride layers and events pass the pause gate, UI does not
     this.sfxVol = s.gain(0.8 * SFX_TRIM, limiter); this.uiIn = s.gain(1, this.sfxVol); this.gate = s.gain(1, this.sfxVol); this.fxIn = s.gain(1, this.gate);
     this.ride = new RideLayers(s, this.gate); this.score = new Music(s, this.musicIn);
@@ -48,8 +49,8 @@ export class AudioEngine implements GameAudio {
     this.ride.update(st, t);
     glide(this.gate.gain, st.paused ? 0 : 1, t, 0.04);
     const air = st.mode === 'air' && !st.paused;
-    if (this.score.scene === 'ride') glide(this.musicTone.frequency, st.paused ? 650 : air ? 3800 : 18000, t, st.paused ? 0.08 : air ? 0.25 : this.wasAir ? 0.03 : 0.1);
-    else glide(this.musicTone.frequency, st.paused ? 650 : 18000, t, 0.1);
+    if (this.score.scene === 'ride') glide(this.musicTone.frequency, st.paused ? 650 : air ? 3800 : this.open, t, st.paused ? 0.08 : air ? 0.25 : this.wasAir ? 0.03 : 0.1);
+    else glide(this.musicTone.frequency, st.paused ? 650 : this.open, t, 0.1);
     this.wasAir = air;
   }
 
@@ -85,8 +86,8 @@ export class AudioEngine implements GameAudio {
     this.score.set(scene, intensity, t);
     if (!changed) return;
     if (scene === 'menu' || scene === 'off') { this.endRide(); glide(this.gate.gain, 1, t, 0.04); }
-    if (scene !== 'ride') glide(this.musicTone.frequency, 18000, t, 0.2);
-    else { glide(this.gate.gain, 1, t, 0.04); glide(this.musicTone.frequency, 18000, t, 0.1); }
+    if (scene !== 'ride') glide(this.musicTone.frequency, this.open, t, 0.2);
+    else { glide(this.gate.gain, 1, t, 0.04); glide(this.musicTone.frequency, this.open, t, 0.1); }
     this.tick();
   }
 

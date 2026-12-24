@@ -25,7 +25,7 @@ const RESULTS = [Em9, A13, Dmaj9, D69, Gmaj9, A13, Dmaj9, D69];
 const BPM: Record<Kind, number> = { menu: 86, ride: 172, results: 92 };
 const LAYERS = ['drums', 'bass', 'keys', 'arp', 'lead', 'air'] as const;
 type LayerName = (typeof LAYERS)[number];
-const LEVEL: Record<LayerName, number> = { drums: 0.55, bass: 0.55, keys: 0.6, arp: 0.5, lead: 0.55, air: 0.3 };
+const LEVEL: Record<LayerName, number> = { drums: 0.55, bass: 0.4, keys: 2, arp: 2.6, lead: 2, air: 0.55 };
 
 interface Player { kind: Kind; out: GainNode; layers: Record<LayerName, GainNode>; step: number; next: number; on: boolean; until: number }
 
@@ -94,11 +94,11 @@ export class Music {
     const st = step % 16, bar = Math.floor(step / 16), secN = Math.floor(bar / 8), inSec = bar % 8, sec = SECTIONS[FORM[secN % FORM.length]], pass = Math.floor(secN / FORM.length), c = sec.chords[inSec];
     const half = !!sec.half && inSec < 6, fill = inSec === 7 && st >= 12;
     // Drums: two-step break, half time in the breakdown
-    if (st === 0 || (!half && st === 10) || (i > 0.6 && !half && st === 7 && bar % 2 === 1)) s.hit(L.drums, s.buf.kick, t, st === 7 ? 0.5 : 0.9);
-    if (half ? st === 8 : st === 4 || st === 12) s.hit(L.drums, s.buf.snare, t, 0.65);
+    if (st === 0 || (!half && st === 10) || (i > 0.6 && !half && st === 7 && bar % 2 === 1)) s.hit(L.drums, s.buf.kick, t, st === 7 ? 0.45 : 0.75);
+    if (half ? st === 8 : st === 4 || st === 12) s.hit(L.drums, s.buf.snare, t, 0.85);
     else if (fill) s.hit(L.drums, s.buf.snare, t, 0.18 + (st - 12) * 0.1, 1.15);
     else if (i > 0.55 && (st === 7 || st === 9) && !half) s.hit(L.drums, s.buf.snare, t, 0.14, 1.3);
-    if (st % 2 === 0) s.hit(L.drums, s.buf.hat, t, st % 4 === 2 ? 0.34 : 0.22); else if (i > 0.3) s.hit(L.drums, s.buf.hat, t, 0.13, 1.1);
+    if (st % 2 === 0) s.hit(L.drums, s.buf.hat, t, st % 4 === 2 ? 0.7 : 0.45); else if (i > 0.3) s.hit(L.drums, s.buf.hat, t, 0.28, 1.1);
     if (o.air > 0 && st % 8 === 6) s.hit(L.air, s.buf.open, t, 0.4);
     if (st === 0 && inSec === 0 && step > 0) s.hit(L.drums, s.buf.cymbal, t, 0.25 + i * 0.2);
     // Bass: syncopated, octave hops
@@ -126,7 +126,7 @@ export class Music {
 
   private menu(p: Player, step: number, t: number, d: number) {
     const s = this.s, L = p.layers, st = step % 16, bar = Math.floor(step / 16), c = MENU[bar % MENU.length];
-    if (st === 0) { this.pad(L.keys, c, t, d * 16, 0.11); this.bass(L.bass, c.bass, t, d * 9); }
+    if (st === 0) { this.pad(L.keys, c, t, d * 16, 0.055); this.bass(L.bass, c.bass, t, d * 9); }
     if (st === 10) this.bass(L.bass, c.bass + 7, t, d * 4);
     if (st % 2 === 0 && [0, 3, 6, 8, 11, 14].includes((st + (bar % 2) * 2) % 16)) s.tone(L.arp, t, { f: mtof(c.tones[(st / 2 + bar) % 4] + 12), peak: 0.09, d: d * 6, fm: 3, fmAmt: 0.4 });
     if (bar >= 4 && st % 4 === 2) s.hit(L.drums, s.buf.hat, t, 0.14);
@@ -135,8 +135,8 @@ export class Music {
 
   private results(p: Player, step: number, t: number, d: number) {
     const s = this.s, L = p.layers, st = step % 16, bar = Math.floor(step / 16), c = RESULTS[bar % RESULTS.length];
-    if (st === 0) { this.pad(L.keys, c, t, d * 16, 0.08); this.keys(L.keys, c, t, d * 9, 0.08); this.bass(L.bass, c.bass, t, d * 7); }
-    if (st === 10) { this.keys(L.keys, c, t, d * 4, 0.05); this.bass(L.bass, c.bass + 12, t, d * 3); }
+    if (st === 0) { this.pad(L.keys, c, t, d * 16, 0.042); this.keys(L.keys, c, t, d * 9, 0.045); this.bass(L.bass, c.bass, t, d * 7); }
+    if (st === 10) { this.keys(L.keys, c, t, d * 4, 0.028); this.bass(L.bass, c.bass + 12, t, d * 3); }
     if (st % 4 === 2) s.tone(L.arp, t, { f: mtof(c.tones[3 - ((st >> 2) % 4)] + 12), peak: 0.08, d: d * 5, fm: 3, fmAmt: 0.4 });
     if (st === 0 || st === 8) s.hit(L.drums, s.buf.kick, t, 0.4);
     if (st === 4 || st === 12) s.hit(L.drums, s.buf.rim, t, 0.3);

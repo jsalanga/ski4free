@@ -60,7 +60,7 @@ export class RideLayers {
     this.set('carve', snow * edge * (0.35 + 0.65 * clamp(v * 1.4)) * (1 - 0.7 * powder) * (ski ? 0.7 : 0.62), t, tau);
     this.freq('carve', 0, (ski ? 3000 : 1250) + edge * (ski ? 700 : 350) + slip * 300, t);
     this.freq('carve', 1, (ski ? 4700 : 1850) + edge * (ski ? 900 : 400), t);
-    this.set('powder', snow * powder * (0.25 + 0.75 * clamp(v * 1.3)) * 0.75, t, ground ? 0.07 : 0.05);
+    this.set('powder', snow * powder * (0.25 + 0.75 * clamp(v * 1.3)) * 0.55, t, ground ? 0.07 : 0.05);
     this.freq('powder', 0, (ski ? 850 : 560) + v * 500, t);
     const skid = Math.max(brake, clamp((slip - 0.2) * 1.6));
     this.set('skid', (ground * skid * clamp(speed / 14) * 0.85 + (crash ? clamp(speed / 16) * 0.35 : 0)) * (1 - 0.4 * powder), t, tau);
