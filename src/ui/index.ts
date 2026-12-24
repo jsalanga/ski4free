@@ -98,12 +98,12 @@ export const createUI: CreateUI = (root, host) => {
     classic: ['Classic Ski Free', 'An endless mountain. Something is hungry.', 'var(--coral)'],
   };
   const modeHtml = () => `<section class="scr mode" aria-label="Choose how to ride">
-  <div class="slab"><header>${backBtn()}<h2>How do you want to ride?</h2></header>
+  <div class="slab"><header>${backBtn()}<h2>How do you want to ride?</h2></header><p class="oops" role="status"></p>
     <nav class="modes">${host.modes.map(m => `<button type="button" data-act="mode-${m}" style="--c:${MODES[m][2]}" ${m === (host.modes.includes(mode) ? mode : 'score') ? 'data-first' : ''}><b>${MODES[m][0]}</b><small>${MODES[m][1]}</small></button>`).join('')}</nav>
   </div></section>`;
 
   let caught: ClassicResult | null = null;
-  const caughtHtml = () => { const r = caught!, stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`; return `<section class="scr results" aria-label="Results"><div class="slab"><div class="scroll">
+  const caughtHtml = () => { const r = caught!, stat = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`; return `<section class="scr results caught" aria-label="Results"><div class="slab"><div class="scroll">
     <p class="kicker">${MODES.classic[0]} · ${r.discipline === 'ski' ? 'Skis' : 'Snowboard'}</p>
     <h2>The yeti got you</h2><p class="score">${metric() ? `${fmtInt(r.dist)} m` : `${fmtInt(r.dist * 3.28084)} ft`}</p>
     <p class="bestline">${r.isBest ? '<strong>Furthest yet</strong>' : `Furthest ${metric() ? `${fmtInt(r.best)} m` : `${fmtInt(r.best * 3.28084)} ft`}`}</p>
@@ -117,7 +117,7 @@ export const createUI: CreateUI = (root, host) => {
   let chosen: string | undefined;
   async function pickMountain(id: string) {
     if (await host.openMountain(id)) { courseId = ''; show('course'); return; }
-    show('mountain'); view.querySelector('.oops')!.textContent = navigator.onLine ? 'That mountain would not load. Try again in a moment.' : 'You are offline. Open this mountain once online and it will work anywhere.';
+    show('mountain'); view.querySelector('.oops')!.textContent = navigator.onLine ? 'That mountain would not load. Reload the game and try again.' : 'You are offline. Open this mountain once online and it will work anywhere.';
   }
 
   const bottomHtml = () => `<section class="scr bottom" aria-label="Bottom of the run"><div class="card">
@@ -271,7 +271,7 @@ export const createUI: CreateUI = (root, host) => {
     else if (screen === 'results') { host.sound('back'); toMenu(); }
   }
   function toMenu() { host.quitToMenu(); show('title'); }
-  function ride(d: Discipline) { discipline = d; hud.setDiscipline(d); host.sound('start'); if (mode === 'classic') { host.startClassic(d, chosen); chosen = undefined; } else host.startRun(course().id, d, mode); }
+  function ride(d: Discipline) { if (mode === 'classic') { useCode(); if (!chosen && view.querySelector<HTMLInputElement>('.code input')?.value.trim()) { host.sound('back'); return; } /* a mistyped code: say so instead of riding somewhere else */ } discipline = d; hud.setDiscipline(d); host.sound('start'); if (mode === 'classic') { host.startClassic(d, chosen); chosen = undefined; } else host.startRun(course().id, d, mode); }
   function pickMode(m: Mode) { mode = m; chosen = undefined; show(m === 'classic' ? 'gear' : 'mountain'); }
 
   const actions: Record<string, () => void> = {
@@ -391,7 +391,7 @@ export const createUI: CreateUI = (root, host) => {
     setLoading(f, label) { loadF = f; loadLabel = label; paintLoading(); },
     updateHud(h) { hud.update(h); },
     popup(p) { hud.popup(p); },
-    message(t, k) { hud.message(t, k); }, standUp() { hud.standUp(); },
+    message(t, k) { hud.message(t, k); }, standUp(over) { hud.standUp(over); }, trouble(t) { show('mode'); view.querySelector('.oops')!.textContent = t; },
     countdown(n) { hud.countdown(n); },
     results(r) {
       result = r; courseId = r.courseId; discipline = r.discipline; hud.setDiscipline(discipline); resultAt = performance.now();

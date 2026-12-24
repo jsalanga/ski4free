@@ -78,7 +78,7 @@ export class Game {
   private async openMountain(id: string): Promise<boolean> {
     if (this.assets.json.id === id) return true; this.ui.show('loading'); this.ui.setLoading(0, 'Loading the mountain'); let a: MountainAssets;
     try { a = await loadMountain(id, f => this.ui.setLoading(f * 0.6, 'Loading the mountain')); } catch (e) { console.warn(e); return false; }
-    const was = this.manual; this.manual = true; try { this.hideRider(); this.raze(); await this.raise(a); this.ui.setLoading(0.93, 'Watching the sunrise'); await this.prewarm(); this.toMenu(); } finally { this.manual = was; this.last = performance.now(); } return true;
+    let was = this.manual; this.manual = true; try { this.hideRider(); this.raze(); await this.raise(a); this.ui.setLoading(0.93, 'Watching the sunrise'); await this.prewarm(); this.toMenu(); } catch (e) { console.warn(e); was = true; /* nothing left to draw */ this.onFatal('That mountain could not be set up on this device. Your best scores are saved.'); return false; } finally { this.manual = was; this.last = performance.now(); } return true;
   }
   /** Draws one frame with everything visible so shaders compile behind the loading screen, not mid-run. */
   private async prewarm() {
@@ -92,7 +92,7 @@ export class Game {
   private resize() { this.chase.cam.aspect = innerWidth / innerHeight; this.chase.cam.updateProjectionMatrix(); this.engine.resize(); this.ui.setTouchVisible(isTouch()); }
   private usePreset(id: string) { const b = PRESETS[courseDef(id)?.preset ?? (id in PRESETS ? id : 'morning')]; if (this.bakedPreset === b.name) return; this.bakedPreset = b.name; applyPreset(b); this.terrain.bakeSun(env.sunDir.value as THREE.Vector3); }
   /** Slides the picture sideways to make room for the results panel. three.js overwrites the aspect ratio in setViewOffset, so put it back. */
-  private shiftView(x: number) { const c = this.chase.cam; if (x) c.setViewOffset(1, 1, x, 0, 1, 1); else c.clearViewOffset(); c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
+  private shiftView(x: number, y = 0) { const c = this.chase.cam; if (x || y) c.setViewOffset(1, 1, x, y, 1, 1); else c.clearViewOffset(); c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   toMenu() { this.leaveWild(); this.state = 'menu'; this.shiftView(0); this.input.riding = false; this.menuInit = false; this.hideRider(); this.audio.music('menu'); this.engine.speed.value = 0; this.usePreset(this.mountain.preset); }
   private get mountain() { return MOUNTAINS.find(m => m.id === this.assets.json.id) ?? MOUNTAINS[0]; }
   private hideRider() { for (const [d, m] of this.models) { m.root.visible = m.scarfMesh.visible = false; for (const t of this.fxs.get(d)!.tracks) t.mesh.visible = false; } }
@@ -108,7 +108,7 @@ export class Game {
   private get snow() { return this.wild?.active ? this.wild.world.field : this.assets.field; }
   private get dust() { return this.wild?.active ? this.wild.powder : this.powder; }
   private async startClassic(d: Discipline, code?: string, bot = false) {
-    if (this.opening) return; this.opening = true; const was = this.manual; this.keepDistance(); this.input.riding = false; this.ui.show('loading'); this.ui.setLoading(0, 'Making a mountain');
+    if (this.opening) return; this.opening = true; const was = this.manual; this.keepDistance(); this.input.riding = false; this.state = 'menu'; this.ui.show('loading'); this.ui.setLoading(0, 'Making a mountain');
     try {
       this.manual = true; this.shiftView(0); await tick(); const first = !this.wild; if (!this.wild) { const w = this.wild = await Classic.make(this.engine); w.world.on({ shift: s => this.onShift(s) }); } const w = this.wild; this.ui.setLoading(0.2, 'Making a mountain');
       this.bakedPreset = ''; applyPreset(PRESETS.endless); if (!await w.world.start((code && codeToSeed(code)) ?? randomSeed(), env.sunDir.value as THREE.Vector3, 1500, f => this.ui.setLoading(0.2 + f * 0.6, 'Making a mountain'))) return;
@@ -116,8 +116,8 @@ export class Game {
       this.model = this.models.get(d)!; this.model.reset(); this.model.root.scale.setScalar(1); this.fx = w.fx.get(d)!; this.fx.clear(); this.model.root.visible = this.model.scarfMesh.visible = true; for (const t of this.fx.tracks) t.mesh.visible = true;
       this.countT = 0; this.acc = 0; this.saved = false; this.doneT = 0; this.twist = 0; this.input.swallowJump = true; r.vx = Math.sin(r.yaw) * 8; r.vz = Math.cos(r.yaw) * 8; this.copyPrev(); this.pos.set(r.x, r.y, r.z); this.chase.snap(r, this.pos, w.world.field);
       if (first) { this.ui.setLoading(0.9, 'Waking something up'); const cam = this.chase.cam, m = w.model.root; m.visible = true; m.position.copy(this.pos).addScaledVector(new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw)), 8); env.rider.value.copy(this.pos); this.engine.focus(this.pos); w.view.update(cam, r); try { await (this.engine.renderer as any).compileAsync(this.engine.scene, cam); } catch (e) { console.warn('Shader warm-up skipped', e); } for (let i = 0; i < 3; i++) { this.engine.render(cam, 0); await new Promise(q => setTimeout(q, 30)); if (i === 0) w.view.warm(); } m.visible = false; }
-      this.state = 'ride'; this.input.riding = true; this.hud.mode = 'classic'; this.ui.show('ride'); this.audio.music('ride', 0);
-    } catch (e) { console.warn(e); this.toMenu(); this.ui.show('title'); this.ui.message('The endless mountain would not load. Try again in a moment.', 'warn'); }
+      this.state = 'ride'; this.input.riding = true; this.hud.mode = 'classic'; this.ui.show('ride'); this.audio.music('ride', 0); if (document.hidden) this.pause();
+    } catch (e) { console.warn(e); this.toMenu(); this.ui.trouble('The endless mountain would not load. Check your connection and try again.'); }
     finally { this.opening = false; this.manual = was; this.last = performance.now(); }
   }
   /** Back to the resort. */
@@ -128,12 +128,12 @@ export class Game {
   private yetiSays() {
     const w = this.wild!, y = w.chase; for (const e of y.events) {
       if (e === 'arrive') { this.audio.yeti('roar'); this.chase.kick(0.5); this.ui.message(y.visits === 1 ? 'Yeti! Keep moving' : 'It is back', 'warn'); } else if (e === 'giveup') { this.audio.yeti('giveup'); this.ui.message('You lost it. For now', 'info'); }
-      else if (e === 'caught') { this.state = 'done'; this.doneT = 0; this.input.riding = false; this.ui.standUp(); this.model!.scarfMesh.visible = false; { const r = this.rider!; r.vx = r.vy = r.vz = r.speed = 0; } w.catch(this.pos); this.chase.celebrate(this.rider!, this.pos, this.snow, w.world.trees, 8.5); this.result.old = this.save.classic; this.result.isBest = w.rider.distance > this.save.classic; this.keepDistance(); }
+      else if (e === 'caught') { this.state = 'done'; this.doneT = 0; this.input.riding = false; this.ui.standUp(true); this.model!.scarfMesh.visible = false; { const r = this.rider!; r.vx = r.vy = r.vz = r.speed = 0; r.mode = 'ground'; r.rail = null; } w.catch(this.pos, this.model!); this.chase.celebrate(this.rider!, this.pos, this.snow, w.world.trees, 8.5); this.result.old = this.save.classic; this.result.isBest = w.rider.distance > this.save.classic; this.keepDistance(); }
     } y.events.length = 0;
   }
   private eaten(dt: number) {
     const w = this.wild!, r = w.rider, did = w.eat(dt, this.vis, this.model!); if (did === 'grab') { this.audio.yeti('grab'); this.fx!.burst(this.pos, r, 0.8); this.chase.kick(0.7); } else if (did === 'gulp') this.audio.yeti('gulp');
-    if (did === 'done' && !this.saved) { this.saved = true; if (innerWidth > innerHeight) this.shiftView(-0.2); this.ui.classicResults({ discipline: r.discipline, dist: r.distance, best: Math.max(this.result.old, r.distance), isBest: this.result.isBest, time: this.hud.time, topSpeedKmh: r.topSpeed * 3.6, escapes: w.chase.escapes, code: w.world.code, bestTrick: this.score!.bestTrick }); this.audio.music('results'); }
+    if (did === 'done' && !this.saved) { this.saved = true; if (innerWidth > innerHeight) this.shiftView(-0.2); else this.shiftView(0, 0.25); this.ui.classicResults({ discipline: r.discipline, dist: r.distance, best: Math.max(this.result.old, r.distance), isBest: this.result.isBest, time: this.hud.time, topSpeedKmh: r.topSpeed * 3.6, escapes: w.chase.escapes, code: w.world.code, bestTrick: this.score!.bestTrick }); this.audio.music('results'); }
   }
   private mode: Mode = 'score'; private placeT = 0;
   private go() { const r = this.rider!, v = this.course!.def.startSpeed; this.state = 'ride'; r.vx = Math.sin(r.yaw) * v; r.vz = Math.cos(r.yaw) * v; }
@@ -147,7 +147,7 @@ export class Game {
   /** Free Ride, at the end of the run: coast to a stop while the choice is on screen. */
   private atBottom() { this.state = 'bottom'; this.input.riding = false; this.ui.show('bottom'); }
   private resumeTo: 'ride' | 'count' = 'ride';
-  pause() { if (this.state !== 'ride' && this.state !== 'count') return; this.resumeTo = this.state; this.state = 'paused'; this.input.riding = false; this.ui.show('paused'); }
+  pause() { if (this.state !== 'ride' && this.state !== 'count') return; this.keepDistance(); this.resumeTo = this.state; this.state = 'paused'; this.input.riding = false; this.ui.show('paused'); }
   resume() { if (this.state !== 'paused' && this.state !== 'bottom') return; this.state = this.state === 'bottom' ? 'ride' : this.resumeTo; this.input.riding = true; this.input.swallowJump = true; this.ui.show('ride'); this.last = performance.now(); }
   private copyPrev() { const r = this.rider!; this.prev.x = r.x; this.prev.y = r.y; this.prev.z = r.z; this.prev.yaw = r.yaw; }
   private loop() { const n = performance.now(), dt = Math.min(0.1, (n - this.last) / 1000); this.last = n; this.frame(dt); this.stats.cpu += (performance.now() - n - this.stats.cpu) * 0.05; }
@@ -161,7 +161,7 @@ export class Game {
   private updateRide(dt: number, human: import('../core/types').RideInput) {
     const r = this.rider!, s = this.score!, f = this.snow, w = this.wild?.active ? this.wild : null;
     if (w) { // Swing round to face the rider while the yeti is about, in slight slow motion, with left and right following the screen
-      if (this.state === 'ride') this.twist = Math.max(0, Math.min(1, this.twist + (w.chased ? dt : -dt) / (this.save.settings.reduceMotion ? 0.3 : 1))); this.chase.turned = this.state === 'done' ? 0 : this.twist; const k = this.twist * this.twist * (3 - 2 * this.twist); human = { ...human, steer: human.steer * (1 - 2 * k) }; this.model!.setOutline(0.0065 + 0.007 * k); w.size = 1 + 0.55 * k; this.model!.root.scale.setScalar(this.state === 'ride' ? w.size : 1); if (this.state === 'ride') dt *= 1 - 0.45 * Math.sin(Math.PI * this.twist);
+      if (this.state === 'ride') this.twist = Math.max(0, Math.min(1, this.twist + (w.chased ? dt : -dt) / (this.save.settings.reduceMotion ? 0.3 : 1))); this.chase.turned = this.state === 'done' ? 0 : this.twist; const k = this.twist * this.twist * (3 - 2 * this.twist); human = { ...human, steer: human.steer * (1 - 2 * k) }; this.model!.setOutline(0.0065 + 0.0095 * k); w.size = 1 + 1.3 * k; this.model!.root.scale.setScalar(this.state === 'done' ? 1 : w.size); if (this.state === 'ride') dt *= 1 - 0.45 * Math.sin(Math.PI * this.twist);
     }
     if (this.state === 'count') { const c = Math.ceil(this.countT); if (c !== this.lastCount && c > 0) { this.lastCount = c; this.ui.countdown(c); this.audio.ui('count'); } this.countT -= dt * 1.35; if (this.countT <= 0) { this.ui.countdown('GO'); this.audio.ui('go'); this.go(); } }
     if (this.state === 'ride' || this.state === 'done' || this.state === 'bottom') {
@@ -195,7 +195,8 @@ export class Game {
   private updateMenu(dt: number) {
     this.menuT += dt; const cam = this.chase.cam, s = this.assets.json.summit, f = this.assets.field, want = new THREE.Vector3(), look = new THREE.Vector3(), l = this.preview && this.assets.json.courses.find(c => c.id === this.preview)?.line;
     if (l) { const t = (this.menuT * 0.03) % 1, i = Math.floor((0.05 + t * 0.55) * (l.length - 1)), p = l[i], q = l[Math.min(l.length - 1, i + 28)], yaw = Math.atan2(q[0] - p[0], q[2] - p[2]) + Math.sin(this.menuT * 0.15) * 0.25; want.set(p[0] - Math.sin(yaw) * 45, p[1] + 26, p[2] - Math.cos(yaw) * 45); look.set(q[0], q[1] + 4, q[2]); }
-    else if (this.mountain.id !== 'mammoth') { const a = Math.sin(this.menuT * 0.035) * 0.4; /* over the summit, down to Big Bear Lake */ want.set(s[0] + Math.sin(a) * 420, s[1] + 85 + Math.sin(this.menuT * 0.05) * 20, s[2] + Math.cos(a) * 420); look.set(s[0] - 1150, s[1] - 230, s[2] - 1900); }
+    else if (this.mountain.id !== 'mammoth') { const c = this.assets.json.courses.find(q => q.id === (this.mountain.id === 'snow-summit' ? 'summit-run' : 'geronimo'))!.line, i = Math.round((this.mountain.id === 'snow-summit' ? 0.12 : 0.05) * c.length), p = c[i], q = c[Math.min(c.length - 1, i + 45)], yaw = Math.atan2(q[0] - p[0], q[2] - p[2]) + Math.sin(this.menuT * 0.05) * 0.12;
+      want.set(p[0] - Math.sin(yaw) * 60, p[1] + 48 + Math.sin(this.menuT * 0.07) * 6, p[2] - Math.cos(yaw) * 60); look.set(p[0] + Math.sin(yaw) * 400, p[1] - 70, p[2] + Math.cos(yaw) * 400); } // down a real run, with Big Bear Lake behind it
     else { const a = 2.55 + Math.sin(this.menuT * 0.035) * 0.45; want.set(s[0] + Math.sin(a) * 1150, s[1] - 215 + Math.sin(this.menuT * 0.05) * 30, s[2] + Math.cos(a) * 1150); look.set(s[0], s[1] - 210, s[2]); }
     want.y = Math.max(want.y, f.base(want.x, want.z) + 9); const k = this.menuInit ? 1 - Math.exp(-1.6 * dt) : 1; this.menuInit = true; this.menuPos.lerp(want, k); this.menuLook.lerp(look, k); this.menuPos.y = Math.max(this.menuPos.y, f.base(this.menuPos.x, this.menuPos.z) + 5); cam.position.copy(this.menuPos); cam.up.set(0, 1, 0); cam.lookAt(this.menuLook); cam.fov += (52 - cam.fov) * k; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }

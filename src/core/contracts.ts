@@ -57,7 +57,10 @@ export interface GameUI {
   classicResults(r: ClassicResult): void;
   setTouchVisible(v: boolean): void;
   /** Switches the touch tuck off. */
-  standUp(): void;
+  /** Lets the tuck go. `over`: the ride has ended, so buttons and messages go too. */
+  standUp(over?: boolean): void;
+  /** Back to the mode menu with an explanation. */
+  trouble(text: string): void;
   /** Gamepad/keyboard menu navigation */
   nav(dir: 'up' | 'down' | 'left' | 'right' | 'accept' | 'back' | 'pause'): void;
 }

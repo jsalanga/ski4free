@@ -115,17 +115,17 @@ export class Terrain {
     for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) {
       const th = a / A * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), sq = 1 / Math.max(Math.abs(c), Math.abs(s)), t = r / (R - 1), rad = 2040 * Math.pow(15.4, t), w = Math.min(1, t * 6), m = rad * (sq * (1 - w) + w), x = c * m, z = s * m, k = (r * A + a) * 3;
       let y = F(x, z); if (Math.abs(x) < 2042 && Math.abs(z) < 2042) y = field.base(Math.max(-2042, Math.min(2042, x)), Math.max(-2042, Math.min(2042, z))) - (r ? 0 : 0.5); if (rad > 28000) y -= (rad - 28000) * 0.1;
-      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; const e = Math.max(50, rad * 0.008), dx = (F(x + e, z) - F(x - e, z)) / (2 * e), dz = (F(x, z + e) - F(x, z - e)) / (2 * e), l = 1 / Math.hypot(dx, dz, 1); nor[k] = -dx * l; nor[k + 1] = l; nor[k + 2] = -dz * l; wet[r * A + a] = rad < 14000 && Math.abs(F(x, z) - lake) < 0.8 ? 1 : 0;
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; const e = Math.max(50, rad * 0.008), dx = (F(x + e, z) - F(x - e, z)) / (2 * e), dz = (F(x, z + e) - F(x, z - e)) / (2 * e), l = 1 / Math.hypot(dx, dz, 1); nor[k] = -dx * l; nor[k + 1] = l; nor[k + 2] = -dz * l; if (rad < 14000 && lake < 1e5) { let w = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (Math.abs(F(x + u * 32, z + v * 32) - lake) < 0.8) w++; wet[r * A + a] = w / 25; } /* averaged, so the shore is a smooth line and not the survey's 64 m steps */
     }
     for (let r = 0; r < R - 1; r++) for (let a = 0; a < A; a++) { const p = r * A + a, q = r * A + (a + 1) % A, u = p + A, v = q + A; ix.push(p, q, u, q, v, u); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('wet', new THREE.BufferAttribute(wet, 1)); g.setIndex(ix);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), p = positionWorld, nn = normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0011)), rotP = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6))), nf = mix(noise(p.xz.mul(0.0019)), noise(rotP.mul(0.0031)), 0.5);
-    const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.12, 0.26, steep.add(nf.z.sub(0.5).mul(0.08))), treeLine = smoothstep(820, 420, p.y.add(nz.z.sub(0.5).mul(420))), forest = treeLine.mul(smoothstep(0.06, 0.48, nz.x.mul(0.35).add(nz.z.mul(0.35)).add(nf.z.mul(0.3))).mul(0.8).add(0.2)).mul(mix(float(1), smoothstep(0.25, 0.6, mix(noise(p.xz.mul(0.0057)).z, noise(rotP.mul(0.0087)).z, 0.5)).mul(0.45).add(0.55), smoothstep(5200, 2200, p.sub(cameraPosition).length()))).mul(float(1).sub(rock.mul(0.75)));
-    const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), env.sun.mul(env.sunPower), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit));
+    const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.12, 0.26, steep.add(nf.z.sub(0.5).mul(0.08))), treeLine = smoothstep(820, 420, p.y.add(nz.z.sub(0.5).mul(420))), forest = treeLine.mul(smoothstep(0.06, 0.48, nz.x.mul(0.35).add(nz.z.mul(0.35)).add(nf.z.mul(0.3))).mul(0.8).add(0.2)).mul(mix(float(1), smoothstep(0.25, 0.6, mix(noise(p.xz.mul(0.0057)).z, noise(rotP.mul(0.0087)).z, 0.5)).mul(json.id === 'mammoth' ? 0.45 : 0.2).add(json.id === 'mammoth' ? 0.55 : 0.72), smoothstep(5200, 2200, p.sub(cameraPosition).length()))).mul(float(1).sub(rock.mul(0.75)));
+    const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), mix(vec3(1), env.sun, 0.62).mul(env.sunPower).mul(0.965), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit));
     const col = mix(mix(sn, rk, rock.mul(0.85)), fo, forest.mul(0.92));
     if (wet.some(v => v > 0)) { // open water: dark blue, the sky towards the far shore, and a path of light under the sun
-      const w = smoothstep(0.42, 0.58, varying(attribute('wet', 'float')).add(nf.z.sub(0.5).mul(0.25))), v = normalize(cameraPosition.sub(p)), rp = noise(p.xz.mul(0.006)), h = normalize(v.add(env.sunDir).add(vec3(rp.x.sub(0.5).mul(0.09), 0, rp.y.sub(0.5).mul(0.09)))), water = mix(vec3(0.015, 0.075, 0.17).mul(env.bounce.add(0.35)), env.skyMid.mul(0.62), pow(float(1).sub(max(v.y, 0)), 5).mul(0.75)).mul(rp.z.sub(0.5).mul(0.25).add(1)).add(env.sun.mul(pow(max(h.y, 0), 260).mul(1.1)));
-      m.colorNode = mix(haze(col, p), mix(water, haze(water, p), 0.45), w); return this.skyline(g, m);
+      const near = varying(attribute('wet', 'float')), w = smoothstep(0.44, 0.56, near.add(nf.z.sub(0.5).mul(0.12))), shore = smoothstep(0.12, 0.4, near), v = normalize(cameraPosition.sub(p)), rp = noise(p.xz.mul(0.006)), h = normalize(v.add(env.sunDir).add(vec3(rp.x.sub(0.5).mul(0.09), 0, rp.y.sub(0.5).mul(0.09)))), water = mix(vec3(0.015, 0.075, 0.17).mul(env.bounce.add(0.35)), env.skyMid.mul(0.62), pow(float(1).sub(max(v.y, 0)), 5).mul(0.75)).mul(rp.z.sub(0.5).mul(0.3).add(1.12)).add(env.sun.mul(pow(max(h.y, 0), 260).mul(1.1)));
+      m.colorNode = mix(mix(haze(col, p), haze(sn.mul(0.98), p), shore.mul(0.8)), mix(water, haze(water, p), 0.5), w); return this.skyline(g, m);
     }
     m.colorNode = haze(col, p); return this.skyline(g, m);
   }
@@ -141,7 +141,7 @@ export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees:
   const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.add(vec2(p.y.mul(0.6), p.y.mul(-0.5))).mul(0.9)), nBig = noise(p.xz.mul(0.0043).add(env.broad));
   const run = max(smoothstep(0.35, 0.7, cover.z), gr.y), off = float(1).sub(run);
   // Groomer corduroy runs down the fall line, in wavering passes
-  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.15)), gm = gr.y, cord = sin(across.mul(30)).mul(smoothstep(1.5, 0.5, N.fwidth(across.mul(30)))).mul(smoothstep(40, 10, d)).mul(gm).mul(0.13), pass_ = smoothstep(0.97, 1, abs(sin(across.mul(0.55)))).mul(gm).mul(smoothstep(160, 30, d));
+  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.15)), gm = gr.y, cord = sin(across.mul(30)).mul(smoothstep(1.5, 0.5, N.fwidth(across.mul(30)))).mul(smoothstep(55, 14, d)).mul(gm).mul(0.14), pass_ = smoothstep(0.97, 1, abs(sin(across.mul(0.55)))).mul(gm).mul(smoothstep(230, 40, d));
   // Wind ripples and soft pillows off-piste
   const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), rip = sin(wdir.mul(2.3).add(n2.x.mul(9)).add(n1.y.mul(14)).add(env.ripple)), ripple = rip.mul(off).mul(mid).mul(0.07).mul(smoothstep(0.35, 0.7, n1.z));
   const bump = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.06, 0.2, off)).mul(mid).add(vec2(n3.x.sub(0.5), n3.y.sub(0.5)).mul(0.13).mul(near)).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.22).mul(off).mul(mid.mul(0.7).add(0.3)));
@@ -151,8 +151,9 @@ export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees:
   // Soft cel tones that still read the shape of every roll
   const relief = noise(p.xz.mul(0.0125).add(env.broad)).z.sub(0.5).mul(0.5).add(n2.z.sub(0.5).mul(0.16).mul(mid)), ll = l.add(relief.mul(0.85)), tone = smoothstep(-0.1, 0.16, l).mul(0.42).add(smoothstep(0.24, 0.36, ll).mul(0.2)).add(smoothstep(0.52, 0.64, ll).mul(0.16)).add(smoothstep(0.55, 1.5, ll).mul(0.22)), lit = tone.mul(vis), fillL = dot(N1, normalize(vec3(env.sunDir.x.mul(-0.55), 0.75, env.sunDir.z.mul(-0.55)))), fill = mix(0.74, 1.14, smoothstep(0.5, 0.98, fillL));
   const ao = mix(0.62, 1, cover.w), skyAmt = N1.y.mul(0.5).add(0.5), shadeC = mix(env.shade, env.bounce, smoothstep(0.75, 1, skyAmt).mul(0.55).add(nBig.z.mul(0.18))).mul(ao).mul(fill);
-  const sunC = mix(vec3(1), env.sun, 0.62).mul(env.sunPower);
+  const sunC = mix(vec3(1), env.sun, 0.62).mul(env.sunPower).mul(0.965), away = smoothstep(0.03, -0.16, dot(macro.xz, normalize(env.sunDir.xz)));
   let col = mix(shadeC.mul(0.86), sunC.mul(vec3(1, 0.995, 0.985)), lit);
+  col = col.mul(mix(vec3(1), vec3(0.83, 0.885, 0.965), away.mul(vis).mul(0.85))); // ground tilting away from the sun is a shade bluer, so rolls read at noon
   // Warm bleed along shadow edges, the painted-light trick
   const edge = smoothstep(0.02, 0.35, vis).mul(smoothstep(0.98, 0.6, vis)); col = col.add(env.hazeSun.mul(vec3(1, 0.55, 0.42)).mul(edge).mul(0.07));
   // Sun glaze and grooming lines

@@ -39,7 +39,12 @@ export class YetiModel {
   /** Strides per second the legs never exceed. Above maxCadence * stride (24 m/s) the feet slide a little instead of blurring. */
   maxCadence = 4.5;
   /** Hide the ski in `gobble`, for instance when the game shows its own gear. */
-  showSki = true;
+  showSki = true; private wide = 1;
+  /** What is left over from the meal: a ski, or a snowboard in the rider's colours. */
+  setGear(board: boolean) {
+    const w = board ? 3.1 : 1; if (w === this.wide) return; this.wide = w; const g = this.asset.geometry, c = g.getAttribute('tint') as THREE.BufferAttribute, j = g.getAttribute('skinIndex'), k = g.getAttribute('skinWeight');
+    for (let i = 0; i < c.count; i++) if (j.getX(i) === this.iSki && k.getX(i) > 0.5) c.setXYZ(i, c.getZ(i), c.getY(i), c.getX(i)); /* red and yellow trade places with blue and teal */ c.needsUpdate = true;
+  }
   constructor(readonly asset: YetiAsset, shadowNode: any) {
     const { bones: B, geometry, ink } = asset, find = (n: string) => B.findIndex(b => b.name === n), rest = B.map(b => new THREE.Vector3(...b.head));
     this.iHead = find('head'); this.iBelly = find('belly'); this.iSki = find('ski'); this.iHand = find('handR'); this.offset = B.map((b, i) => b.parent < 0 ? new THREE.Vector3() : rest[i].clone().sub(rest[b.parent])); this.mouthAt = new THREE.Vector3(...asset.mouth).sub(rest[this.iHead]);
@@ -101,7 +106,7 @@ export class YetiModel {
     const B = this.asset.bones, t = this.t;
     for (let i = 0; i < B.length; i++) {
       const m = this.bones[i].matrix, p = B[i].parent; quat.fromArray(this.q, i * 4); one.setScalar(1);
-      if (p >= 0) { vec.copy(this.offset[i]); if (i === this.iBelly) { vec.x += t[3]; vec.y += t[4]; vec.z += t[5]; } } else if (i === this.iSki) { vec.set(t[6], t[7], t[8]); one.setScalar(this.showSki ? Math.max(t[9], 1e-4) : 1e-4); } else vec.set(t[0], t[1], t[2]);
+      if (p >= 0) { vec.copy(this.offset[i]); if (i === this.iBelly) { vec.x += t[3]; vec.y += t[4]; vec.z += t[5]; } } else if (i === this.iSki) { vec.set(t[6], t[7], t[8]); { const s = this.showSki ? Math.max(t[9], 1e-4) : 1e-4; one.set(s * this.wide, s, this.wide > 1 ? s * 0.86 : s); } } else vec.set(t[0], t[1], t[2]);
       if (p < 0) m.compose(vec, quat, one); else m.multiplyMatrices(this.bones[p].matrix, mat.compose(vec, quat, one)); this.bones[i].matrixWorldNeedsUpdate = true;
     }
     this.contactA.value = 0.38 * Math.max(0.35, 1 - Math.max(0, t[1] - 1.05) * 2);

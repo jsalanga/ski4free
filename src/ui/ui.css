@@ -64,6 +64,7 @@
 .fl .mtns{display:flex;flex-direction:column;gap:.7em;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px 4px 4px 0}
 .fl .mtns .mtn{flex-shrink:0;width:calc(100% - .5em)}
 .fl .mtns:has(.mtn+.mtn) .peak{display:none}
+.fl .oops:empty{display:none}
 .fl .oops{min-height:1.4em;color:var(--sun);font-weight:600}
 .fl .peak{width:9em;height:4.5em;margin-bottom:.4em}
 .fl .mtn .peak path+path{fill:#fff}
@@ -269,6 +270,8 @@
 .fl .code{display:flex;flex-wrap:wrap;align-items:center;gap:.5em}
 .fl .code input{width:8em;min-height:48px;padding:0 .6em;background:var(--snow);color:var(--navy);border:0;font:italic 900 1.4em var(--cond);text-transform:uppercase}
 .fl .code output{width:100%;min-height:1.3em;color:var(--sun);font-weight:600}
+.fl .gear .code{align-self:flex-start;margin-left:2.4em;padding:.8em 1.4em .5em;background:var(--navy);box-shadow:inset .3em 0 0 var(--coral)}
+.fl:has(.hud[data-over]) .touch{display:none}
 .fl .hud[data-mode=free]>:is(.hud-place,.hud-speed){transition:opacity .5s}
 .fl .hud[data-mode=free].quiet>.hud-place{opacity:0}
 .fl .hud[data-mode=free].quiet>.hud-speed{opacity:.25}
@@ -310,7 +313,17 @@
   .fl .paused h2{font-size:2.4em}
   .fl .mountain header,.fl .rail header{flex-direction:row;align-items:center}
   .fl .mountain h2,.fl .rail h2{font-size:1.6em}
-  .fl .mtn{padding:.7em 1.2em}
+  .fl .mtn{padding:.5em 1.1em}
+  .fl .mtns,.fl .modes{gap:.4em}
+  .fl .mtn-name{font-size:1.75em}
+  .fl .mtn-stats{margin-top:.25em;gap:1.1em}
+  .fl .mtn-stats span{flex-direction:row;align-items:baseline;gap:.3em}
+  .fl .mtn-stats b{font-size:1.25em}
+  .fl .modes button{padding:.45em 1.2em .5em}
+  .fl .modes b{font-size:1.6em}
+  .fl .modes small{font-size:.95em;display:block;line-height:1.25}
+  .fl .gear .code{margin-left:1em;padding:.4em 1em .3em;gap:.3em .6em}
+  .fl .gear .code output{width:auto}
   .fl .peak{display:none}
   .fl .soon{padding:.6em 1.2em}
   .fl .rail{padding-top:var(--st);padding-bottom:var(--sb);gap:.3em}
@@ -319,7 +332,8 @@
   .fl .detail .body{padding-top:calc(.7em + var(--st))}
   .fl .detail h3{font-size:1.7em}
   .fl .detail .body{gap:.4em}
-  .fl .map{max-width:10em}
+  .fl .map{max-width:8em}
+  .fl .detail .body{-webkit-mask-image:linear-gradient(#000 calc(100% - 1.4em),#0000);mask-image:linear-gradient(#000 calc(100% - 1.4em),#0000);padding-bottom:1.4em}
   .fl .facts{grid-template-columns:auto minmax(0,1fr)}
   .fl .facts dl{display:grid;grid-template-columns:1fr 1fr}
   .fl .profile-svg{height:3em}
@@ -359,6 +373,7 @@
   .fl .title .menu .primary{grid-column:1/-1}
   .fl .title .btn{font-size:1.15em;padding-inline:1em}
   .fl .results .slab{height:92%}
+  .fl .caught .slab{height:70%}
   .fl .results .scroll{margin:0}
   .fl .actions{padding:0}
   .fl .actions .btn{flex:1 1 40%}
@@ -404,7 +419,7 @@
   .fl .hud-speed b{font-size:2.6em}
   .fl.has-touch .hud-speed{top:calc(12em + var(--st))}
   .fl:not(.has-touch) .hud-jump{bottom:calc(8em + var(--sb))}
-  .fl.has-touch .hud-jump{bottom:calc(290px + var(--sb))}
+  .fl.has-touch .hud-jump{bottom:auto;top:calc(12.4em + var(--st))}
   .fl .steer{width:46%;top:45%}
   .fl .pad{right:calc(8px + var(--sr))}
   .fl .steer .hint{left:calc(12px + var(--sl))}

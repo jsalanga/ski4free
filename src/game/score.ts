@@ -27,13 +27,14 @@ export class ScoreKeeper {
     this.pending += pts; this.mult = Math.min(SCORE.maxMult, this.mult + step); this.timer = SCORE.comboTime; if (pts > this.bestPts) { this.bestPts = pts; this.bestTrick = label; } return pts;
   }
   bank() { if (this.pending > 0) { const v = Math.round(this.pending * this.mult); this.score += v; this.bestCombo = Math.max(this.bestCombo, v); if (this.mult > 2) this.onPopup({ label: `Combo x${this.mult} banked`, points: v, kind: 'bonus' }); } this.pending = 0; this.mult = 1; this.timer = 0; }
+  private onX = 0; private onZ = 0;
   handle(e: RideEvent, r: Rider) {
     if (this.closed) return;
     if (e.type === 'jump') { this.switchAt = r.switchStance; }
     else if (e.type === 'land') { if (e.airTime > 0.3) this.airTotal += e.airTime; const t = rateTrick({ spin: r.airSpin, flip: r.airFlip, grab: this.lastGrab, grabTime: r.grabTime, airTime: e.airTime, switchTakeoff: this.switchAt }, this.d), sp = Math.max(0, Math.min(1, (r.speed - 4) / 6)); if (t && sp > 0.05) { const q = SCORE.quality[e.quality] * sp, p = this.addTrick(t.label, t.points * q); this.onPopup({ label: `${t.label}${e.quality === 'perfect' ? ' · Perfect' : e.quality === 'sketchy' ? ' · Sketchy' : ''}`, points: p, kind: 'trick' }); } this.lastGrab = 0; this.switchAt = r.switchStance; }
     else if (e.type === 'nearMiss') { this.nearMisses++; const p = this.addTrick('Near Miss', SCORE.nearMiss, 0.5 as number); this.mult = Math.min(SCORE.maxMult, Math.round(this.mult * 2) / 2); this.onPopup({ label: 'Near Miss', points: p, kind: 'bonus' }); }
-    else if (e.type === 'railOn') { if (this.pending > 0) this.timer = SCORE.comboTime; }
-    else if (e.type === 'railOff') { if (e.time > 0.15) { const on = e.kind === 'log' ? 'Log ' : e.kind === 'box' ? 'Box ' : '', name = this.d === 'ski' ? `${on || 'Rail '}Slide` : e.side > 0.55 ? (on ? `${on}Slide` : 'Boardslide') : `${on}50-50`, p = this.addTrick(name, SCORE.railBase + e.time * SCORE.railPerSec + e.time * e.time * SCORE.railLong); this.onPopup({ label: e.time > 1.4 ? `Long ${name}` : name, points: p, kind: 'trick' }); } }
+    else if (e.type === 'railOn') { this.onX = r.x; this.onZ = r.z; if (this.pending > 0) this.timer = SCORE.comboTime; }
+    else if (e.type === 'railOff') { if (e.time > 0.15) { const on = e.kind === 'log' ? 'Log ' : e.kind === 'box' ? 'Box ' : '', name = this.d === 'ski' ? `${on || 'Rail '}Slide` : e.side > 0.55 ? (on ? `${on}Slide` : 'Boardslide') : `${on}50-50`, slid = Math.hypot(r.x - this.onX, r.z - this.onZ), t = Math.min(e.time * 2.5, slid / 13) /* by the metre: creeping along a rail earns nothing extra */, p = this.addTrick(name, SCORE.railBase + t * SCORE.railPerSec + t * t * SCORE.railLong); this.onPopup({ label: e.time > 1.4 ? `Long ${name}` : name, points: p, kind: 'trick' }); } }
     else if (e.type === 'shortcut') { const p = this.addTrick('Drop-in', 600 + Math.round(e.drop) * 10); this.onPopup({ label: 'Drop-in', points: p, kind: 'bonus' }); }
     else if (e.type === 'crash') { this.crashes++; const lost = Math.round(this.pending * this.mult); this.pending = 0; this.mult = 1; this.timer = 0; this.lastGrab = 0; this.onPopup({ label: lost ? 'Combo lost' : 'Wipeout', points: -lost, kind: 'bad' }); }
     else if (e.type === 'recover' || e.type === 'reset') { this.switchAt = r.switchStance; this.lastGrab = 0; }

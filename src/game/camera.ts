@@ -13,9 +13,9 @@ export class ChaseCamera {
    * whatever is behind them shows above, and the hill still to come fills the rest, at least a second and a quarter of it.
    */
   private front(r: Rider, p: THREE.Vector3, field: Heightfield, slope: number, k: number) {
-    const v = r.speed, tall = this.cam.aspect < 1, D = Math.max(36, 1.9 * v + 5) * (tall ? 1.05 : 1), H = D * (tall ? 0.62 : 0.49), e = k * k * (3 - 2 * k), a = this.run + Math.PI * (1 - e), x0 = this.pos.x - p.x, z0 = this.pos.z - p.z, near = Math.hypot(x0, z0), d = near + (D - near) * e, sx = Math.sin(a), cz = Math.cos(a);
+    const v = r.speed, tall = this.cam.aspect < 1, D = tall ? Math.max(32.5, 1.9 * v + 1) * 1.03 : 25 + 1.55 * v, H = D * (tall ? 0.62 : 0.42), e = k * k * (3 - 2 * k), a = this.run + Math.PI * (1 - e), x0 = this.pos.x - p.x, z0 = this.pos.z - p.z, near = Math.hypot(x0, z0), d = near + (D - near) * e, sx = Math.sin(a), cz = Math.cos(a);
     const x = p.x + sx * d, z = p.z + cz * d, hill = p.y + slope * d * e, y = Math.max((this.pos.y - p.y) * (1 - e) + p.y * (1 - e) + (hill + H) * e, field.height(x, z) + 1.5 + 7 * e);
-    this.cam.position.set(x, y, z); const fov = (tall ? 62 : 50), dx = p.x - x, dy = p.y + 1 - y, dz = p.z - z, h = Math.hypot(dx, dz), pitch = Math.atan2(dy, h) - Math.atan((tall ? 0.24 : 0.34) * Math.tan(fov * Math.PI / 360)) * e, l = Math.hypot(h, dy); this.aim.set(x + dx / h * Math.cos(pitch) * l, y + Math.sin(pitch) * l, z + dz / h * Math.cos(pitch) * l);
+    this.cam.position.set(x, y, z); const fov = (tall ? 62 : 40), dx = p.x - x, dy = p.y + 1 - y, dz = p.z - z, h = Math.hypot(dx, dz), pitch = Math.atan2(dy, h) - Math.atan((tall ? 0.24 : 0.23) * Math.tan(fov * Math.PI / 360)) * e, l = Math.hypot(h, dy); this.aim.set(x + dx / h * Math.cos(pitch) * l, y + Math.sin(pitch) * l, z + dz / h * Math.cos(pitch) * l);
     this.cam.up.set(0, 1, 0); this.cam.lookAt(this.aim); this.cam.fov = this.fov + (fov - this.fov) * e; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
   /** Moves the camera with the world. */
@@ -48,7 +48,7 @@ export class ChaseCamera {
     let g = -1e9; for (const s of [0, 0.35, 0.7]) g = Math.max(g, field.height(this.pos.x + (p.x - this.pos.x) * s, this.pos.z + (p.z - this.pos.z) * s) + 1.25 - s * 0.9 - Math.max(0, (p.y + 1 - this.pos.y)) * s * 0); if (this.pos.y < g) this.pos.y = g;
     const ahead = 5.5 + sp * 5; this.aim.set(p.x + fx * ahead, p.y + 1.15 + slope * ahead * 0.8, p.z + fz * ahead); this.look.lerp(this.aim, K(13)); this.look.x += r.vx * dt * (1 - K(13)); this.look.y += this.vy * dt * (1 - K(13)); this.look.z += r.vz * dt * (1 - K(13));
     this.shake *= Math.exp(-6 * dt); const rum = (this.shake * 0.16 + (r.mode === 'ground' ? sp * sp * 0.012 : r.mode === 'rail' ? 0.012 : 0)) * this.motion, n = (k: number) => Math.sin(this.t * 31 * k + k * 9) * Math.sin(this.t * 17.3 * k + k);
-    this.cam.position.set(this.pos.x + n(1) * rum, this.pos.y + n(1.3) * rum, this.pos.z + n(0.8) * rum); this.roll += (r.lean * 0.075 * sp * this.motion - this.roll) * K(5); this.cam.up.set(-rx * Math.sin(-this.roll), Math.cos(this.roll), -rz * Math.sin(-this.roll)); this.cam.lookAt(this.look);
+    this.cam.position.set(this.pos.x + n(1) * rum, this.pos.y + n(1.3) * rum, this.pos.z + n(0.8) * rum); this.roll += (r.lean * 0.075 * sp * this.motion - this.roll) * K(5); this.cam.up.set(-rx * Math.sin(-this.roll), Math.cos(this.roll), -rz * Math.sin(-this.roll)); this.cam.lookAt(this.look); if (this.cam.aspect < 1) this.cam.rotateX(-0.15 * (1 - this.turned)); /* upright phones: the rider rides higher, clear of the buttons */
     this.fov += ((this.cam.aspect < 1 ? 70 : 60) + (sp * 22 + r.tuck * sp * 5) * (0.35 + 0.65 * this.motion) - this.fov) * K(4); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
     // Follows the way the run goes, not every turn, so the picture stays calm
     this.run += angleDiff(this.yaw - this.run) * K(0.9); if (this.turned > 0.001) this.front(r, p, field, slope, this.turned);

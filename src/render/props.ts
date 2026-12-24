@@ -16,7 +16,10 @@ export class Kit {
   tube(a: THREE.Vector3, b: THREE.Vector3, r: number, c: string, s = 6) { const d = new THREE.Vector3().subVectors(b, a), l = d.length(); return this.add(new THREE.CylinderGeometry(r, r, l, s), c, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1))); }
   build() { return mergeGeometries(this.parts, false)!; }
 }
-export function propMaterial(sun: any, shadowNode: any) { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), t = varying(attribute('tint', 'vec4')), n = normalize(normalWorld), p = positionWorld, near = smoothstep(95, 70, p.sub(env.rider).length()); const c = cel(t.xyz, n, mix(sun(p, false), sun(p, false).mul(shadowNode), near), 0.35, 0.04); m.colorNode = haze(mix(c, t.xyz.mul(2.4), t.w), p); return m; }
+export function propMaterial(sun: any, shadowNode: any) { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), t = varying(attribute('tint', 'vec4')), n = normalize(normalWorld), p = positionWorld, near = smoothstep(95, 70, p.sub(env.rider).length()); const c = cel(t.xyz, n, mix(sun(p, false), sun(p, false).mul(shadowNode), near), 0.35, 0.04); 
+  // Anything between the camera and the rider's body dissolves in dots, as the trees do
+  m.colorNode = N.Fn(() => { const to = p.sub(N.cameraPosition), chest = env.rider.add(N.vec3(0, 1, 0)).sub(N.cameraPosition), rd = chest.length(), dir = chest.div(rd), t2 = N.dot(to, dir), side = to.sub(dir.mul(t2)).length(), sc = N.screenCoordinate, dots = N.fract(N.sin(N.floor(sc.x).mul(12.9898).add(N.floor(sc.y).mul(78.233))).mul(43758.5)), fade = smoothstep(0.85, 0.5, side).mul(smoothstep(rd.sub(0.5), rd.sub(0.9), t2)).mul(N.step(rd, float(14)));
+    N.If(fade.mul(0.9).greaterThan(dots), () => { N.Discard(); }); return haze(mix(c, t.xyz.mul(2.4), t.w), p); })(); return m; }
 
 const RAINBOW = ['#ff4b4b', '#ff9a2e', '#ffd93b', '#3ccf6e', '#2d8bff', '#a45cff'];
 /** Lift towers, cables and moving chairs for the whole resort. */

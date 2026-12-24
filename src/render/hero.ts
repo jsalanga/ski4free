@@ -138,14 +138,14 @@ export class HeroPose {
     if (!this.cur) this.cur = P; else { const k = K(crash ? 14 : 22), c = this.cur; mixIn(c, P, k); c.tiltUp = P.tiltUp; } return this.solve(this.cur, lift, bones);
   }
   private skier(r: Rider, sp: number, t: number, roll: number): Pose {
-    const S = this.ski!, w = this.w, g = 1 - w.air, p = copy(S.ride), l = clamp(Math.abs(w.lean), 0, 1) * g; const side = w.lean > 0 ? S.lean : (this.leanL ??= mirror(S.lean)); mixIn(p, side, l * 0.9); mixIn(p, S.tuck, w.tuck * (1 - l * 0.35)); mixIn(p, S.land, clamp(w.land * 1.1 + r.charge * 0.75 + w.brake * 0.25, 0, 1)); mixIn(p, S.air, w.air); mixIn(p, S.cheer, w.cheer);
+    const S = this.ski!, w = this.w, g = 1 - w.air, p = copy(S.ride), l = clamp(Math.abs(w.lean), 0, 1) * g; const side = w.lean > 0 ? S.lean : (this.leanL ??= mirror(S.lean)); mixIn(p, side, l * 0.9); mixIn(p, S.tuck, w.tuck * (1 - l * 0.35) * (1 - 0.4 * w.back)); /* riding switch, a full tuck would fold the body away */ mixIn(p, S.land, clamp(w.land * 1.1 + r.charge * 0.75 + w.brake * 0.25, 0, 1)); mixIn(p, S.air, w.air); mixIn(p, S.cheer, w.cheer);
     if (w.spin) for (const s of ['L', 'R'] as const) lerpHand(p.hand[s], S.flip.hand[s], w.spin * 0.7 * (1 - w.grab)); mixIn(p, S.flip, w.flip * (1 - w.grab * 0.6)); mixIn(p, S.grabs[this.last - 1], w.grab);
     if (w.rail > 0.01) { mixIn(p, S.grind, w.rail); const s = Math.sin(this.way) * w.rail, q = spin(V3(0, 1, 0), s * 0.7); p.rot.x += 20 * s; p.spine.x += 22 * s; p.chest.x += 24 * s; p.head.x += 86 * s; for (const k of ['L', 'R'] as const) for (const v of [p.hand[k].at, p.hand[k].pole, p.hand[k].palm, p.hand[k].axis]) v.applyQuaternion(q); }
     // Both skis on the snow while the body leans, and a wedge when braking
     const tn = Math.tan(roll) * 0.135 * g, b = w.brake * g * (1 - w.cheer * 0.85); p.foot.L.at.y -= tn; p.foot.R.at.y += tn; for (const [s, k] of [['L', 1], ['R', -1]] as const) { const f = p.foot[s]; f.at.x += k * 0.13 * b; f.q.premultiply(eul([-k * 13 * b, 0, k * 7 * b])); }
     this.unweight(p, 0.075); const bob = Math.sin(t * 7) * 0.012 * sp * g; p.pelvis.y += bob; p.hand.L.at.y += bob * 1.5; p.hand.R.at.y -= bob; const push = r.speed < 7 && r.mode === 'ground' && !r.brake && !r.finished ? Math.sin(t * 6.5) : 0; for (const s of ['L', 'R'] as const) { p.hand[s].at.z += push * 0.16; p.hand[s].at.y -= push * 0.05; }
     // Riding switch: hips and shoulders open, and the head looks downhill over the shoulder the spin came round on
-    if (w.back < 0.05 && Math.abs(r.spinVel) > 0.5) this.over = Math.sign(r.spinVel); const o = this.over * w.back; p.rot.x += 14 * o; p.spine.x += 20 * o; p.chest.x += 28 * o; p.head.x += (152 - this.over * p.head.x) * o; p.head.y -= 4 * w.back; return p;
+    if (w.back < 0.05 && Math.abs(r.spinVel) > 0.5) this.over = Math.sign(r.spinVel); const o = this.over * w.back, ease = 1 - 0.33 * w.tuck; p.rot.x += 14 * o; p.spine.x += 20 * o * ease; p.chest.x += 28 * o * ease; p.hand.L.at.x += 0.13 * w.back * w.tuck; p.hand.R.at.x -= 0.13 * w.back * w.tuck; p.head.x += (152 - this.over * p.head.x) * o; p.head.y -= 4 * w.back; return p;
   }
   private leanL?: Pose; private over = -1;
   private boarder(sp: number, t: number, charge: number): Pose {

@@ -3,7 +3,7 @@ import type { Heightfield } from '../core/heightfield';
 import type { Rider } from '../game/rider';
 import { env, haze, noise } from './env';
 import { N } from './tsl';
-const { attribute, positionGeometry, vec2, vec3, vec4, float, varying, smoothstep, mix, dot, normalize, cameraPosition, uniform, step, abs, fract, sin, positionWorld, length, max, pow, cross } = N;
+const { min, attribute, positionGeometry, vec2, vec3, vec4, float, varying, smoothstep, mix, dot, normalize, cameraPosition, uniform, step, abs, fract, sin, positionWorld, length, max, pow, cross } = N;
 
 /** Snow spray: soft cel-lit puffs plus glinting crystals. CPU simulated, drawn in one instanced call. */
 export class Powder {
@@ -12,12 +12,12 @@ export class Powder {
     this.n = n; this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n).fill(1); this.size = new Float32Array(n);
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('ps', this.a); g.setAttribute('pd', this.b); g.instanceCount = n;
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), ps = attribute('ps', 'vec4'), pd = attribute('pd', 'vec4'), q = positionGeometry.xy, uv = varying(q), dd = varying(pd);
-    m.positionNode = ps.xyz.add(this.camR.mul(q.x.mul(ps.w))).add(this.camU.mul(q.y.mul(ps.w)));
-    const nz = noise(uv.mul(0.11).add(dd.y)), r = length(uv).add(nz.z.sub(0.5).mul(0.9)), puff = smoothstep(1.0, 0.55, r).mul(smoothstep(1.0, 0.5, length(uv))), cry = smoothstep(1, 0.2, length(uv));
+    const far = ps.xyz.sub(cameraPosition).length(), size = mix(min(ps.w, far.mul(0.065)), ps.w, pd.w.min(1)); /* no puff grows past a few percent of the picture */ m.positionNode = ps.xyz.add(this.camR.mul(q.x.mul(size))).add(this.camU.mul(q.y.mul(size)));
+    const nz = noise(uv.mul(0.11).add(dd.y)), rag = noise(uv.mul(0.31).add(dd.y.mul(1.7))), r = length(uv).add(nz.z.sub(0.5).mul(0.9)).add(rag.z.sub(0.5).mul(0.75)), puff = smoothstep(0.98, 0.3, r).mul(smoothstep(1.0, 0.5, length(uv))), cry = smoothstep(1, 0.2, length(uv));
     const nl = this.camR.mul(uv.x).add(this.camU.mul(uv.y)).add(normalize(cameraPosition.sub(positionWorld)).mul(0.5)), l = dot(normalize(nl), env.sunDir).add(nz.y.sub(0.5).mul(0.8)), back = pow(max(dot(normalize(positionWorld.sub(cameraPosition)), env.sunDir), 0), 4);
     const lit = smoothstep(-0.2, 0.05, l).mul(0.6).add(smoothstep(0.3, 0.42, l).mul(0.4)).mul(this.vis), c = mix(mix(env.bounce, vec3(1), 0.32), mix(vec3(1), env.sun, 0.6).mul(1.0), lit).add(env.sun.mul(back).mul(this.vis).mul(0.3));
     // Kinds: 0 puff, 1 ice crystal, 2 hot spark, 3 wood chip
-    const cr = dd.w.min(1), bit = mix(env.sun.mul(2.2), vec3(3.2, 1.35, 0.3).mul(dd.x.mul(0.8).add(0.5)), step(1.5, dd.w)); m.colorNode = haze(mix(c, mix(bit, vec3(0.42, 0.22, 0.1).mul(env.bounce.add(env.sun.mul(this.vis).mul(0.8))), step(2.5, dd.w)), cr)); m.opacityNode = mix(puff.mul(smoothstep(0, 0.7, dd.x)).mul(0.68), mix(cry.mul(dd.x), smoothstep(1, 0.8, length(uv)), step(2.5, dd.w)), cr).mul(smoothstep(1.2, 4.2, positionWorld.sub(cameraPosition).length())); this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
+    const cr = dd.w.min(1), bit = mix(env.sun.mul(2.2), vec3(3.2, 1.35, 0.3).mul(dd.x.mul(0.8).add(0.5)), step(1.5, dd.w)); m.colorNode = haze(mix(c, mix(bit, vec3(0.42, 0.22, 0.1).mul(env.bounce.add(env.sun.mul(this.vis).mul(0.8))), step(2.5, dd.w)), cr)); m.opacityNode = mix(puff.mul(smoothstep(0, 0.7, dd.x)).mul(0.68), mix(cry.mul(dd.x), smoothstep(1, 0.8, length(uv)), step(2.5, dd.w)), cr).mul(smoothstep(mix(float(2), float(1.2), cr), mix(float(5), float(4.2), cr), positionWorld.sub(cameraPosition).length())); this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, kind: boolean | 2 | 3 = false) { const i = this.head; this.head = (this.head + 1) % this.n; this.a.array.set([x, y, z, size], i * 4); this.b.array.set([0, Math.random() * 9, 0, Number(kind)], i * 4); this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz; this.life[i] = life; this.max[i] = life; this.size[i] = size; }
   update(dt: number, cam: THREE.Camera) {

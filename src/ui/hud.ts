@@ -123,7 +123,7 @@ export class Hud {
   setDiscipline(d: Discipline) { GRABS[d].forEach((name, i) => this.touchEl.querySelector(`[data-b=g${i + 1}]`)!.textContent = name); }
 
   /** Stand up: after a crash, a reset or the finish. */
-  standUp() { this.tuck.off(); this.apply(); }
+  standUp(over = false) { this.tuck.off(); this.apply(); if (over) { this.el.dataset.over = '1'; this.k.msgs.replaceChildren(); } }
 
   /** Let go of every touch control. */
   release() {
@@ -152,7 +152,7 @@ export class Hud {
     this.text('unit', metric ? 'km/h' : 'mph');
     this.text('score', fmtInt(h.score));
     this.text('time', fmtTime(h.time));
-    if (this.changed('mode', h.mode)) this.el.dataset.mode = h.mode;
+    if (this.changed('mode', h.mode)) this.el.dataset.mode = h.mode; if (this.el.dataset.over && h.time < 1) delete this.el.dataset.over;
     if (h.mode === 'free') this.fade(h); else if (h.mode === 'classic') this.classic(h, metric);
     const combo = h.pending > 0;
     this.show('combo', combo);

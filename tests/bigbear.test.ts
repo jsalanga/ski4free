@@ -8,6 +8,7 @@ import { inp, loadAssets, runBot } from './helpers';
 for (const m of MOUNTAINS.slice(1)) describe.skipIf(!existsSync(`public/mountains/${m.id}/mountain.json`))(m.name, () => {
   let as: ReturnType<typeof loadAssets> | null = null; const get = () => as ??= loadAssets(m.id);
   it('has data for every run in the menu', () => { const a = get(); expect(a.json.id).toBe(m.id); expect(a.json.courses.map(c => c.id).sort()).toEqual([...m.order].sort()); });
+  it('no lift station stands on the riding line', () => { const a = get(); for (const c of a.json.courses) for (const l of a.json.lifts) { if (!/chair|gondola/.test(l.type)) continue; for (const e of [l.points[0], l.points[l.points.length - 1]]) c.line.forEach((p, i) => { if (i > c.line.length * 0.03 && i < c.line.length * 0.97) expect(Math.hypot(p[0] - e[0], p[2] - e[1]), `${l.name} on ${c.id}`).toBeGreaterThan(12); }); } });
   for (const id of m.order) {
     for (const d of ['ski', 'board'] as const) for (const tricks of [false, true]) it(`${d} finishes ${id}${tricks ? ' with tricks' : ''}`, () => {
       const r = runBot(get(), id, d, tricks); console.log(m.id, id, d, tricks ? 'tricks' : '', JSON.stringify(r)); expect(r.finished).toBe(true); expect(r.maxSlow).toBeLessThan(4); expect(r.minGap).toBeGreaterThan(-0.3); expect(r.crashes.length).toBeLessThan(tricks ? 8 : 4);

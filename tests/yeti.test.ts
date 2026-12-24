@@ -21,3 +21,7 @@ it('the chase view keeps the rider a third of the way down and shows 1.25 s of t
     const ahead = at(v * 1.25, 0); expect(ahead.y, `${tag} ahead`).toBeGreaterThan(-1); expect(Math.abs(at(-YETI.start, 3).y), `${tag} yeti on arrival`).toBeLessThan(1); expect(at(-10, 0).y).toBeGreaterThan(me.y);
   }
 });
+it('being put back on the run in a chase neither breaks it nor lets you off', () => {
+  for (const hop of [20, 75]) { const y = new Yeti(100), r = { x: 0, z: 0, yaw: 0, speed: 18, mode: 'ground', groundGap: 0 } as any; let total = 0; const run = (s: number) => { for (let i = 0; i < s * 120; i++) { r.z += r.speed / 120; total += r.speed / 120; y.update(r, total, 1 / 120, () => 0); } }; run(14); expect(y.state).toBe('chase'); const gap = y.gap;
+    r.x += hop; r.z -= 10; y.update(r, total, 1 / 120, () => 0); expect(Math.abs(y.gap - gap)).toBeLessThan(2); expect(Math.hypot(y.x - r.x, y.z - r.z), 'it is drawn where it says it is').toBeGreaterThan(gap * 0.6); run(1); expect(y.state).toBe('chase'); expect(Number.isFinite(y.x + y.y + y.z)).toBe(true); }
+});

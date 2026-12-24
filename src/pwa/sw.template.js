@@ -12,9 +12,12 @@ async function download(f) {
     if (i === 3) throw new Error(`${f}: ${r.ok ? 'not the expected version' : r.status}`); await new Promise(q => setTimeout(q, 4000));
   }
 }
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(Object.keys(FILES).map(async f => {
-  const had = await caches.match(key(f), { ignoreVary: true }); const ok = had && await genuine(had, f); if (!ok && later(f)) return; return c.put(key(f), ok ? had : await download(f));
-})))));
+async function keep(c, f) { const had = await caches.match(key(f), { ignoreVary: true }), ok = had && await genuine(had, f); await c.put(key(f), ok ? had : await download(f)); }
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async c => {
+  const all = Object.keys(FILES); await Promise.all(all.filter(f => !later(f)).map(f => keep(c, f)));
+  // Then the mountains this player has opened, also when their data changed. A full disk must never block an update, so failing here is fine
+  for (const f of all.filter(later)) try { if (await caches.match(key(f), { ignoreSearch: true, ignoreVary: true })) await keep(c, f); } catch { break; }
+})));
 // A new build waits until the player agrees to reload, so a run is never interrupted.
 self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });
 // Leave the caches alone while an even newer build is on its way in: that build cleans up when its turn comes
@@ -27,6 +30,7 @@ self.addEventListener('fetch', e => {
   const path = './' + decodeURI(u.pathname).slice(new URL(registration.scope).pathname.length), f = path in FILES ? path : e.request.mode === 'navigate' ? './' : null; if (!f) return;
   e.respondWith(caches.open(CACHE).then(async c => {
     const had = await c.match(key(f), { ignoreVary: true }); if (had) return had;
-    const r = await fetch(key(f), { cache: 'reload' }); if (r.ok && await genuine(r, f)) await c.put(key(f), r.clone()).catch(() => {}); return r; // repair a missing entry
+    const r = await fetch(key(f), { cache: 'reload' }); const good = r.ok && await genuine(r, f); if (good) await c.put(key(f), r.clone()).catch(() => {});
+    return good || !later(f) ? r : Response.error(); // repairs a missing entry; never mixes two versions of a mountain
   }));
 });

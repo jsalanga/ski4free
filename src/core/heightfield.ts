@@ -85,12 +85,22 @@ export interface MountainAssets { json: MountainJson; field: Heightfield; trees:
 export async function loadMountain(id: string, onProgress?: (f: number) => void): Promise<MountainAssets> {
   const base = `${import.meta.env.BASE_URL}mountains/${id}/`;
   let done = 0; const total = 5;
-  const get = async <T>(f: string, read: (r: Response) => Promise<T>) => { const r = await fetch(base + f); if (!r.ok) throw new Error(`Could not load ${f} (${r.status})`); const v = await read(r); onProgress?.(++done / total); return v; };
+  const get = async <T>(f: string, read: (r: Response) => Promise<T>) => { const r = await fetch(base + f, { signal: AbortSignal.timeout(120000) }); /* covers the body too: a stalled download ends in a message, not an endless loading screen */ if (!r.ok) throw new Error(`Could not load ${f} (${r.status})`); const v = await read(r); onProgress?.(++done / total); return v; };
   const buf = (r: Response) => r.arrayBuffer();
   const [json, h, far, cover, trees] = await Promise.all([get('mountain.json', r => r.json() as Promise<MountainJson>), get('height.bin', buf), get('far.bin', buf), get('cover.bin', buf), get('trees.bin', buf)]);
   return assemble(json, h, far, cover, trees);
 }
+/** Some runs were mapped straight through a lift station. Those stations move to the edge of the run, and their cables with them. */
+function clearStations(json: MountainJson) {
+  for (let pass = 0; pass < 3; pass++) for (const l of json.lifts) { if (!/chair|gondola/.test(l.type)) continue; for (const e of [l.points[0], l.points[l.points.length - 1]]) for (const c of json.courses) {
+    let b = 1e9, k = 0; for (let i = 0; i < c.line.length; i++) { const d = Math.hypot(c.line[i][0] - e[0], c.line[i][2] - e[1]); if (d < b) { b = d; k = i; } }
+    if (k < c.line.length * 0.03 || k > c.line.length * 0.97 || b > (pass ? c.line[k][3] + 3 : 12)) continue;
+    if (pass && !moved.has(e)) continue; const p = c.line[k], q = c.line[k + 1] ?? p, o = c.line[k - 1] ?? p, L = Math.hypot(q[0] - o[0], q[2] - o[2]) || 1, nx = -(q[2] - o[2]) / L, nz = (q[0] - o[0]) / L, side = (e[0] - p[0]) * nx + (e[1] - p[2]) * nz >= 0 ? 1 : -1, w = p[3] + 5; e[0] = p[0] + nx * side * w; e[1] = p[2] + nz * side * w; moved.add(e);
+  } }
+}
+const moved = new WeakSet<object>();
 export function assemble(json: MountainJson, h: ArrayBuffer, farBuf: ArrayBuffer, cover: ArrayBuffer, trees: ArrayBuffer): MountainAssets {
+  clearStations(json);
   const fr = new Uint16Array(farBuf), far = new Float32Array(fr.length), k = (json.far.max - json.far.min) / 65535;
   for (let i = 0; i < fr.length; i++) far[i] = json.far.min + fr[i] * k;
   return { json, field: new Heightfield(new Uint16Array(h), json.height), trees: new TreeField(new Int16Array(trees)), far, cover: new Uint8Array(cover) };
