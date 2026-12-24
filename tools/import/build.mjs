@@ -57,6 +57,7 @@ const lifts = ways.filter(e => e.tags?.aerialway && e.tags.aerialway !== 'statio
 })).filter(l => l.points.length > 1);
 
 // ---------- courses: centre lines ----------
+const EDGE = 1955;
 const rawH = (x, z) => bilinear(h7, FN, FN, x / 2 + 1024 + PAD, z / 2 + 1024 + PAD);
 const obstacle = (x, z) => 3 * cv(density, x, z) + 20 * smooth(TAN(36), TAN(46), rawAt(slope, x, z));
 const courses = COURSES.map(([id, ids]) => {
@@ -64,7 +65,10 @@ const courses = COURSES.map(([id, ids]) => {
     const e = downhill.find(e => e.id === osmId); if (!e) throw new Error('missing way ' + osmId);
     const p = e.geometry.map(toXZ);
     if (rawH(...p[0]) < rawH(...p.at(-1))) p.reverse();
-    return p;
+    const out = p.findIndex(q => Math.abs(q[0]) > EDGE || Math.abs(q[1]) > EDGE); if (out < 1) return p;
+    // The real park runs past the detailed terrain: finish just inside it
+    const a = p[out - 1], b = p[out], t = Math.min(...[0, 1].map(k => Math.abs(b[k]) > EDGE ? (Math.sign(b[k]) * EDGE - a[k]) / (b[k] - a[k]) : 1));
+    return [...p.slice(0, out), [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]];
   });
   const { points, bridges } = buildCourse(segments, rawH, obstacle, id === 'hangmans' || id === 'climax' ? 7 : 14);
   return { id, osmIds: ids, points, bridges };
@@ -108,6 +112,30 @@ for (let pass = 0; pass < 3; pass++) {
 }
 log('snowpack done');
 
+// ---------- cut the groomed road into the hillside ----------
+// The survey data blurs the real road away, so rebuild its shape: flat bed, ridable bank uphill, small berm and fill downhill.
+const ROAD = { half: 7.5, reach: 44 };
+for (const c of courses.filter(c => c.id === 'road-runner' || c.id === 'climax')) {
+  const soft = c.id === 'climax'; // an expert face: only ease its worst side slope
+  const P = c.points, n = P.length, at = (a, i) => a[clamp(i, 0, n - 1)], blur = (a, r) => a.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += at(a, i + k); return s / (2 * r + 1); });
+  const norm = P.map((_, i) => { const a = at(P, i - 3), b = at(P, i + 3), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
+  const y = blur(P.map(p => rawAt(snow, ...p)), 3), cross = blur(P.map((p, i) => { const [nx, nz] = norm[i]; return (rawAt(snow, p[0] + nx * 12, p[1] + nz * 12) - rawAt(snow, p[0] - nx * 12, p[1] - nz * 12)) / 24; }), 3);
+  const ends = i => smooth(0, 14, i) * smooth(0, 14, n - 1 - i);
+  c.road = blur(cross.map((g, i) => (soft ? 0.65 * smooth(TAN(9), TAN(16), Math.abs(g)) : smooth(TAN(2.5), TAN(6), Math.abs(g))) * ends(i)), 5);
+  const best = new Float32Array(FN * FN).fill(1e9), next = new Float32Array(FN * FN); let cut = 0, fill = 0;
+  stamp(P, ROAD.reach, FN, X0, 2, (k, d, s, t) => {
+    if (d >= best[k]) return; best[k] = d; const lerp = a => a[s] * (1 - t) + a[s + 1] * t, st = lerp(c.road), yc = lerp(y), g = lerp(cross), h = snow[k];
+    const px = X0 + (k % FN) * 2, pz = X0 + (k / FN | 0) * 2, ax = P[s][0] + (P[s + 1][0] - P[s][0]) * t, az = P[s][1] + (P[s + 1][1] - P[s][1]) * t, side = Math.sign((px - ax) * norm[s][0] + (pz - az) * norm[s][1]) * Math.sign(g || 1), q = d * side, R = ROAD.half;
+    let v = yc - 0.02 * q; // leans a touch into the hill
+    if (q > R) { const e = q - R; v = Math.max(yc, Math.min(h, yc + (e < 8 ? e * e / 16 : 4 + (e - 8)))); }
+    else if (q < -R) { const e = -q - R; v = Math.max(h, yc + 0.02 * R + 0.55 * Math.sin(Math.min(1, e / 4) * Math.PI) - Math.max(0, e - 3) * 0.62); }
+    const e = d - ROAD.half; let dv = v - h; if (dv < 0 && e > 0) dv = Math.max(dv, -7 * (1 - smooth(6, 22, e)));
+    next[k] = dv * st * (1 - smooth(ROAD.reach - 12, ROAD.reach, d));
+  });
+  for (let k = 0; k < snow.length; k++) if (best[k] < 1e9) { snow[k] += next[k]; cut = Math.min(cut, next[k]); fill = Math.max(fill, next[k]); }
+  log('road cut', cut.toFixed(1), 'fill', fill.toFixed(1), 'share', (c.road.reduce((a, b) => a + b, 0) / n).toFixed(2));
+}
+
 // ---------- height.bin / far.bin ----------
 function encode(a) {
   let min = Infinity, max = -Infinity; for (const v of a) { if (v < min) min = v; if (v > max) max = v; }
@@ -137,6 +165,8 @@ for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
 const far = encode(F);
 
 // ---------- course lines ----------
+// Steep drops between two levels of the road: [leave at, rejoin at] in metres
+const CUTS = { 'road-runner': [[940, 1395], [1440, 1885]] };
 const nearest = (a, i) => a[clamp(i, 0, a.length - 1)];
 for (const c of courses) {
   const pts = c.points, ys = pts.map(p => yAt(...p)), s = [0];
@@ -165,8 +195,15 @@ for (const c of courses) {
     });
     c.throat = Math.round(throat);
   }
+  if (c.id === 'road-runner') w = w.map((v, i) => v + (11 - v) * c.road[i]);
   if (c.id === 'cornice') w = w.map((v, i) => 33 + (v - 33) * smooth(350, 550, s[i]));
   c.line = pts.map((p, i) => [+p[0].toFixed(2), +ys[i].toFixed(2), +p[1].toFixed(2), +w[i].toFixed(1)]);
+  c.cuts = (CUTS[c.id] ?? []).map(([from, to]) => {
+    const at = d => { const i = s.findIndex(v => v >= d), a = nearest(pts, i - 2), b = nearest(pts, i + 2), L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [pts[i], [(b[0] - a[0]) / L, (b[1] - a[1]) / L]]; };
+    const [p, u] = at(from), [q, v] = at(to), k = Math.min(60, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.45), out = [];
+    for (let i = 0; i <= 24; i++) { const t = i / 24, m = 1 - t, w = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t]; out.push([0, 1].map(a => +(w[0] * p[a] + w[1] * (p[a] + u[a] * k) + w[2] * (q[a] - v[a] * k) + w[3] * q[a]).toFixed(1))); }
+    return { from, to, pts: out, drop: +(yAt(...p) - yAt(...q)).toFixed(1) };
+  });
   c.length = +s.at(-1).toFixed(1);
   c.drop = +(ys[0] - ys.at(-1)).toFixed(1);
   c.avgDeg = +(Math.atan(c.drop / c.length) * 180 / Math.PI).toFixed(1);
@@ -227,6 +264,7 @@ const block = (pts, radiusAt) => {
   for (let s = 0; s + 1 < pts.length; s++) { const r = Math.max(radiusAt(s), radiusAt(s + 1)); stamp([pts[s], pts[s + 1]], r + 1.5, N, -2048, 2, k => { blocked[k] = 1; }); }
 };
 for (const c of courses) block(c.points, i => c.line[i][3] + 3);
+for (const c of courses) for (const q of c.cuts) block(q.pts, () => 13);
 for (const r of runs) block(r.points, () => 10);
 for (const l of lifts) block(l.points, () => 8);
 let seed = 12345;
@@ -270,7 +308,7 @@ fs.writeFileSync(path.join(OUT, 'mountain.json'), JSON.stringify({
   cover: { size: C, spacing: 4 }, treeCount: trees.length,
   runs: runs.map(r => ({ osmId: r.osmId, name: r.name, difficulty: r.difficulty, points: r.points.map(r1) })),
   lifts: lifts.map(l => ({ name: l.name, type: l.type, points: l.points.map(r1) })),
-  courses: courses.map(({ id, osmIds, line, length, drop, avgDeg, maxDeg }) => ({ id, osmIds, line, length, drop, avgDeg, maxDeg })),
+  courses: courses.map(({ id, osmIds, line, length, drop, avgDeg, maxDeg, road, cuts }) => ({ id, osmIds, line, length, drop, avgDeg, maxDeg, ...(id === "road-runner" && { road: road.map(v => +v.toFixed(2)) }), ...(cuts.length && { cuts }) })),
   attribution: ['Elevation: U.S. Geological Survey 3D Elevation Program (public domain)', 'Aerial imagery: USDA NAIP via USGS The National Map (public domain)', 'Trails and lifts: (c) OpenStreetMap contributors, ODbL'],
 }));
 for (const c of courses) log(c.id, `len ${c.length} drop ${c.drop} avg ${c.avgDeg} max ${c.maxDeg} turn ${c.turnMax.toFixed(0)}deg throat ${c.throat ?? '-'} bridges ${JSON.stringify(c.bridges.map(b => b.length))}`);
@@ -290,7 +328,7 @@ for (const [x, z, , k] of trees) dot(x, z, k ? [110, 150, 60] : [20, 90, 40]);
 const draw = (pts, col) => { for (const p of resample(pts, 2)) dot(p[0], p[1], col); };
 for (const r of runs) draw(r.points, [230, 170, 0]);
 for (const l of lifts) draw(l.points, [0, 0, 0]);
-const hues = [[0, 200, 0], [0, 80, 255], [0, 200, 255], [255, 0, 255], [255, 0, 0], [130, 0, 180], [255, 100, 0]];
+const hues = [[0, 200, 0], [0, 80, 255], [0, 200, 255], [255, 0, 255], [255, 0, 0], [130, 0, 180], [255, 100, 0], [0, 160, 160]];
 courses.forEach((c, i) => { for (const p of resample(c.points, 2)) for (const d of [-3, 0, 3]) { dot(p[0] + d, p[1], hues[i]); dot(p[0], p[1] + d, hues[i]); } });
 writePNG(path.join(CACHE, 'preview.png'), img, P, P);
 // imagery preview (seam-corrected), same framing

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const CACHE = path.join(ROOT, 'data-raw/cache');
-export const OUT = path.join(ROOT, 'public/mountains/mammoth');
+export const OUT = process.env.MAMMOTH_OUT ?? path.join(ROOT, 'public/mountains/mammoth');
 export const OSM = path.join(ROOT, 'data-raw/mammoth/osm-pistes-lifts.json');
 
 export function utm({ lat, lon }) {
