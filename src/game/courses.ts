@@ -2,6 +2,7 @@ import type { MountainAssets, TerrainFeature } from '../core/heightfield';
 import type { CourseInfo, MountainInfo, Rating } from '../core/contracts';
 import type { CourseLine } from '../core/types';
 import type { Obstacle, Rail, RideWorld } from './rider';
+import { rockField } from './rocks';
 
 /** Park pieces placed along a course: d = metres from the start, lat = metres right of the centre line. */
 export type Piece =
@@ -51,7 +52,12 @@ export function buildCourse(a: MountainAssets, id: string, defs = MAMMOTH): Cour
   a.field.setFeatures(pieces.filter(p => p.feature).map(p => p.feature!));
   const size = a.json.cover.size, cs = a.json.cover.spacing, cov = a.cover;
   const groomed = (x: number, z: number) => { const i = Math.max(0, Math.min(size - 1, Math.round(x / cs + size / 2))), j = Math.max(0, Math.min(size - 1, Math.round(z / cs + size / 2))); return cov[(j * size + i) * 4 + 2] / 255; };
-  return { id, def, line, pieces, world: { field: a.field, trees: a.trees, course: line, rails, obstacles: liftTowers(a), groomed } };
+  return { id, def, line, pieces, world: { field: a.field, trees: a.trees, course: line, rails, obstacles: courseObstacles(a, line), groomed } };
+}
+/** Towers and boulders close enough to a course to matter. */
+function courseObstacles(a: MountainAssets, line: CourseLine): Obstacle[] {
+  const r = rockField(a), all: Obstacle[] = [...liftTowers(a)]; for (let i = 0; i < r.count; i++) if (r.s[i] > 0.7) all.push({ x: r.x[i], z: r.z[i], r: r.s[i] * 0.72 });
+  return all.filter(o => { for (let i = 0; i < line.line.length; i += 3) if (Math.abs(line.line[i][0] - o.x) < 95 && Math.abs(line.line[i][2] - o.z) < 95) return true; return false; });
 }
 let towerCache: { key: unknown; t: Obstacle[] } | null = null;
 /** Lift towers every ~110 m, nudged out of course centre lines. */

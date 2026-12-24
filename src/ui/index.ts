@@ -25,6 +25,8 @@ export const createUI: CreateUI = (root, host) => {
   const sheetEl = document.createElement('div'); sheetEl.className = 'sheet'; sheetEl.hidden = true;
   const hud = new Hud(host);
   el.append(hud.el, hud.touchEl, view, sheetEl);
+  // The canvas behind stays reachable; panels and controls opt back in.
+  root.style.pointerEvents = 'none';
   root.append(el);
 
   let screen: Screen = 'loading';
@@ -306,10 +308,15 @@ export const createUI: CreateUI = (root, host) => {
       const gap = vert ? Math.max(0, r.left - c.right, c.left - r.right) : Math.max(0, r.top - c.bottom, c.top - r.bottom);
       const off = vert ? Math.abs(r.left + r.right - c.left - c.right) / 2 : Math.abs(r.top + r.bottom - c.top - c.bottom) / 2;
       // Sideways moves only go to things on roughly the same row; otherwise they cross to the other column.
-      if (along > 4) { const s = along + gap * 4 + off * 0.3; if (s < score) { score = s; best = n; } }
-      else if (along < -4 && -along - gap * 4 > far) { far = -along - gap * 4; wrap = n; }
+      // A control above or below that overlaps sideways is not "left" or "right" of this one.
+      const clear = vert || gap === 0 || (sign > 0 ? r.left >= c.right : r.right <= c.left);
+      if (along > 4 && clear) { const s = along + gap * 4 + off * 0.3; if (s < score) { score = s; best = n; } }
+      else if (along < -4 && (vert || gap === 0) && -along - gap * 4 > far) { far = -along - gap * 4; wrap = n; }
     }
-    const to = best ?? wrap;
+    let to = best ?? wrap;
+    // Entering a row of options lands on the chosen one.
+    const group = to?.closest('.seg');
+    if (group && group !== cur.closest('.seg')) to = group.querySelector<HTMLElement>('[aria-pressed=true]') ?? to;
     if (to) { to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'nearest', inline: 'nearest' }); host.sound('hover'); }
   }
 

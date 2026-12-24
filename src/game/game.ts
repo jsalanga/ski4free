@@ -9,6 +9,8 @@ import { applyPreset, env, PRESETS } from '../render/env';
 import { buildFlakes, Powder, RideEffects } from '../render/effects';
 import { buildCourseProps, Lifts, propMaterial } from '../render/props';
 import { RiderModel } from '../render/riderModel';
+import { buildRocks } from '../render/rocks';
+import { rockField } from './rocks';
 import { buildSky } from '../render/sky';
 import { Terrain } from '../render/terrain';
 import { Forest } from '../render/trees';
@@ -23,7 +25,7 @@ import { TUNING } from './tuning';
 
 const SAVE = 'fall-line-v1';
 type Save = { best: Record<string, { score: number; medal: Medal }>; settings: Settings };
-const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+let touched = false; const isTouch = () => touched || matchMedia('(pointer: coarse)').matches;
 export function detectTier(): QualityTier { return isTouch() && Math.min(screen.width, screen.height) < 900 ? 'mobile' : (navigator.hardwareConcurrency ?? 8) < 8 ? 'medium' : 'ultra'; }
 
 export class Game {
@@ -47,10 +49,10 @@ export class Game {
     this.engine = new Engine(this.canvas, tier, q.has('webgl') || tier === 'mobile'); const [a] = await Promise.all([loadMountain(q.get('mountain') ?? 'mammoth', f => this.ui.setLoading(f * 0.6, 'Loading the mountain')), this.engine.init(this.chase.cam)]);
     this.assets = a; mi = mountainInfo(a); this.ui.setLoading(0.65, 'Shaping the snow'); await tick();
     const e = this.engine, S = e.scene; applyPreset(PRESETS.morning); this.terrain = new Terrain(a, e.shadowNode); this.terrain.lodScale = e.cfg.lod; S.add(this.terrain.group); this.ui.setLoading(0.75, 'Planting the forest'); await tick();
-    this.forest = new Forest(a, this.terrain.sunBaked, e.shadowNode); this.forest.ranges = [...e.cfg.trees]; S.add(this.forest.group); this.sky = buildSky(); S.add(this.sky); this.propMat = propMaterial(this.terrain.sunBaked, e.shadowNode); this.lifts = new Lifts(a, this.propMat); S.add(this.lifts.group);
+    this.forest = new Forest(a, this.terrain.sunBaked, e.shadowNode); this.forest.ranges = [...e.cfg.trees]; S.add(this.forest.group); this.sky = buildSky(); S.add(this.sky); this.propMat = propMaterial(this.terrain.sunBaked, e.shadowNode); this.lifts = new Lifts(a, this.propMat); S.add(this.lifts.group); S.add(buildRocks(a, rockField(a), this.terrain.sunBaked, e.shadowNode, tier === 'mobile' ? 0.25 : tier === 'medium' ? 0.6 : 1));
     this.powder = new Powder(e.cfg.particles, a.field); S.add(this.powder.mesh); this.flakes = buildFlakes(e.cfg.flakes); S.add(this.flakes.mesh); this.ui.setLoading(0.85, 'Waxing the boards'); await tick();
     for (const d of ['ski', 'board'] as const) { const m = new RiderModel(d, e.shadowNode); m.root.visible = m.scarfMesh.visible = false; S.add(m.root, m.scarfMesh); this.models.set(d, m); const f = new RideEffects(this.powder, a.field, d === 'board', this.terrain.sunBaked, e.cfg.trackLen); for (const t of f.tracks) { t.mesh.visible = false; S.add(t.mesh); } this.fxs.set(d, f); await tick(); }
-    this.ui.setLoading(0.93, 'Watching the sunrise'); await tick(); this.usePreset('easy-rider'); this.applySettings(); addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden && (this.state === 'ride' || this.state === 'count')) this.pause(); });
+    this.ui.setLoading(0.93, 'Watching the sunrise'); await tick(); this.usePreset('easy-rider'); this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touched) { touched = true; this.ui.setTouchVisible(true); } }, true); addEventListener('keydown', () => { if (touched && !matchMedia('(pointer: coarse)').matches) { touched = false; this.ui.setTouchVisible(false); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && (this.state === 'ride' || this.state === 'count')) this.pause(); });
     this.input.onAny = () => this.audio.unlock(); this.input.onNav = d => { if (d === 'pause') { if (this.state === 'ride' || this.state === 'count') this.pause(); else if (this.state === 'paused') this.resume(); } else this.ui.nav(d); }; this.input.onRestart = () => this.restart();
     this.resize(); await this.prewarm(); this.toMenu(); this.frame(0.016); this.ui.setLoading(1, 'Ready'); await tick(); this.ui.show('title'); this.last = performance.now(); e.renderer.setAnimationLoop(() => { if (!this.manual) this.loop(); });
     const auto = q.get('course'); if (auto) this.start(auto, (q.get('ride') as Discipline) || 'ski', q.has('bot'));
@@ -66,7 +68,7 @@ export class Game {
   private applySettings() { const s = this.save.settings; this.audio.setVolumes(s.music, s.sfx, s.muted); this.chase.motion = s.reduceMotion ? 0.15 : 1; }
   private resize() { this.chase.cam.aspect = innerWidth / innerHeight; this.chase.cam.updateProjectionMatrix(); this.engine.resize(); this.ui.setTouchVisible(isTouch()); }
   private usePreset(id: string) { const b = PRESETS[(this.assets.json.courses.length && (COURSE_PRESET(id))) || 'morning']; if (this.bakedPreset === b.name) return; this.bakedPreset = b.name; applyPreset(b); this.terrain.bakeSun(env.sunDir.value as THREE.Vector3); }
-  toMenu() { this.state = 'menu'; this.input.riding = false; this.menuInit = false; this.hideRider(); this.audio.music('menu'); this.engine.speed.value = 0; }
+  toMenu() { this.state = 'menu'; this.input.riding = false; this.menuInit = false; this.hideRider(); this.audio.music('menu'); this.engine.speed.value = 0; this.usePreset('broadway'); }
   private hideRider() { for (const [d, m] of this.models) { m.root.visible = m.scarfMesh.visible = false; for (const t of this.fxs.get(d)!.tracks) t.mesh.visible = false; } }
   start(id: string, d: Discipline, bot: boolean | { tricks?: boolean } = false) {
     if (!COURSE_ORDER.includes(id)) return; if (!this.course || this.course.id !== id) { if (this.props) { this.engine.scene.remove(this.props); this.props.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); }); } this.course = buildCourse(this.assets, id); this.props = buildCourseProps(this.assets, this.course, this.terrain, this.propMat, this.engine.shadowNode); this.engine.scene.add(this.props); }

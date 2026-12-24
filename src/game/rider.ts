@@ -215,7 +215,7 @@ export class Rider {
       if (d < r) { this.hit(t.x[i], t.z[i], r, d, 'tree'); this.nearSet.set(i, this.time); return; }
       if (d < T.nearMiss && sp > T.nearMissSpeed && this.mode !== 'crash') { const last = this.nearSet.get(i); if (last === undefined) { this.nearSet.set(i, this.time); this.emit({ type: 'nearMiss', distance: d }); } }
     });
-    if (alt < 9) for (const o of this.w.obstacles) { const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 3 && Math.abs(dz) < 3) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
+    if (alt < 9) for (const o of this.w.obstacles) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
   }
   private bounds(dt: number) {
     const over = Math.abs(this.lateral) - this.halfWidth - T.softEdge;
