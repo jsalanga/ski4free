@@ -8,7 +8,7 @@ export function buildSky(): THREE.Mesh {
   const s = max(dot(d, env.sunDir), 0); let c = skyColor(d);
   c = c.add(env.sun.mul(smoothstep(0.99925, 0.9995, s).mul(5))).add(env.hazeSun.mul(pow(s, 260)).mul(0.9)).add(env.hazeSun.mul(pow(s, 20)).mul(0.16));
   const layer = (h: number, sc: number, sp: number, thr: any, k: number, wisp: number) => {
-    const uv = d.xz.div(max(d.y, 0.0).add(0.16)).mul(h).add(cameraPosition.xz.mul(0.000016 * k)).add(vec2(env.time.mul(sp).add(env.cloud.mul(7.3 * k)), env.time.mul(sp * 0.4).add(env.glow.mul(3.1 * k))));
+    const uv = d.xz.div(max(d.y, 0.0).add(0.16)).mul(h).add(cameraPosition.xz.add(env.sky).mul(0.000016 * k)).add(vec2(env.time.mul(sp).add(env.cloud.mul(7.3 * k)), env.time.mul(sp * 0.4).add(env.glow.mul(3.1 * k))));
     const den = (q: any) => { const a = noise(q.mul(vec2(sc, sc * wisp))), b = noise(q.mul(vec2(sc * 2.7, sc * 2.7 * wisp)).add(0.37)), e = noise(q.mul(sc * 7.1).add(0.71)); return a.x.mul(0.52).add(b.z.mul(0.34)).add(e.z.mul(0.14)); };
     const v0 = den(uv), toS = env.sunDir.xz.mul(0.1), v1 = den(uv.add(toS)), cov = smoothstep(thr, thr.add(0.085), v0), thick = smoothstep(thr, thr.add(0.3), v0);
     const l = v0.sub(v1).mul(3.2).add(0.42).sub(thick.mul(0.35)), body = smoothstep(0.12, 0.24, l).mul(0.45).add(smoothstep(0.42, 0.52, l).mul(0.55)), fade = smoothstep(0.015, 0.14, d.y);

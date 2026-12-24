@@ -25,6 +25,8 @@ export const env = {
   sun: col('#ffffff'), sunPower: uniform(1), skyTop: col('#1c57b8'), skyMid: col('#4c96e2'), skyLow: col('#bfe2f7'), shade: col('#6f93dc'), bounce: col('#a9c8f4'),
   haze: col('#a9cdf0'), hazeSun: col('#ffe9c4'), hazeDensity: uniform(0.0001), valley: uniform(0.5), cloud: uniform(0.4), cloudTint: col('#ffffff'),
   time: uniform(0), wind: uniform(0.3), glow: uniform(0.5), rider: uniform(new THREE.Vector3()), snowfall: uniform(0),
+  /** Height the valley haze thickens below. The rest keep patterns still when the endless mountain moves its origin: ripple phase, offset of the broad noise, metres for the clouds. */
+  valleyY: uniform(250), ripple: uniform(0), broad: uniform(new THREE.Vector2()), sky: uniform(new THREE.Vector2()),
 };
 export let preset: EnvPreset = PRESETS.morning;
 export function applyPreset(p: EnvPreset) {
@@ -57,7 +59,7 @@ export const skyColor = (dir: any) => {
 /** Aerial perspective: distance haze, thicker in the valleys, glowing towards the sun. */
 export const haze = (c: any, wp: any = positionWorld) => {
   const v = wp.sub(cameraPosition), d = v.length(), dir = v.div(max(d, 0.001));
-  const low = exp(max(wp.y.sub(250), 0).mul(-0.0035)).mul(env.valley).mul(1.6).add(0.55);
+  const low = exp(max(wp.y.sub(env.valleyY), 0).mul(-0.0035)).mul(env.valley).mul(1.6).add(0.55);
   const a = float(1).sub(exp(d.mul(env.hazeDensity).mul(low).negate())), s = pow(max(dot(dir, env.sunDir), 0), 5);
   const hz = mix(mix(env.haze, env.skyLow, 0.35), env.hazeSun, s.mul(0.75).mul(env.glow.mul(0.6).add(0.3)));
   return mix(c, hz, clamp(a, 0, 0.94));

@@ -4,16 +4,19 @@ import type { RockField } from '../game/rocks';
 import { env, haze, noise } from './env';
 import { N } from './tsl';
 const { normalWorld, normalize, positionWorld, positionLocal, vec2, vec3, float, mix, smoothstep, dot, max, step, varying } = N;
-function boulder(seed: number, detail: number) {
+export function boulder(seed: number, detail: number) {
   const g = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute('position'); let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const planes = Array.from({ length: 9 }, () => { const a = rnd() * 6.283, y = rnd() * 1.7 - 0.7, r = Math.sqrt(Math.max(0, 1 - y * y)); return [Math.cos(a) * r, y, Math.sin(a) * r, 0.55 + rnd() * 0.3]; });
   // Chop a sphere with random planes for a faceted, chiselled look
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); for (const [a, b, c, d] of planes) { const q = x * a + y * b + z * c; if (q > d) { x -= a * (q - d); y -= b * (q - d); z -= c * (q - d); } } p.setXYZ(i, x, y * 0.85, z); } g.computeVertexNormals(); return g;
 }
-export function buildRocks(a: MountainAssets, rocks: RockField, sunBaked: any, shadowNode: any, frac: number): THREE.Group {
-  const g = new THREE.Group(), m = new THREE.MeshBasicNodeMaterial(), n = normalize(normalWorld), p = positionWorld, sunC = env.sun.mul(env.sunPower), near = smoothstep(95, 70, p.sub(env.rider).length()), vis = mix(sunBaked(p, false), sunBaked(p, false).mul(shadowNode), near);
+export function rockMaterial(sunBaked: any, shadowNode: any) {
+  const m = new THREE.MeshBasicNodeMaterial(), n = normalize(normalWorld), p = positionWorld, sunC = env.sun.mul(env.sunPower), near = smoothstep(95, 70, p.sub(env.rider).length()), vis = mix(sunBaked(p, false), sunBaked(p, false).mul(shadowNode), near);
   const st = noise(vec2(p.x.add(p.z).mul(0.07), p.y.mul(0.32))), nz = noise(p.xz.mul(0.21)), l = dot(n, env.sunDir), lit = smoothstep(0, 0.06, l).mul(0.55).add(smoothstep(0.42, 0.5, l).mul(0.45)).mul(vis);
   const rc = mix(vec3(0.12, 0.105, 0.125), vec3(0.38, 0.3, 0.265), st.x.mul(0.7).add(nz.x.mul(0.3))), rock = rc.mul(mix(env.shade.mul(0.95), sunC.mul(1.5), lit)), snow = mix(env.shade.mul(0.95), mix(vec3(1), env.sun, 0.62).mul(env.sunPower), lit.mul(0.75).add(vis.mul(0.25))), cap = smoothstep(0.62, 0.7, n.y.add(nz.z.sub(0.5).mul(0.45)));
-  m.colorNode = haze(mix(rock, snow, cap), p); void positionLocal; void float; void max; void step; void varying;
+  m.colorNode = haze(mix(rock, snow, cap), p); void positionLocal; void float; void max; void step; void varying; return m;
+}
+export function buildRocks(a: MountainAssets, rocks: RockField, sunBaked: any, shadowNode: any, frac: number): THREE.Group {
+  const g = new THREE.Group(), m = rockMaterial(sunBaked, shadowNode);
   const kinds = [boulder(11, 2), boulder(97, 2), boulder(523, 2)], M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cnt = Math.floor(rocks.count * frac);
   kinds.forEach((geo, k) => { const ids: number[] = []; for (let i = k; i < cnt; i += 3) ids.push(i); const im = new THREE.InstancedMesh(geo, m, Math.max(1, ids.length)); ids.forEach((i, j) => { const s = rocks.s[i], y = a.field.base(rocks.x[i], rocks.z[i]); e.set((i * 0.37) % 0.5 - 0.25, i * 2.4, (i * 0.71) % 0.5 - 0.25); im.setMatrixAt(j, M.compose(new THREE.Vector3(rocks.x[i], y - s * 0.12, rocks.z[i]), q.setFromEuler(e), new THREE.Vector3(s, s * (0.65 + (i * 0.13) % 0.75), s * (0.8 + (i * 0.29) % 0.4)))); }); im.count = ids.length; im.frustumCulled = false; im.castShadow = true; g.add(im); });
   return g;
