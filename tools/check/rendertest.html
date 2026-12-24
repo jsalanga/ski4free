@@ -1,0 +1,10 @@
+<!doctype html><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas><script type="module">
+import * as THREE from 'three/webgpu'; import {pass,color,normalWorld,positionWorld,sin,time} from 'three/tsl'; import {bloom} from 'three/examples/jsm/tsl/display/BloomNode.js';
+const gl=new URLSearchParams(location.search).has('gl');
+const r=new THREE.WebGPURenderer({canvas:c,antialias:true,forceWebGL:gl});r.setSize(innerWidth,innerHeight,false);await r.init();
+const s=new THREE.Scene();s.background=new THREE.Color('#88aadd');const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,1000);cam.position.z=30;
+const m=new THREE.MeshStandardNodeMaterial();m.colorNode=color('#ff8844').mul(normalWorld.y.mul(.5).add(.6));
+const im=new THREE.InstancedMesh(new THREE.TorusKnotGeometry(.5,.2,100,16),m,1000);const M=new THREE.Matrix4();for(let i=0;i<1000;i++)im.setMatrixAt(i,M.makeTranslation((i%10-5)*3,((i/10|0)%10-5)*3,-(i/100|0)*4));s.add(im,new THREE.DirectionalLight('#fff',3));
+const P=THREE.RenderPipeline??THREE.PostProcessing;const pp=new P(r);const sp=pass(s,cam);const o=sp.getTextureNode();pp.outputNode=o.add(bloom(o,.4,.3,.8));
+let n=0,t0=0;const res={};r.setAnimationLoop(()=>{pp.render();n++;if(n==60)t0=performance.now();if(n==240){window.__r={backend:r.backend.constructor.name,fps:180000/(performance.now()-t0),limits:r.backend.device?.limits?.maxTextureDimension2D}}});
+</script>

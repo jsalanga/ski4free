@@ -1,0 +1,37 @@
+export type Discipline = 'ski' | 'board';
+export type QualityTier = 'ultra' | 'medium' | 'mobile';
+
+export interface CourseLine { id: string; osmIds: number[]; line: [number, number, number, number][]; length: number; drop: number; avgDeg: number; maxDeg: number }
+export interface MountainJson {
+  id: string; name: string; region: string;
+  origin: { utmE: number; utmN: number; zone: number };
+  baseElevation: number; summitElevation: number; summit: [number, number, number];
+  height: { size: number; spacing: number; min: number; max: number };
+  far: { size: number; spacing: number; min: number; max: number };
+  cover: { size: number; spacing: number };
+  treeCount: number;
+  runs: { osmId: number; name: string; difficulty: string; points: [number, number][] }[];
+  lifts: { name: string; type: string; points: [number, number][] }[];
+  courses: CourseLine[];
+  attribution: string[];
+}
+
+/** Per-frame input, already normalised across keyboard, gamepad and touch. */
+export interface RideInput {
+  steer: number;      // -1 left .. 1 right (spin in air)
+  tuck: number;       // 0..1 (front flip in air)
+  brake: number;      // 0..1 (back flip in air)
+  jump: boolean;      // held = charge, release = pop
+  grab: 0 | 1 | 2 | 3;
+}
+export const NO_INPUT: RideInput = { steer: 0, tuck: 0, brake: 0, jump: false, grab: 0 };
+
+export type RideEvent =
+  | { type: 'jump'; power: number }
+  | { type: 'land'; quality: 'perfect' | 'clean' | 'sketchy'; impact: number; airTime: number }
+  | { type: 'crash'; reason: 'tree' | 'landing' | 'tower' }
+  | { type: 'recover' }
+  | { type: 'nearMiss'; distance: number }
+  | { type: 'railOn' } | { type: 'railOff'; time: number }
+  | { type: 'offCourse' } | { type: 'reset' }
+  | { type: 'finish' };

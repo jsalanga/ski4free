@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data-raw/**/*.tif
+data-raw/**/*.jpg
+data-raw/cache/
+shots/
+*.log
+.playwright-cli/

@@ -1,0 +1,226 @@
+import type { Heightfield, TreeField } from '../core/heightfield';
+import type { CourseLine, Discipline, RideEvent, RideInput } from '../core/types';
+import { DISCIPLINE, TUNING as T } from './tuning';
+
+export interface Rail { ax: number; ay: number; az: number; bx: number; by: number; bz: number }
+export interface Obstacle { x: number; z: number; r: number }
+export interface RideWorld { field: Heightfield; trees: TreeField; course: CourseLine; rails: Rail[]; obstacles: Obstacle[]; groomed(x: number, z: number): number }
+export type RideMode = 'ground' | 'air' | 'rail' | 'crash';
+
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const wrap = (a: number) => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
+export const angleDiff = wrap;
+
+/** Deterministic arcade rider. Heading 0 faces +z (south), positive yaw turns towards +x. */
+export class Rider {
+  x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0;
+  yaw = 0;                       // direction of travel the board points along
+  yawRate = 0;
+  switchStance = false;
+  mode: RideMode = 'ground';
+  lean = 0;                      // -1..1 smoothed edge angle, for visuals
+  slip = 0;                      // 0..1 how sideways the board is sliding
+  charge = 0;
+  normal = { x: 0, y: 1, z: 0 };
+  airTime = 0; airSpin = 0; airFlip = 0; spinVel = 0; flipVel = 0; groundGap = 0;
+  grab: 0 | 1 | 2 | 3 = 0; grabTime = 0;
+  tuck = 0; brake = 0;
+  speed = 0; topSpeed = 0;
+  crashT = 0; graceT = 0; crashSpin = 0;
+  progress = 0; seg = 0; lateral = 0; halfWidth = 20; offCourse = false;
+  finished = false; time = 0; powder = 0;
+  rail: Rail | null = null; railT = 0; railTime = 0; private railCooldown = 0;
+  events: RideEvent[] = [];
+  private cum: number[] = []; private coyote = 0; private jumpHeld = false; private nearSet = new Map<number, number>();
+  private n2 = { x: 0, y: 1, z: 0 };
+  constructor(readonly w: RideWorld, readonly discipline: Discipline) {
+    let l = 0; const p = w.course.line; this.cum.push(0);
+    for (let i = 1; i < p.length; i++) { l += Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]); this.cum.push(l); }
+    this.placeAt(0);
+  }
+  get length() { return this.cum[this.cum.length - 1]; }
+  /** Point on the course line at a distance from the start. */
+  lineAt(d: number): { x: number; z: number; yaw: number; hw: number } {
+    const p = this.w.course.line, c = this.cum; d = clamp(d, 0, this.length - 0.01);
+    let lo = 0, hi = c.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
+    const f = (d - c[lo]) / (c[hi] - c[lo] || 1), a = p[lo], b = p[hi];
+    return { x: a[0] + (b[0] - a[0]) * f, z: a[2] + (b[2] - a[2]) * f, yaw: Math.atan2(b[0] - a[0], b[2] - a[2]), hw: a[3] + (b[3] - a[3]) * f };
+  }
+  placeAt(d: number, speed = 0) {
+    const s = this.lineAt(d);
+    this.x = s.x; this.z = s.z; this.y = this.w.field.height(s.x, s.z); this.yaw = s.yaw; this.yawRate = 0;
+    this.vx = Math.sin(s.yaw) * speed; this.vz = Math.cos(s.yaw) * speed; this.vy = 0;
+    this.mode = 'ground'; this.airSpin = this.airFlip = this.spinVel = this.flipVel = 0; this.rail = null; this.charge = 0; this.lean = 0;
+    this.updateProgress(true);
+  }
+  private emit(e: RideEvent) { this.events.push(e); }
+  private updateProgress(full = false) {
+    const p = this.w.course.line, c = this.cum; let best = 1e9, bi = this.seg, bf = 0, side = 0;
+    const a = full ? 0 : Math.max(0, this.seg - 6), b = full ? p.length - 1 : Math.min(p.length - 1, this.seg + 14);
+    for (let i = a; i < b; i++) {
+      const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][2] - p[i][2], q = dx * dx + dz * dz || 1;
+      const f = clamp(((this.x - p[i][0]) * dx + (this.z - p[i][2]) * dz) / q, 0, 1), ex = this.x - p[i][0] - dx * f, ez = this.z - p[i][2] - dz * f, d = ex * ex + ez * ez;
+      if (d < best) { best = d; bi = i; bf = f; side = Math.sign(ex * dz - ez * dx); }
+    }
+    this.seg = bi; this.progress = c[bi] + (c[bi + 1] - c[bi]) * bf; this.lateral = Math.sqrt(best) * (side || 1); this.halfWidth = p[bi][3];
+  }
+  step(inp: RideInput) {
+    const dt = T.step; this.time += dt;
+    if (this.graceT > 0) this.graceT -= dt;
+    if (this.railCooldown > 0) this.railCooldown -= dt;
+    this.tuck += ((this.mode === 'ground' ? inp.tuck : 0) - this.tuck) * Math.min(1, dt * 9);
+    this.brake += ((this.mode === 'ground' ? inp.brake : 0) - this.brake) * Math.min(1, dt * 10);
+    if (this.mode === 'crash') this.stepCrash(dt);
+    else if (this.mode === 'rail') this.stepRail(inp, dt);
+    else if (this.mode === 'air') this.stepAir(inp, dt);
+    else this.stepGround(inp, dt);
+    this.speed = Math.hypot(this.vx, this.vy, this.vz);
+    if (this.speed > this.topSpeed) this.topSpeed = this.speed;
+    if (!this.finished) { this.updateProgress(); this.bounds(dt); if (this.mode !== 'crash') this.collide(); if (this.progress >= this.length - 6) { this.finished = true; this.emit({ type: 'finish' }); } }
+    this.jumpHeld = inp.jump;
+  }
+  private stepGround(inp: RideInput, dt: number) {
+    const d = DISCIPLINE[this.discipline], f = this.w.field, n = f.normal(this.x, this.z, this.normal);
+    const sp = Math.hypot(this.vx, this.vy, this.vz);
+    const groomed = this.w.groomed(this.x, this.z); this.powder = 1 - groomed;
+    // Steering eases in; turn radius widens with speed
+    const k = clamp(sp / 32, 0, 1), rate = (d.turnLow + (d.turnHigh - d.turnLow) * Math.sqrt(k)) * (1 - 0.35 * inp.tuck) * (1 + 0.45 * inp.brake) * clamp(0.45 + sp / 5, 0, 1);
+    this.yawRate += (-inp.steer * rate - this.yawRate) * Math.min(1, dt * d.turnResponse);
+    this.yaw = wrap(this.yaw + this.yawRate * dt);
+    this.lean += (inp.steer * clamp(sp / 14, 0.15, 1) - this.lean) * Math.min(1, dt * 7);
+    // Board axis on the slope
+    let fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), fy = -(fx * n.x + fz * n.z) / n.y; let l = 1 / Math.hypot(fx, fy, fz); fx *= l; fy *= l; fz *= l;
+    // Gravity along the slope
+    const g = T.gravity, gn = g * n.y; this.vx += n.x * gn * dt; this.vy += (n.y * gn - g) * dt; this.vz += n.z * gn * dt;
+    let vf = this.vx * fx + this.vy * fy + this.vz * fz;
+    if (vf < -2.5 && sp > 3) { this.yaw = wrap(this.yaw + Math.PI); this.switchStance = !this.switchStance; return; }
+    let sx = this.vx - fx * vf, sy = this.vy - fy * vf, sz = this.vz - fz * vf; const vs = Math.hypot(sx, sy, sz);
+    this.slip += (clamp(vs / (Math.abs(vf) + 3), 0, 1) - this.slip) * Math.min(1, dt * 10);
+    // Edges turn sideways motion into forward motion; most of the energy is kept
+    const grip = 1 - Math.exp(-d.grip * (1 + 0.6 * Math.abs(inp.steer)) * (1 - 0.62 * inp.brake) * dt), keep = vs * grip;
+    sx *= 1 - grip; sy *= 1 - grip; sz *= 1 - grip;
+    const before = vf * vf + vs * vs, left = (vs - keep) * (vs - keep); const conv = Math.sqrt(Math.max(0, before - left)); vf = Math.sign(vf || 1) * (Math.abs(vf) + (conv - Math.abs(vf)) * d.carveKeep * (1 - 0.8 * inp.brake));
+    const fr = (T.frictionGroomed + (T.frictionPowder - T.frictionGroomed) * this.powder) * g * n.y + T.brakeDecel * inp.brake * clamp(sp / 6, 0, 1);
+    const cd = T.dragUpright + (T.dragTuck - T.dragUpright) * inp.tuck + T.dragBrake * inp.brake * 0.3;
+    vf -= Math.sign(vf) * Math.min(Math.abs(vf), (fr + cd * vf * vf) * dt);
+    // Skating and flat-trail help
+    const down = -fy;
+    if (inp.brake < 0.1) {
+      if (vf < T.pushMaxSpeed) vf += T.pushAccel * (0.55 + 0.45 * inp.tuck) * dt;
+      if (Math.abs(down) < 0.11 && vf < T.flatAssistMaxSpeed) vf += (0.11 - Math.max(down, -0.03)) * 13 * dt;
+    }
+    vf = Math.min(vf, T.maxSpeed);
+    this.vx = fx * vf + sx; this.vy = fy * vf + sy; this.vz = fz * vf + sz;
+    // Jump: hold to load, release to pop
+    if (inp.jump) this.charge = Math.min(1, this.charge + dt / T.jumpChargeTime);
+    else if (this.jumpHeld && this.charge > 0) { this.pop(); return; }
+    this.integrate(dt, true);
+  }
+  private pop() {
+    const p = T.jumpMin + (T.jumpMax - T.jumpMin) * this.charge, n = this.normal;
+    this.vx += n.x * p * 0.3; this.vy = Math.max(this.vy, this.vy * 0.4) + p * (0.7 + 0.3 * n.y); this.vz += n.z * p * 0.3; this.y += 0.05;
+    this.emit({ type: 'jump', power: this.charge }); this.charge = 0; this.takeOff();
+  }
+  private takeOff() { this.mode = 'air'; this.airTime = 0; this.airSpin = 0; this.airFlip = 0; this.spinVel = this.yawRate * 0.5; this.flipVel = 0; this.grab = 0; this.grabTime = 0; this.coyote = T.coyoteTime; }
+  private integrate(dt: number, grounded: boolean) {
+    this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt;
+    const f = this.w.field, h = f.height(this.x, this.z), gap = this.y - h; this.groundGap = gap;
+    if (grounded) {
+      if (gap > (T.stickAccel - 0) * dt * dt && this.speed > 5) { this.takeOff(); return; }
+      this.y = h; const n = f.normal(this.x, this.z, this.n2), vn = this.vx * n.x + this.vy * n.y + this.vz * n.z;
+      // Follow the surface while keeping speed, so rolls and compressions don't bleed momentum
+      const s0 = Math.hypot(this.vx, this.vy, this.vz); this.vx -= n.x * vn; this.vy -= n.y * vn; this.vz -= n.z * vn;
+      const s1 = Math.hypot(this.vx, this.vy, this.vz); if (s1 > 0.01 && Math.abs(vn) < s0 * 0.35) { const r = 1 + (s0 / s1 - 1) * 0.9; this.vx *= r; this.vy *= r; this.vz *= r; }
+    }
+  }
+  private stepAir(inp: RideInput, dt: number) {
+    const d = DISCIPLINE[this.discipline]; this.airTime += dt; this.coyote -= dt;
+    if (this.coyote > 0 && this.jumpHeld && !inp.jump && this.charge > 0) { this.pop(); return; }
+    if (inp.jump && this.coyote > 0) this.charge = Math.min(1, this.charge + dt / T.jumpChargeTime); else if (this.coyote <= 0) this.charge = 0;
+    this.vy -= T.airGravity * dt;
+    const drag = 1 - 0.0015 * this.speed * dt; this.vx *= drag; this.vz *= drag;
+    // Rotation: full control while steering, gentle alignment help when hands are off
+    const soon = this.vy < 0 ? (this.y - this.w.field.height(this.x, this.z)) / Math.max(4, -this.vy + 4) : 9;
+    const travel = Math.atan2(this.vx, this.vz);
+    if (Math.abs(inp.steer) > 0.1 && this.airTime > 0.06) this.spinVel += (-inp.steer * T.spinRate * d.spin - this.spinVel) * Math.min(1, dt * 7);
+    else { let e = wrap(travel - this.yaw); if (Math.abs(e) > Math.PI / 2) e = wrap(e + Math.PI); const want = clamp(e * 7, -5, 5); this.spinVel += (want - this.spinVel) * Math.min(1, dt * (soon < 0.5 ? 12 : 5)); }
+    const flip = inp.tuck - inp.brake;
+    if (Math.abs(flip) > 0.3 && this.airTime > 0.14) this.flipVel += (flip * T.flipRate - this.flipVel) * Math.min(1, dt * 7);
+    else { const turns = Math.round(this.airFlip / (2 * Math.PI)) * 2 * Math.PI, e = turns - this.airFlip; const want = Math.abs(e) < 2.3 ? clamp(e * 7, -6.5, 6.5) : Math.sign(this.flipVel || 1) * 4.6; this.flipVel += (want - this.flipVel) * Math.min(1, dt * 9); }
+    const ds = this.spinVel * dt; this.yaw = wrap(this.yaw + ds); this.airSpin += ds; this.airFlip += this.flipVel * dt;
+    this.grab = this.airTime > 0.12 ? inp.grab : 0; if (this.grab) this.grabTime += dt;
+    this.lean += (inp.steer * 0.4 - this.lean) * Math.min(1, dt * 5);
+    // Small in-air steering so landings are controllable
+    const rx = Math.cos(travel), rz = -Math.sin(travel); this.vx -= rx * inp.steer * T.airControl * 0.12 * dt; this.vz -= rz * inp.steer * T.airControl * 0.12 * dt;
+    this.integrate(dt, false);
+    if (this.railCooldown <= 0 && this.vy < 2 && this.tryRail()) return;
+    if (this.groundGap <= 0) this.land();
+  }
+  private land() {
+    const f = this.w.field, n = f.normal(this.x, this.z, this.normal, 0.9); this.y = f.height(this.x, this.z);
+    const vn = -(this.vx * n.x + this.vy * n.y + this.vz * n.z), travel = Math.atan2(this.vx, this.vz), hs = Math.hypot(this.vx, this.vz);
+    let off = wrap(this.yaw - travel); const sw = Math.abs(off) > Math.PI / 2; if (sw) off = wrap(off + Math.PI);
+    const flipOff = Math.abs(this.airFlip - Math.round(this.airFlip / (2 * Math.PI)) * 2 * Math.PI), a = hs > 4 ? Math.abs(off) : 0, st = DISCIPLINE[this.discipline].stability;
+    const small = this.airTime < 0.3;
+    if (!small && this.graceT <= 0 && (a > T.landMax * st || flipOff > T.flipMax || vn > T.hardImpact * st)) { this.crash('landing'); return; }
+    if (sw && hs > 2) { this.yaw = wrap(this.yaw + Math.PI); this.switchStance = !this.switchStance; }
+    const worst = Math.max(a, flipOff * 0.8), q = worst < T.landPerfect && vn < 10 ? 'perfect' : worst < T.landClean && vn < 15 ? 'clean' : 'sketchy';
+    const s0 = Math.hypot(this.vx, this.vy, this.vz); this.vx += n.x * vn; this.vy += n.y * vn; this.vz += n.z * vn;
+    const s1 = Math.hypot(this.vx, this.vy, this.vz) || 1, keep = q === 'perfect' ? 0.5 : q === 'clean' ? 0.2 : -0.12, target = s1 + (s0 - s1) * keep;
+    this.vx *= target / s1; this.vy *= target / s1; this.vz *= target / s1;
+    this.mode = 'ground'; this.yawRate = 0; this.charge = 0;
+    this.emit({ type: 'land', quality: q, impact: vn, airTime: this.airTime });
+    this.flipVel = 0; this.grab = 0;
+  }
+  private tryRail(): boolean {
+    for (const r of this.w.rails) {
+      const dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az, q = dx * dx + dz * dz, t = ((this.x - r.ax) * dx + (this.z - r.az) * dz) / q;
+      if (t < -0.02 || t > 0.94) continue;
+      const px = r.ax + dx * t, pz = r.az + dz * t, py = r.ay + dy * t;
+      if (Math.hypot(this.x - px, this.z - pz) > 1.0 || this.y > py + 0.35 || this.y < py - 0.55) continue;
+      const len = Math.sqrt(q + dy * dy), along = (this.vx * dx + this.vy * dy + this.vz * dz) / len; if (along < 4) continue;
+      this.rail = r; this.railT = Math.max(0, t); this.railTime = 0; this.mode = 'rail'; this.vx = dx / len * along; this.vy = dy / len * along; this.vz = dz / len * along; this.airFlip = 0; this.flipVel = 0;
+      this.emit({ type: 'railOn' }); return true;
+    }
+    return false;
+  }
+  private stepRail(inp: RideInput, dt: number) {
+    const r = this.rail!, dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az, len = Math.hypot(dx, dy, dz); this.railTime += dt;
+    let v = (this.vx * dx + this.vy * dy + this.vz * dz) / len; v += (-dy / len * T.gravity - 0.4) * dt; this.railT += v * dt / len;
+    this.x = r.ax + dx * this.railT; this.y = r.ay + dy * this.railT; this.z = r.az + dz * this.railT; this.vx = dx / len * v; this.vy = dy / len * v; this.vz = dz / len * v;
+    this.spinVel += (-inp.steer * 4.5 - this.spinVel) * Math.min(1, dt * 8); this.yaw = wrap(this.yaw + this.spinVel * dt); this.airSpin += this.spinVel * dt; this.normal.x = 0; this.normal.y = 1; this.normal.z = 0;
+    if (inp.jump) this.charge = Math.min(1, this.charge + dt / T.jumpChargeTime);
+    const popOff = this.jumpHeld && !inp.jump && this.charge > 0;
+    if (this.railT >= 1 || popOff || v < 1) { const spin = this.airSpin; this.rail = null; this.railCooldown = 0.4; this.emit({ type: 'railOff', time: this.railTime }); if (popOff) this.pop(); else { this.takeOff(); this.vy += 0.8; } this.airSpin = spin; this.coyote = 0; }
+  }
+  crash(reason: 'tree' | 'landing' | 'tower') { this.mode = 'crash'; this.crashT = T.crashTime; this.crashSpin = 0; this.rail = null; this.charge = 0; this.vx *= 0.55; this.vz *= 0.55; this.vy = Math.max(this.vy * 0.2, 2.2); this.emit({ type: 'crash', reason }); }
+  private stepCrash(dt: number) {
+    this.crashT -= dt; this.vy -= T.airGravity * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt; this.crashSpin += this.speed * dt * 0.55;
+    const h = this.w.field.height(this.x, this.z); if (this.y <= h) { this.y = h; if (this.vy < 0) this.vy *= -0.25; const k = Math.exp(-1.9 * dt); this.vx *= k; this.vz *= k; }
+    this.w.trees.near(this.x, this.z, 1.4, i => { const dx = this.x - this.w.trees.x[i], dz = this.z - this.w.trees.z[i], l = Math.hypot(dx, dz) || 1; this.x = this.w.trees.x[i] + dx / l * 1.45; this.z = this.w.trees.z[i] + dz / l * 1.45; });
+    if (this.crashT <= 0) {
+      const ln = this.lineAt(this.progress + 14); this.yaw = Math.atan2(ln.x - this.x, ln.z - this.z); const s = 5; this.vx = Math.sin(this.yaw) * s; this.vz = Math.cos(this.yaw) * s; this.vy = 0;
+      this.mode = 'ground'; this.y = h; this.graceT = T.graceTime; this.airFlip = 0; this.airSpin = 0; this.yawRate = 0; this.switchStance = false; this.emit({ type: 'recover' });
+    }
+  }
+  private hit(x: number, z: number, r: number, d: number, reason: 'tree' | 'tower') {
+    const hs = Math.hypot(this.vx, this.vz), nx = (this.x - x) / (d || 1), nz = (this.z - z) / (d || 1), into = -(this.vx * nx + this.vz * nz);
+    this.x = x + nx * (r + 0.02); this.z = z + nz * (r + 0.02);
+    if (hs > 7 && into > hs * 0.42 && this.graceT <= 0) this.crash(reason); else if (into > 0) { this.vx += nx * into * 1.2; this.vz += nz * into * 1.2; }
+  }
+  private collide() {
+    const t = this.w.trees, alt = this.y - this.w.field.height(this.x, this.z), sp = this.speed;
+    t.near(this.x, this.z, T.nearMiss + 0.6, (i, d) => {
+      const r = T.treeRadius * (t.kind[i] ? 0.8 : 1) + 0.3; if (alt > t.h[i] * 0.85) return;
+      if (d < r) { this.hit(t.x[i], t.z[i], r, d, 'tree'); this.nearSet.set(i, this.time); return; }
+      if (d < T.nearMiss && sp > T.nearMissSpeed && this.mode !== 'crash') { const last = this.nearSet.get(i); if (last === undefined) { this.nearSet.set(i, this.time); this.emit({ type: 'nearMiss', distance: d }); } }
+    });
+    if (alt < 9) for (const o of this.w.obstacles) { const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 3 && Math.abs(dz) < 3) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
+  }
+  private bounds(dt: number) {
+    const over = Math.abs(this.lateral) - this.halfWidth - T.softEdge;
+    const was = this.offCourse; this.offCourse = over > 0; if (this.offCourse && !was) this.emit({ type: 'offCourse' });
+    if (over > 0 && this.mode !== 'crash') { const ln = this.lineAt(this.progress + 20), dx = ln.x - this.x, dz = ln.z - this.z, l = Math.hypot(dx, dz) || 1, a = clamp(over / 12, 0, 1) * 7; this.vx += dx / l * a * dt; this.vz += dz / l * a * dt; if (this.mode === 'ground') this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1) * a * 0.16 * dt); }
+    if (over > T.hardEdge) { this.placeAt(this.progress, 6); this.graceT = T.graceTime; this.emit({ type: 'reset' }); }
+  }
+}

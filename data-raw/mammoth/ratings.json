@@ -1,0 +1,84 @@
+{
+  "checkedOn": "2026-12-23",
+  "legend": [
+    {"level": "Easiest", "symbol": "green circle", "source": "vicoMap icon 9387 (api/maps/1812 menu behaviour 3#0)"},
+    {"level": "Slightly Difficult", "symbol": "blue square", "source": "vicoMap icon 9386 (menu behaviour 3#2)"},
+    {"level": "Difficult", "symbol": "blue square inside black diamond", "source": "vicoMap icon 9385 (menu behaviour 3#3)"},
+    {"level": "Very Difficult", "symbol": "black diamond", "source": "vicoMap icon 7 (menu behaviour 3#4)"},
+    {"level": "Extremely Difficult", "symbol": "double black diamond", "source": "vicoMap icon 8 (menu behaviour 3#5)"}
+  ],
+  "runs": [
+    {
+      "name": "Easy Rider",
+      "rating": "Easiest",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812, https://vicomap-cdn.resorts-interactive.com/map/1812/svg), layer noviceTrail-Easy_Rider",
+      "quote": "layer id noviceTrail-Easy_Rider (green circle level)"
+    },
+    {
+      "name": "Broadway",
+      "rating": "Slightly Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer intermediateTrail-Broadway",
+      "quote": "layer id intermediateTrail-Broadway (blue square level)"
+    },
+    {
+      "name": "Saddle Bowl",
+      "rating": "Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer advancedIntermediateTrail-Saddle_Bowl",
+      "quote": "layer id advancedIntermediateTrail-Saddle_Bowl (blue square in black diamond level)"
+    },
+    {
+      "name": "Main Park",
+      "rating": null,
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer nordicTrail-Main_Park; menu item 'Freestyle Terrain' (3#16)",
+      "quote": "Main Park is a terrain park layer, not a graded trail; no ski-difficulty level found"
+    },
+    {
+      "name": "Upper Road Runner",
+      "rating": "Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer advancedIntermediateTrail-Road_Runner__x28_Upper_x29_",
+      "quote": "layer id advancedIntermediateTrail-Road_Runner (Upper) (blue square in black diamond level)"
+    },
+    {
+      "name": "Lower Road Runner",
+      "rating": "Easiest (bottom half) / Slightly Difficult (top half)",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layers noviceTrail-Road_Runner_Lower__x28_Bottom_Half_x29_ and intermediateTrail-Road_Runner_Lower__x28_Top_Half_x29_",
+      "quote": "two layers with different levels: noviceTrail (bottom half), intermediateTrail (top half)"
+    },
+    {
+      "name": "Cornice Bowl",
+      "rating": "Very Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer advancedTrail-Cornice_Bowl",
+      "quote": "layer id advancedTrail-Cornice_Bowl (black diamond level)"
+    },
+    {
+      "name": "World Cup",
+      "rating": "Slightly Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer intermediateTrail-World_Cup",
+      "quote": "layer id intermediateTrail-World_Cup (blue square level)"
+    },
+    {
+      "name": "Terry's Run",
+      "rating": "Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer advancedIntermediateTrail-Terry_x27_s_Run",
+      "quote": "layer id advancedIntermediateTrail-Terry's_Run (blue square in black diamond level)"
+    },
+    {
+      "name": "Hangman's Hollow",
+      "rating": "Extremely Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer expertTrail-Hangman_x27_s_Hollow",
+      "quote": "layer id expertTrail-Hangman's_Hollow (double black diamond level)"
+    },
+    {
+      "name": "Climax",
+      "rating": "Extremely Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer expertTrail-Climax",
+      "quote": "layer id expertTrail-Climax (double black diamond level)"
+    },
+    {
+      "name": "Dry Creek",
+      "rating": "Very Difficult",
+      "source": "Mammoth Mountain interactive trail map (vicoMap, map id 1812), layer advancedTrail-Dry_Creek; the feed also splits it into Upper (expertTrail, Extremely Difficult) and Lower (advancedIntermediateTrail, Difficult) segments",
+      "quote": "layer id advancedTrail-Dry_Creek (black diamond level); segments differ"
+    }
+  ]
+}
