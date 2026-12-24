@@ -9,7 +9,7 @@ export interface QualityCfg { pixelRatio: number; samples: number; shadowSize: n
 export const QUALITY: Record<QualityTier, QualityCfg> = {
   ultra: { pixelRatio: 1.5, samples: 4, shadowSize: 3072, shadowRange: 85, trees: [170, 650, 3000], particles: 3600, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 2.7, minScale: 0.75 },
   medium: { pixelRatio: 1.25, samples: 4, shadowSize: 2048, shadowRange: 70, trees: [45, 220, 1500], particles: 1300, flakes: 1200, trackLen: 1500, shafts: 12, bloom: true, lod: 2.1, minScale: 0.6 },
-  mobile: { pixelRatio: 1.5, samples: 0, shadowSize: 1024, shadowRange: 45, trees: [20, 120, 850], particles: 500, flakes: 400, trackLen: 700, shafts: 0, bloom: true, lod: 1.6, minScale: 0.5 },
+  mobile: { pixelRatio: 1.75, samples: 4, shadowSize: 1024, shadowRange: 45, trees: [20, 120, 850], particles: 500, flakes: 400, trackLen: 700, shafts: 0, bloom: true, lod: 1.6, minScale: 0.5 },
 };
 export class Engine {
   renderer!: THREE.WebGPURenderer; scene = new THREE.Scene(); private pipe!: any; private scenePass: any; sunLight = new THREE.DirectionalLight('#fff', 1); shadowNode: any; cfg: QualityCfg; scale = 1; backend = '';

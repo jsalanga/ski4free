@@ -1,7 +1,7 @@
 // Close-up of one rider pose. node tools/check/close.mjs <out.png> <ski|board> <state json> <angle,dist,height,fov,lookY> [js run on the model first]
 import { launch } from './browser.mjs';
 const [out, d, st, view, js = ''] = process.argv.slice(2), b = await launch(), p = await b.newPage({ viewport: { width: 800, height: 800 } }); p.on('pageerror', e => console.log(e.message)); await p.routeWebSocket(/.*/, () => {});
-await p.goto('http://localhost:5199/?quality=ultra&riders=new'); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
+await p.goto('http://localhost:5199/?quality=ultra'); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
 await p.evaluate(d => { const g = __game; g.manual = true; g.start('broadway', d, false); for (let i = 0; i < 230; i++) g.frame(1 / 60); g.ui.show('ride'); document.getElementById('ui').style.display = 'none'; }, d);
 const states = st.split(';'), views = view.split(';'), codes = js.split(';;'); let n = 0;
 for (const s of states) for (const v of views) for (const c of codes) { await p.evaluate(async ([s, v, js]) => { const g = __game, r = g.rider, m = g.model; m.reset(); r.speed = 16; Object.assign(r, { mode: 'ground', tuck: 0, lean: 0, brake: 0, charge: 0, grab: 0, spinVel: 0, flipVel: 0, airFlip: 0, switchStance: false, crashSpin: 0, finished: false }); const o = JSON.parse(s), L = o.land; delete o.land; Object.assign(r, o); for (let i = 0; i < 70; i++) { if (L) m.onLand(14); m.update(r, g.assets.field, 1 / 60, g.pos, r.yaw); }

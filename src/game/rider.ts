@@ -92,7 +92,7 @@ export class Rider {
     else this.stepGround(inp, dt);
     this.speed = Math.hypot(this.vx, this.vy, this.vz);
     if (this.speed > this.topSpeed) this.topSpeed = this.speed;
-    if (!this.finished) { this.updateProgress(); this.bounds(dt); if (this.mode !== 'crash') this.collide(); if (this.progress >= this.length - 6) { this.finished = true; this.emit({ type: 'finish' }); } }
+    if (!this.finished) { this.updateProgress(); this.bounds(inp, dt); if (this.mode !== 'crash') this.collide(); if (this.progress >= this.length - 6) { this.finished = true; this.emit({ type: 'finish' }); } }
     this.jumpHeld = inp.jump;
   }
   /** Slope under the rider. Right before a lip it reads only the snow already ridden, so the lip throws you instead of flattening your path. */
@@ -242,10 +242,26 @@ export class Rider {
     if (this.passing.size) { if (this.mode === 'crash') this.passing.clear(); else for (const [i, d] of this.passing) if (Math.hypot(this.x - t.x[i], this.z - t.z[i]) > T.nearMiss) { this.passing.delete(i); this.nearSet.set(i, this.time); this.emit({ type: 'nearMiss', distance: d }); } }
     if (alt < 9) for (const o of this.w.obstacles) { if (alt > 1 && o.r !== 0.55 && alt > o.r) continue; const dx = this.x - o.x, dz = this.z - o.z; if (Math.abs(dx) < 5 && Math.abs(dz) < 5) { const d = Math.hypot(dx, dz); if (d < o.r + 0.35) this.hit(o.x, o.z, o.r + 0.35, d, 'tower'); } }
   }
-  private bounds(dt: number) {
+  private bounds(inp: RideInput, dt: number) {
     const main = Math.abs(this.lateral) - this.halfWidth - T.softEdge, over = this.trail ? Math.min(main, this.trail.off - 18) : main;
     const was = this.offCourse; this.offCourse = over > 0; if (this.offCourse && !was) this.emit({ type: 'offCourse' });
     if (over > 0 && this.mode !== 'crash') { const ln = this.ahead(20), dx = ln.x - this.x, dz = ln.z - this.z, l = Math.hypot(dx, dz) || 1, a = clamp(over / 12, 0, 1) * 7; this.vx += dx / l * a * dt; this.vz += dz / l * a * dt; if (this.mode === 'ground') this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1) * a * 0.16 * dt); }
-    if (over > T.hardEdge) { this.placeAt(this.progress, 6); this.graceT = T.graceTime; this.emit({ type: 'reset' }); }
+    // Way off, over a cliff, or going nowhere: back to the middle of the run
+    const beside = Math.abs(this.lateral) - this.halfWidth, fell = !this.trail && over > -T.softEdge / 2 && this.lineHeight(this.progress) - this.y > T.cliffDrop;
+    if (over > T.hardEdge || fell || this.stuck(inp, beside, dt)) this.recentre();
+  }
+  private anchor = { d: 0, x: 0, z: 0, t: 0 };
+  private lineHeight(d: number) { const s = this.lineAt(d); return this.w.field.height(s.x, s.z); }
+  /** True after several seconds without getting anywhere. Standing on the run with the brake on is the player's choice. */
+  private stuck(inp: RideInput, beside: number, dt: number): boolean {
+    const a = this.anchor, off = beside > 3, moved = Math.hypot(this.x - a.x, this.z - a.z) > 8;
+    if ((off && !this.trail ? this.progress > a.d + 8 : moved) || this.mode === 'rail' || (!off && inp.brake > 0.3)) { a.d = this.progress; a.x = this.x; a.z = this.z; a.t = 0; return false; }
+    return (a.t += dt) > (off || this.trail ? T.stuckOff : T.stuckOn);
+  }
+  /** Puts the rider on the middle of the run, never further on than they got, clear of trees and towers and not facing up a jump. */
+  recentre() {
+    const clear = (d: number) => { const s = this.lineAt(d); let ok = true; this.w.trees.near(s.x, s.z, 2.5, () => { ok = false; }); for (const o of this.w.obstacles) if (Math.hypot(o.x - s.x, o.z - s.z) < o.r + 2) ok = false; for (let q = 0; q < 10 && ok; q += 2) if (this.lineHeight(d + q + 2) > this.lineHeight(d + q) + 0.25) ok = false; return ok; };
+    let d = this.progress; for (let b = 0; b <= 60; b += 4) if (this.progress - b >= 0 && clear(this.progress - b)) { d = this.progress - b; break; }
+    this.placeAt(d, 6); this.switchStance = false; this.offCourse = false; this.grab = 0; this.airTime = 0; this.graceT = T.graceTime; this.anchor = { d: this.progress, x: this.x, z: this.z, t: 0 }; this.emit({ type: 'reset' });
   }
 }

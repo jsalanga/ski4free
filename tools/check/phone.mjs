@@ -1,0 +1,9 @@
+// Phone picture (844x390 at 3x) with old and new edge settings, and what each costs. node tools/check/phone.mjs [out]
+import { mkdirSync } from 'node:fs'; import { launch } from './browser.mjs';
+const out = process.argv[2] ?? 'shots/phone'; mkdirSync(out, { recursive: true }); const b = await launch({ uncapped: true });
+for (const [n, ratio, samples] of [['old', 1.5, 0], ['new', 1.75, 4]]) {
+  const p = await b.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }); p.on('pageerror', e => console.log(e.message)); await p.routeWebSocket(/.*/, () => {});
+  await p.goto('http://localhost:5199/?quality=mobile'); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
+  const cost = await p.evaluate(async ([ratio, samples]) => { const g = __game, e = g.engine; e.cfg.pixelRatio = ratio; e.cfg.samples = samples; e.dynamic = false; e.scale = 1; e.setCamera(g.chase.cam); e.resize(); g.start('broadway', 'ski', { tricks: true }); g.countT = 0.01; await new Promise(r => setTimeout(r, 2500)); let k = 0; const t = performance.now(); while (performance.now() - t < 6000) { await new Promise(r => requestAnimationFrame(r)); k++; } const ms = 6000 / k; g.manual = true; g.start('broadway', 'ski', { tricks: false }); const rd = e.render; e.render = () => {}; for (let i = 0; i < 620; i++) g.frame(1 / 60); e.render = rd; for (let i = 0; i < 6; i++) { g.frame(1e-5); document.querySelector('.hud-count')?.replaceChildren(); await new Promise(r => setTimeout(r, 40)); } return `${e.backend} ${g.canvas.width}x${g.canvas.height}, ${ms.toFixed(2)} ms a frame`; }, [ratio, samples]);
+  console.log(n, cost); await p.screenshot({ path: `${out}/${n}.png` }); await p.screenshot({ path: `${out}/${n}-crop.png`, clip: { x: 300, y: 110, width: 260, height: 200 } }); await p.close(); }
+await b.close();

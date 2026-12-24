@@ -1,6 +1,6 @@
 // In-game pose sheet for a rider: each state from the front quarter and from the chase side. node tools/check/riders.mjs <out> [ski|board] [query]
 import { mkdirSync } from 'node:fs'; import { launch } from './browser.mjs';
-const [out = 'shots/riders', d = 'ski', Q = 'riders=new'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const [out = 'shots/riders', d = 'ski', Q = ''] = process.argv.slice(2); mkdirSync(out, { recursive: true });
 const b = await launch(), p = await b.newPage({ viewport: { width: 640, height: 640 } }), errs = []; p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errs.push(e.message + e.stack?.split('\n')[1])); await p.routeWebSocket(/.*/, () => {});
 await p.goto(`http://localhost:5199/?quality=${process.env.TIER ?? 'ultra'}&${Q}`); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 }).catch(() => errs.push('boot timeout'));
 const S = { ride: {}, tuck: { tuck: 1 }, right: { lean: 0.8 }, left: { lean: -0.8 }, brake: { brake: 1 }, charge: { charge: 1 }, air: { mode: 'air' }, grab1: { mode: 'air', grab: 1 }, grab2: { mode: 'air', grab: 2 }, grab3: { mode: 'air', grab: 3 }, spin: { mode: 'air', spinVel: 6 }, flip: { mode: 'air', flipVel: 5, airFlip: -2.4 }, switch: { switchStance: true }, crash: { mode: 'crash', crashSpin: 0.6 }, cheer: { finished: true, speed: 4 }, land: { land: 1 } };

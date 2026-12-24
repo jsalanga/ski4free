@@ -17,7 +17,8 @@ export const TUNING = {
   hardImpact: 19,
   crashTime: 1.5, graceTime: 1.6,
   treeRadius: 0.55, nearMiss: 2.1, nearMissSpeed: 11,
-  softEdge: 26, hardEdge: 85,
+  softEdge: 26, hardEdge: 18, // metres past the edge of the run before the pull back starts, then before the rider is put back
+  cliffDrop: 16, stuckOff: 5, stuckOn: 9, // metres below the run, and seconds without getting anywhere (off the run, on it)
   maxSpeed: 46,
 } as const;
 export interface RideTuning { turnLow: number; turnHigh: number; turnResponse: number; grip: number; carveKeep: number; spin: number; lean: number; stability: number }
