@@ -8,8 +8,8 @@
 | 3 Grinding | Done and live: 1,726 of 1,728 aimed jumps catch |
 | 4 Mode menu, Free Ride | Done, checked in the browser and live |
 | 5 Classic Ski Free | Done and live (36e8512): all menu, touch, update and offline checks passed; the hidden 5 km move cannot be seen on desktop or phone quality. Speed on a quiet PC not measured yet |
-| 6 Big Bear | Terrain for both mountains built; all ten runs pass on a draft copy. Waiting for final terrain, then the browser look, offline check and publishing. Hidden from the live menu until then |
-| 7 Final checks | Not started |
+| 6 Big Bear | Done and live (caaa3f6): Snow Summit and Bear Mountain, five real runs each, with the lake drawn from the survey. All tests, menus, offline and the live site checked. Showtime is Most Difficult on the resort map, not Expert as planned |
+| 7 Final checks | In progress: speed on a quiet PC, two screenshot reviews, code review |
 
 Browser checks, builds and Blender wait while the other project is using the PC (`tools/pc/ready.ps1`).
 
