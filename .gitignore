@@ -8,3 +8,4 @@ shots/
 .playwright-cli/
 public/mountains/mock/
 tools/check/ed.py
+__pycache__/

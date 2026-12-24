@@ -33,7 +33,7 @@ Fixed after round 4, not re-scored: shimmer in the groomed lines, Climax's own w
 `haiku-ratings-check`, `sonnet-terrain-import`, `sonnet-audio`, `sonnet-menus-hud`, `opus-visual-critic`, `opus-code-reviewer`
 
 ## Decisions made during the build
-- "Fall Line" is a working title.
+- The game was renamed from the working title "Fall Line" to Ski4Free.
 - Climax was added as a bonus seventh course.
 - Ratings use the resort's official five-step scale, read from its interactive map data. Level names were matched by icon order, not a printed legend.
 - The sun is placed for looks on each course, not astronomically: these runs face north, so a true winter sun would never be in view.

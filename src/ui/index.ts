@@ -64,7 +64,7 @@ export const createUI: CreateUI = (root, host) => {
   /* ---------- screens ---------- */
   function loadingHtml() {
     return `<section class="scr loading" aria-label="Loading">
-  <div class="stripes"></div><h1 class="logo"><span>Fall</span><span>Line</span></h1>
+  <div class="stripes"></div><h1 class="logo"><span>Ski4</span><span>Free</span></h1>
   <div class="load"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><s></s></div>
   <p><span class="load-label"></span><b class="load-pct"></b></p></div></section>`;
   }
@@ -80,7 +80,7 @@ export const createUI: CreateUI = (root, host) => {
   const titleHtml = () => `<section class="scr title" aria-label="Title">
   <div class="slab">
     <p class="kicker">${esc(host.mountain.name)}, ${esc(host.mountain.region)}</p>
-    <h1 class="logo"><span>Fall</span><span>Line</span></h1>
+    <h1 class="logo"><span>Ski4</span><span>Free</span></h1>
     <p class="strap">Pick a line. Let it run.</p>
     <nav class="menu">
       ${btn('start', `<span>Start</span>${ICON.next}`, 'primary', 'data-first')}
@@ -187,7 +187,7 @@ export const createUI: CreateUI = (root, host) => {
       ${toggle('reduceMotion', 'Reduce motion')}`];
     return ['Credits', `
       <h3>Mountain data</h3><ul>${host.mountain.attribution.map(a => `<li>${esc(a)}</li>`).join('')}<li>© OpenStreetMap contributors</li></ul>
-      <h3>The game</h3><p>Fall Line is built with three.js. Art and sound are generated in code.</p>
+      <h3>The game</h3><p>Ski4Free is built with three.js. Art and sound are generated in code.</p>
       <p>This is an unofficial game. It is not affiliated with or endorsed by Mammoth Mountain.</p>`];
   }
   function openSheet(s: Sheet) {

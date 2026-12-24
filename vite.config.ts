@@ -11,9 +11,9 @@ function offline(): Plugin {
     closeBundle() {
       rmSync(join(out, 'mountains/mock'), { recursive: true, force: true }); // synthetic test mountain
       const files: string[] = [], walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { walk(p); } else if (f !== 'sw.js') files.push(p); } }; walk(out);
-      const h = createHash('sha256'); for (const f of files.sort()) h.update(f).update(readFileSync(f));
-      const list = ['./', ...files.map(f => './' + relative(out, f).replaceAll('\\', '/'))];
-      writeFileSync(join(out, 'sw.js'), readFileSync('src/pwa/sw.template.js', 'utf8').replace('__VERSION__', h.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(list)));
+      const h = createHash('sha256'), list: Record<string, string> = {}, tpl = readFileSync('src/pwa/sw.template.js', 'utf8').replaceAll('\r\n', '\n'); h.update(tpl);
+      for (const f of files.sort()) { const name = './' + relative(out, f).replaceAll('\\', '/'), one = createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 12); list[name] = one; h.update(name + one); } list['./'] = list['./index.html'];
+      writeFileSync(join(out, 'sw.js'), tpl.replace('__VERSION__', h.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(list)));
     },
   };
 }
