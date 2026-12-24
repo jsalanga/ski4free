@@ -38,6 +38,11 @@ export const createUI: CreateUI = (root, host) => {
   let result: RunResult | null = null;
   let resultAt = 0;
   let touchWanted = false;
+  // Chrome and Edge offer installation through this event; other browsers never fire it.
+  let installPrompt: (Event & { prompt(): Promise<unknown> }) | null = null;
+  const paintInstall = () => view.querySelector<HTMLElement>('[data-act=install]')?.toggleAttribute('hidden', !installPrompt);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e as Event & { prompt(): Promise<unknown> }; paintInstall(); });
+  addEventListener('appinstalled', () => { installPrompt = null; paintInstall(); });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   const applyMotion = () => el.classList.toggle('rm', host.settings.reduceMotion || reduced.matches);
@@ -81,6 +86,7 @@ export const createUI: CreateUI = (root, host) => {
       ${btn('start', `<span>Start</span>${ICON.next}`, 'primary', 'data-first')}
       ${btn('howto', 'How to ride')}${btn('settings', 'Settings')}${btn('credits', 'Credits')}
     </nav>
+    ${btn('install', 'Install app', 'ghost install', installPrompt ? '' : 'hidden')}
     <p class="fine">Unofficial game. Not affiliated with Mammoth Mountain.</p>
   </div></section>`;
 
@@ -232,10 +238,11 @@ export const createUI: CreateUI = (root, host) => {
     else if (screen === 'results') { host.sound('back'); toMenu(); }
   }
   function toMenu() { host.quitToMenu(); show('title'); }
-  function ride(d: Discipline) { discipline = d; host.sound('start'); host.startRun(course().id, d); }
+  function ride(d: Discipline) { discipline = d; hud.setDiscipline(d); host.sound('start'); host.startRun(course().id, d); }
 
   const actions: Record<string, () => void> = {
     start: () => show('mountain'),
+    install: () => { void installPrompt?.prompt(); installPrompt = null; paintInstall(); focusFirst(view); },
     howto: () => openSheet('howto'), settings: () => openSheet('settings'), credits: () => openSheet('credits'),
     mountain: () => show('course'),
     gear: () => show('gear'),
@@ -247,7 +254,7 @@ export const createUI: CreateUI = (root, host) => {
     next: () => {
       const list = host.mountain.courses, i = list.findIndex(c => c.id === result?.courseId);
       courseId = list[(i + 1) % list.length].id; discipline = result?.discipline ?? discipline;
-      host.startRun(courseId, discipline);
+      hud.setDiscipline(discipline); host.startRun(courseId, discipline);
     },
   };
 
@@ -347,7 +354,7 @@ export const createUI: CreateUI = (root, host) => {
     message(t, k) { hud.message(t, k); },
     countdown(n) { hud.countdown(n); },
     results(r) {
-      result = r; courseId = r.courseId; discipline = r.discipline; resultAt = performance.now();
+      result = r; courseId = r.courseId; discipline = r.discipline; hud.setDiscipline(discipline); resultAt = performance.now();
       if (screen !== 'results') show('results');
       else { view.innerHTML = resultsHtml(); focusFirst(view); }
     },

@@ -22,7 +22,7 @@ export class Forest {
   readonly group = new THREE.Group(); private cells: Cell[] = []; private packed: Float32Array;
   private lods: { geo: THREE.InstancedBufferGeometry; attr: THREE.InstancedBufferAttribute; max: number; n: number; mesh: THREE.Mesh }[] = [];
   private fr = new THREE.Frustum(); private m = new THREE.Matrix4(); private box = new THREE.Box3();
-  ranges = [75, 330, 2100];
+  private farR = N.uniform(2100); ranges = [75, 330, 2100];
   constructor(a: MountainAssets, sunBaked: any, shadowNode: any) {
     const t = a.trees, size = 64, map = new Map<number, number[]>();
     for (let i = 0; i < t.count; i++) { const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
@@ -38,20 +38,22 @@ export class Forest {
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), T = attribute('tree', 'vec4'), g = positionGeometry, h = abs(T.w), rnd = fract(sin(T.x.mul(12.9898).add(T.z.mul(78.233))).mul(43758.547)), r2 = fract(rnd.mul(97.13)), a = rnd.mul(6.283), ca = cos(a), sa = sin(a);
     const small = step(T.w, 0), wide = mix(float(0.92).add(r2.mul(0.32)), 1.75, small).mul(h), rot = (v: any) => vec3(v.x.mul(ca).sub(v.z.mul(sa)), v.y, v.x.mul(sa).add(v.z.mul(ca)));
     const sway = sin(env.time.mul(1.4).add(T.x.mul(0.13)).add(T.z.mul(0.09))).mul(g.y.mul(g.y)).mul(h).mul(0.012).mul(env.wind.add(0.3)), lp = rot(g);
-    m.positionNode = vec3(T.x.add(lp.x.mul(wide)).add(sway), T.y.add(lp.y.mul(h)).sub(0.15), T.z.add(lp.z.mul(wide)).add(sway.mul(0.5)));
-    const nn = varying(rot(attribute('normal', 'vec3'))), sn = varying(attribute('snow', 'float')), ty = varying(g.y), rr = varying(rnd), base = varying(vec3(T.x, T.y.add(h.mul(0.45)), T.z));
+    const grow = lod === 2 ? smoothstep(this.farR, this.farR.mul(0.78), T.xz.sub(cameraPosition.xz).length()) : float(1);
+    m.positionNode = vec3(T.x.add(lp.x.mul(wide)).add(sway), T.y.add(lp.y.mul(h).mul(grow)).sub(0.15), T.z.add(lp.z.mul(wide)).add(sway.mul(0.5)));
+    const nn = varying(rot(attribute('normal', 'vec3'))), sn = varying(attribute('snow', 'float')), ty = varying(g.y), rr = varying(rnd);
     m.colorNode = Fn(() => {
       const p = positionWorld, d = p.sub(cameraPosition).length();
       if (lod === 0) { const toR = p.sub(cameraPosition), rd = env.rider.sub(cameraPosition).length(); const dither = fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); const fade = smoothstep(rd.sub(1), rd.mul(0.45), toR.length()); If(fade.mul(0.92).greaterThan(dither), () => { Discard(); }); }
       const vis = lod === 2 ? sunBaked(p.add(vec3(0, 0, 0)), false) : mix(sunBaked(p, false), shadowNode.mul(sunBaked(p, false)), smoothstep(95, 70, p.sub(env.rider).length()));
       const deep = mix(vec3(0.018, 0.075, 0.085), vec3(0.035, 0.125, 0.085), rr), tip = mix(vec3(0.07, 0.21, 0.13), vec3(0.13, 0.25, 0.1), rr), leaf = mix(deep, tip, smoothstep(-0.2, 0.9, ty).mul(0.6).add(smoothstep(0.35, 0.05, sn).mul(0.4)));
-      const bark = vec3(0.15, 0.09, 0.075), alb = mix(leaf, bark, step(sn, -0.7)), cap = smoothstep(0.4, 0.52, sn.add(rr.sub(0.5).mul(0.24)).add(small.mul(0.06)));
+      const bark = vec3(0.15, 0.09, 0.075), alb = mix(leaf, bark, step(sn, -0.7)), cap = smoothstep(lod === 2 ? 0.6 : 0.5, lod === 2 ? 0.86 : 0.62, sn.add(rr.sub(0.5).mul(0.24)).add(small.mul(0.06)));
       const c = cel(mix(alb, vec3(0.93, 0.95, 1), cap), normalize(nn), vis, 0.22, 0.07); const under = smoothstep(-0.35, 0.05, sn).mul(0.45).add(0.55);
       return haze(c.mul(under), p);
     })();
     return m;
   }
   update(cam: THREE.PerspectiveCamera) {
+    this.farR.value = this.ranges[2];
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m, cam.coordinateSystem);
     for (const l of this.lods) l.n = 0; const px = cam.position.x, pz = cam.position.z;
     for (const c of this.cells) {

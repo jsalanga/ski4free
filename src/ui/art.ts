@@ -8,6 +8,8 @@ export const ICON = {
   restart: svg(stroke('M5 12a7 7 0 1 0 2.2-5.1M7 2.5v4.8h4.8')),
   back: svg(stroke('M15 5l-7 7 7 7')),
   next: svg(stroke('M9 5l7 7-7 7')),
+  flipFront: svg(stroke('M19 12a7 7 0 1 1-2.2-5.1M17 2.5v4.8h-4.8')),
+  flipBack: svg(stroke('M5 12a7 7 0 1 0 2.2-5.1M7 2.5v4.8h4.8')),
   close: svg(stroke('M5 5l14 14M19 5L5 19')),
   warn: svg('<path d="M12 2.5 23 21.5H1z" fill="currentColor"/><path d="M11 9h2v6h-2zM11 17h2v2.2h-2z" fill="#fff6ea"/>'),
   ski: svg('<g fill="currentColor"><path d="M15 4c3-3 7-1 6 3l-3-2-12 57H2L15 6z"/><path d="M29 4c3-3 7-1 6 3l-3-2-12 57h-4L29 6z"/></g><path d="M7 33l8 2M21 33l8 2" stroke="#ff4b2e" stroke-width="5"/>', '0 0 40 64', 'gearico'),

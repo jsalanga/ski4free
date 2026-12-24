@@ -1,6 +1,9 @@
 /** Ride overlay: HUD, popups, countdown and touch controls. updateHud only writes values that changed. */
 import type { HudState, TrickPopup, TouchInput, UIHost } from '../core/contracts';
+import type { Discipline } from '../core/types';
 import { ICON } from './art';
+
+const GRABS: Record<Discipline, string[]> = { ski: ['Safety', 'Mute', 'Japan'], board: ['Indy', 'Tail', 'Nose'] };
 
 export const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
 export const fmtTime = (s: number) => {
@@ -25,7 +28,7 @@ const HUD_HTML = `
 const TOUCH_HTML = `
 <div class="steer" data-t="steer" role="application" aria-label="Steering. Drag left or right"><div class="stick" data-t="stick" hidden><i data-t="knob"></i></div><span class="hint">Drag to steer</span></div>
 <div class="pad">
-  <div class="grabs" data-t="grabs" hidden><button type="button" data-b="g1">Grab 1</button><button type="button" data-b="g2">Grab 2</button><button type="button" data-b="g3">Grab 3</button></div>
+  <div class="grabs" data-t="grabs" hidden><button type="button" data-b="g1">Safety</button><button type="button" data-b="g2">Mute</button><button type="button" data-b="g3">Japan</button></div>
   <button type="button" class="tb tuck" data-b="tuck">Tuck</button>
   <button type="button" class="tb brake" data-b="brake">Brake</button>
   <button type="button" class="tb jump" data-b="jump">Jump</button>
@@ -105,9 +108,14 @@ export class Hud {
     this.t.grabs.hidden = !air;
     if (!air) for (const n of ['g1', 'g2', 'g3']) { this.held.get(n)!.clear(); this.touchEl.querySelector(`[data-b=${n}]`)!.classList.remove('on'); }
     const tuck = this.touchEl.querySelector('[data-b=tuck]')!, brake = this.touchEl.querySelector('[data-b=brake]')!;
-    tuck.textContent = air ? 'Front flip' : 'Tuck'; brake.textContent = air ? 'Back flip' : 'Brake';
+    // Icons stand in for the word "flip", which would crowd these small buttons.
+    tuck.innerHTML = air ? `${ICON.flipFront}Front` : 'Tuck'; brake.innerHTML = air ? `${ICON.flipBack}Back` : 'Brake';
+    if (air) { tuck.setAttribute('aria-label', 'Front flip'); brake.setAttribute('aria-label', 'Back flip'); }
+    else { tuck.removeAttribute('aria-label'); brake.removeAttribute('aria-label'); }
     this.apply();
   }
+
+  setDiscipline(d: Discipline) { GRABS[d].forEach((name, i) => this.touchEl.querySelector(`[data-b=g${i + 1}]`)!.textContent = name); }
 
   /** Let go of every touch control. */
   release() {
@@ -152,14 +160,19 @@ export class Hud {
   }
 
   private later(el: HTMLElement, ms: number) { const id = window.setTimeout(() => { el.remove(); this.timers.delete(id); }, ms); this.timers.add(id); }
+  /** Compact one-line popups, newest first. The large treatment is kept for big tricks and banked combos. */
   popup(p: TrickPopup) {
+    const [, label, grade] = /^(.*?)(?: · (Perfect|Sketchy))?$/.exec(p.label)!;
+    const big = (p.kind === 'trick' && p.points >= 1500) || (p.kind === 'bonus' && /banked/i.test(label));
     const d = document.createElement('div');
-    d.className = `pop ${p.kind}${p.kind === 'trick' && p.points >= 800 ? ' huge' : ''}`;
-    const a = document.createElement('b'); a.textContent = p.label; d.append(a);
-    if (p.points) { const s = document.createElement('span'); s.textContent = (p.points > 0 ? '+' : '') + fmtInt(p.points); d.append(s); }
+    d.className = `pop ${p.kind}${big ? ' huge' : ''}${label.length > 20 ? ' long' : ''}`;
+    const add = (tag: string, text: string, cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; d.append(n); };
+    add('b', label);
+    if (grade) add('i', grade, grade.toLowerCase());
+    if (p.points) add('span', (p.points > 0 ? '+' : '') + fmtInt(p.points));
     this.k.pops.prepend(d);
     while (this.k.pops.children.length > 3) this.k.pops.lastElementChild!.remove();
-    this.later(d, 1800);
+    this.later(d, 1600);
   }
   message(text: string, kind: 'info' | 'warn' = 'info') {
     const d = document.createElement('div'); d.className = `msg ${kind}`; d.textContent = text;
