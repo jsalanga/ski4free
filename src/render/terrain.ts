@@ -129,18 +129,18 @@ export class Terrain {
 export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any, gr: any) {
   const v = cameraPosition.sub(p), d = v.length(), view = v.div(d), near = smoothstep(70, 8, d), mid = smoothstep(420, 60, d);
   const macro = normalize(vec3(nx, max(float(1).sub(nx.mul(nx)).sub(nz.mul(nz)), 0.01).sqrt(), nz));
-  const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.add(vec2(p.y.mul(0.6), p.y.mul(-0.5))).mul(0.9)), nBig = noise(p.xz.mul(0.0043));
+  const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.add(vec2(p.y.mul(0.6), p.y.mul(-0.5))).mul(0.9)), nBig = noise(p.xz.mul(0.0043).add(env.broad));
   const run = max(smoothstep(0.35, 0.7, cover.z), gr.y), off = float(1).sub(run);
   // Groomer corduroy runs down the fall line, in wavering passes
   const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.15)), gm = gr.y, cord = sin(across.mul(30)).mul(smoothstep(1.5, 0.5, N.fwidth(across.mul(30)))).mul(smoothstep(40, 10, d)).mul(gm).mul(0.13), pass_ = smoothstep(0.97, 1, abs(sin(across.mul(0.55)))).mul(gm).mul(smoothstep(160, 30, d));
   // Wind ripples and soft pillows off-piste
-  const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), rip = sin(wdir.mul(2.3).add(n2.x.mul(9)).add(n1.y.mul(14))), ripple = rip.mul(off).mul(mid).mul(0.07).mul(smoothstep(0.35, 0.7, n1.z));
+  const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), rip = sin(wdir.mul(2.3).add(n2.x.mul(9)).add(n1.y.mul(14)).add(env.ripple)), ripple = rip.mul(off).mul(mid).mul(0.07).mul(smoothstep(0.35, 0.7, n1.z));
   const bump = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.06, 0.2, off)).mul(mid).add(vec2(n3.x.sub(0.5), n3.y.sub(0.5)).mul(0.13).mul(near)).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.22).mul(off).mul(mid.mul(0.7).add(0.3)));
   const N1 = normalize(macro.add(vec3(bump.x.add(ripple.mul(0.82)).add(cord.mul(fall.y)), 0, bump.y.add(ripple.mul(0.57)).sub(cord.mul(fall.x)))));
   // Low suns are rescaled so flat snow sits safely inside a lit tone instead of flickering across an edge
   const l = dot(N1, env.sunDir).mul(float(0.5).div(max(env.sunDir.y, 0.2))), dyn = smoothstep(95, 70, length(p.sub(env.rider))), vis = mix(sunTrees, min(sunTerrain, shadowNode), dyn);
   // Soft cel tones that still read the shape of every roll
-  const relief = noise(p.xz.mul(0.0125)).z.sub(0.5).mul(0.5).add(n2.z.sub(0.5).mul(0.16).mul(mid)), ll = l.add(relief.mul(0.85)), tone = smoothstep(-0.1, 0.16, l).mul(0.42).add(smoothstep(0.24, 0.36, ll).mul(0.2)).add(smoothstep(0.52, 0.64, ll).mul(0.16)).add(smoothstep(0.55, 1.5, ll).mul(0.22)), lit = tone.mul(vis), fillL = dot(N1, normalize(vec3(env.sunDir.x.mul(-0.55), 0.75, env.sunDir.z.mul(-0.55)))), fill = mix(0.74, 1.14, smoothstep(0.5, 0.98, fillL));
+  const relief = noise(p.xz.mul(0.0125).add(env.broad)).z.sub(0.5).mul(0.5).add(n2.z.sub(0.5).mul(0.16).mul(mid)), ll = l.add(relief.mul(0.85)), tone = smoothstep(-0.1, 0.16, l).mul(0.42).add(smoothstep(0.24, 0.36, ll).mul(0.2)).add(smoothstep(0.52, 0.64, ll).mul(0.16)).add(smoothstep(0.55, 1.5, ll).mul(0.22)), lit = tone.mul(vis), fillL = dot(N1, normalize(vec3(env.sunDir.x.mul(-0.55), 0.75, env.sunDir.z.mul(-0.55)))), fill = mix(0.74, 1.14, smoothstep(0.5, 0.98, fillL));
   const ao = mix(0.62, 1, cover.w), skyAmt = N1.y.mul(0.5).add(0.5), shadeC = mix(env.shade, env.bounce, smoothstep(0.75, 1, skyAmt).mul(0.55).add(nBig.z.mul(0.18))).mul(ao).mul(fill);
   const sunC = mix(vec3(1), env.sun, 0.62).mul(env.sunPower);
   let col = mix(shadeC.mul(0.86), sunC.mul(vec3(1, 0.995, 0.985)), lit);

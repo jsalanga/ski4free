@@ -19,25 +19,27 @@ function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat
 }
 interface Cell { x: number; z: number; y0: number; y1: number; start: number; count: number }
 export class Forest {
-  readonly group = new THREE.Group(); private cells: Cell[] = []; private packed: Float32Array;
+  readonly group = new THREE.Group(); protected cells: Cell[] = []; protected packed: Float32Array; protected cell = 64;
   private lods: { geo: THREE.InstancedBufferGeometry; attr: THREE.InstancedBufferAttribute; max: number; n: number; mesh: THREE.Mesh }[] = [];
   private fr = new THREE.Frustum(); private m = new THREE.Matrix4(); private box = new THREE.Box3();
   private farR = N.uniform(2100); ranges = [75, 330, 2100];
-  constructor(a: MountainAssets, sunBaked: any, shadowNode: any) {
+  constructor(a: Pick<MountainAssets, 'trees' | 'field'>, sunBaked: any, shadowNode: any, room = a.trees.count) {
     const t = a.trees, size = 64, map = new Map<number, number[]>();
     for (let i = 0; i < t.count; i++) { const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
     this.packed = new Float32Array(t.count * 4); let o = 0;
     for (const [k, l] of map) { const start = o, cx = Math.floor((k + 2048) / 4096), cz = k - cx * 4096; let y0 = 1e9, y1 = -1e9; for (const i of l) { const y = a.field.base(t.x[i], t.z[i]); this.packed.set([t.x[i], y, t.z[i], t.kind[i] ? -t.h[i] : t.h[i]], o * 4); y0 = Math.min(y0, y); y1 = Math.max(y1, y + t.h[i]); o++; } this.cells.push({ x: cx * size, z: cz * size, y0: y0 - 1, y1, start, count: l.length }); }
-    const defs: [THREE.BufferGeometry, number][] = [[conifer(17, 13, true, 7), 9000], [conifer(10, 8, true, 11), 30000], [conifer(4, 4, false, 5), t.count]];
+    const defs: [THREE.BufferGeometry, number][] = [[conifer(17, 13, true, 7), 9000], [conifer(10, 8, true, 11), 30000], [conifer(4, 4, false, 5), room]];
     defs.forEach(([src, mx], l) => {
-      const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'normal', 'snow']) g.setAttribute(k, src.getAttribute(k)); const cap = Math.min(mx, t.count), at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tree', at); g.instanceCount = 0;
+      const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'normal', 'snow']) g.setAttribute(k, src.getAttribute(k)); const cap = Math.min(mx, room), at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tree', at); g.instanceCount = 0;
       const mesh = new THREE.Mesh(g, this.material(l, sunBaked, shadowNode)); mesh.frustumCulled = false; mesh.castShadow = l < 2; this.group.add(mesh); this.lods.push({ geo: g, attr: at, max: cap, n: 0, mesh });
     });
   }
+  /** Fixed point a tree's random look hangs on. */
+  protected key(T: any): any { return T.xz; }
   private material(lod: number, sunBaked: any, shadowNode: any) {
-    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), T = attribute('tree', 'vec4'), g = positionGeometry, h = abs(T.w), rnd = fract(sin(T.x.mul(12.9898).add(T.z.mul(78.233))).mul(43758.547)), r2 = fract(rnd.mul(97.13)), a = rnd.mul(6.283), ca = cos(a), sa = sin(a);
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), T = attribute('tree', 'vec4'), K = this.key(T), g = positionGeometry, h = abs(T.w), rnd = fract(sin(K.x.mul(12.9898).add(K.y.mul(78.233))).mul(43758.547)), r2 = fract(rnd.mul(97.13)), a = rnd.mul(6.283), ca = cos(a), sa = sin(a);
     const small = step(T.w, 0), wide = mix(float(0.92).add(r2.mul(0.32)), 1.75, small).mul(h), rot = (v: any) => vec3(v.x.mul(ca).sub(v.z.mul(sa)), v.y, v.x.mul(sa).add(v.z.mul(ca)));
-    const sway = sin(env.time.mul(1.4).add(T.x.mul(0.13)).add(T.z.mul(0.09))).mul(g.y.mul(g.y)).mul(h).mul(0.012).mul(env.wind.add(0.3)), lp = rot(g);
+    const sway = sin(env.time.mul(1.4).add(K.x.mul(0.13)).add(K.y.mul(0.09))).mul(g.y.mul(g.y)).mul(h).mul(0.012).mul(env.wind.add(0.3)), lp = rot(g);
     const grow = lod === 2 ? smoothstep(this.farR, this.farR.mul(0.78), T.xz.sub(cameraPosition.xz).length()) : float(1);
     m.positionNode = vec3(T.x.add(lp.x.mul(wide)).add(sway), T.y.add(lp.y.mul(h).mul(grow)).sub(0.15), T.z.add(lp.z.mul(wide)).add(sway.mul(0.5)));
     const nn = varying(rot(attribute('normal', 'vec3'))), sn = varying(attribute('snow', 'float')), ty = varying(g.y), rr = varying(rnd);
@@ -55,10 +57,10 @@ export class Forest {
   update(cam: THREE.PerspectiveCamera) {
     this.farR.value = this.ranges[2];
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m, cam.coordinateSystem);
-    for (const l of this.lods) l.n = 0; const px = cam.position.x, pz = cam.position.z;
+    for (const l of this.lods) l.n = 0; const px = cam.position.x, pz = cam.position.z, S = this.cell;
     for (const c of this.cells) {
-      const dx = Math.max(c.x - px, 0, px - c.x - 64), dz = Math.max(c.z - pz, 0, pz - c.z - 64), d = Math.hypot(dx, dz); if (d > this.ranges[2]) continue;
-      if (d > 60) { this.box.min.set(c.x - 4, c.y0, c.z - 4); this.box.max.set(c.x + 68, c.y1, c.z + 68); if (!this.fr.intersectsBox(this.box)) continue; }
+      const dx = Math.max(c.x - px, 0, px - c.x - S), dz = Math.max(c.z - pz, 0, pz - c.z - S), d = Math.hypot(dx, dz); if (d > this.ranges[2]) continue;
+      if (d > 60) { this.box.min.set(c.x - 4, c.y0, c.z - 4); this.box.max.set(c.x + S + 4, c.y1, c.z + S + 4); if (!this.fr.intersectsBox(this.box)) continue; }
       if (d < this.ranges[0]) { // split near cells per tree so the switch is hard to spot
         for (let i = c.start; i < c.start + c.count; i++) { const l = this.lods[Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz) < this.ranges[0] ? 0 : 1]; if (l.n < l.max) { const k = i * 4, q = l.n * 4, a = l.attr.array; a[q] = this.packed[k]; a[q + 1] = this.packed[k + 1]; a[q + 2] = this.packed[k + 2]; a[q + 3] = this.packed[k + 3]; l.n++; } }
       } else { const l = this.lods[d < this.ranges[1] ? 1 : 2], n = Math.min(c.count, l.max - l.n); (l.attr.array as Float32Array).set(this.packed.subarray(c.start * 4, (c.start + n) * 4), l.n * 4); l.n += n; }
