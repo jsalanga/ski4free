@@ -4,6 +4,7 @@ import type { Heightfield } from '../core/heightfield';
 import type { Rider } from '../game/rider';
 import { cel, env, haze, noise } from './env';
 import { box, capsule, ellipsoid, meshSdf, subtract, union, type Sdf, type V3 } from './sdf';
+import { settle } from './settle';
 import { N } from './tsl';
 const { attribute, positionLocal, normalLocal, normalWorld, positionWorld, cameraPosition, vec2, vec3, float, mix, smoothstep, step, abs, uniform, normalize, dot, max, pow, reflect, varying, sin } = N;
 
@@ -89,6 +90,12 @@ export class RiderModel {
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = true; return mesh;
   }
   private ik(a: THREE.Vector3, c: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, out: THREE.Vector3) { const d = tmpA.subVectors(c, a), l = Math.min(d.length(), (l1 + l2) * 0.999); d.normalize(); c.copy(a).addScaledVector(d, l); const x = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); tmpB.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(); out.copy(a).addScaledVector(d, x).addScaledVector(tmpB, h); }
+  private flipShow = 0;
+  /** Back to a neutral stance, so nothing from the last run shows in the next one. */
+  reset() {
+    for (const k in J) { this.pose[k].set(...J[k]); this.smooth[k].set(...J[k]); } this.up.set(0, 1, 0); this.crouch = 0.3; this.land = this.lean = this.airB = this.grabB = this.flipShow = this.stanceYaw = 0; this.lastGrab = 1; this.wasSwitch = false;
+    for (const p of this.scarf.p) p.set(0, -999, 0);
+  }
   onLand(impact: number) { this.land = Math.min(1, 0.25 + impact / 16); }
   setLight(v: number) { this.vis.value = v; }
   setOutline(w: number) { this.outlineW.value = w; }
@@ -100,9 +107,10 @@ export class RiderModel {
     // Root orientation: follow the slope, bank into the turn
     const n = r.mode === 'ground' ? tmpA.set(r.normal.x, r.normal.y, r.normal.z) : tmpA.set(r.normal.x * 0.3, 1, r.normal.z * 0.3).normalize(); this.up.lerp(n, K(air ? 2.5 : 16)).normalize();
     if (r.switchStance !== this.wasSwitch) { this.wasSwitch = r.switchStance; this.stanceYaw = Math.PI * (r.switchStance ? 1 : 0); }
+    this.flipShow = crash ? r.crashSpin : air ? r.airFlip : settle(this.flipShow, dt);
     const m = new THREE.Matrix4(), f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), x = new THREE.Vector3().crossVectors(this.up, f).normalize(), z = new THREE.Vector3().crossVectors(x, this.up); m.makeBasis(x, this.up, z); this.root.quaternion.setFromRotationMatrix(m); this.root.position.copy(pos);
     const roll = this.lean * (board ? 0.72 : 0.58) * (1 - this.airB * 0.6), slide = r.mode === 'ground' ? r.brake * (board ? 1.25 : 0.0) : 0, pivot = 0.85;
-    this.q.setFromAxisAngle(tmpA.set(0, 0, 1), roll); this.flipQ.setFromAxisAngle(tmpA.set(1, 0, 0), crash ? r.crashSpin : r.airFlip); const yq = new THREE.Quaternion().setFromAxisAngle(tmpA.set(0, 1, 0), this.stanceYaw + slide); this.body.quaternion.copy(this.q).multiply(this.flipQ).multiply(yq);
+    this.q.setFromAxisAngle(tmpA.set(0, 0, 1), roll); this.flipQ.setFromAxisAngle(tmpA.set(1, 0, 0), this.flipShow); const yq = new THREE.Quaternion().setFromAxisAngle(tmpA.set(0, 1, 0), this.stanceYaw + slide); this.body.quaternion.copy(this.q).multiply(this.flipQ).multiply(yq);
     const lift = new THREE.Vector3(0, pivot, 0).applyQuaternion(this.flipQ); this.body.position.set(0, pivot - lift.y + 0.0, -lift.z); if (Math.abs(roll) > 0.01 && r.mode === 'ground') this.body.position.y += Math.abs(Math.sin(roll)) * (board ? 0.1 : 0.05);
     if (board) this.poseBoard(r, cr, sp, crash); else this.poseSki(r, cr, sp, crash);
     // Smooth, then drive bones
