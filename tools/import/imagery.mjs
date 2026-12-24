@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { CACHE, IMG, IT, toXZ } from './lib.mjs';
+import { CACHE, CONFIG, IMG, IT, toXZ } from './lib.mjs';
 
 const tile = name => { const p = path.join(CACHE, name + '.png'); return fs.existsSync(p) ? p : path.join(CACHE, name + '.jpg'); };
 
@@ -17,7 +17,7 @@ function mosaic(kind) {
 
 /** Column of the seam in each row band: strongest persistent brightness step within the search window. */
 export function findSeam(rgb) {
-  const guess = Math.round(toXZ({ lat: 37.641, lon: -119.02 })[0] + IMG / 2);
+  const guess = Math.round(toXZ(CONFIG.seam)[0] + IMG / 2);
   const x0 = Math.max(40, guess - 300), x1 = Math.min(IMG - 40, guess + 300);
   const step = new Float64Array(x1 - x0);
   for (let x = x0; x < x1; x++) {
@@ -36,6 +36,7 @@ export function findSeam(rgb) {
 
 export function loadImagery() {
   const rgb = mosaic('rgb'), nir = mosaic('nir'); // nir = (NIR, R, G)
+  if (!CONFIG.seam) return { rgb, nir, seam: null };
   const seam = findSeam(rgb);
   // Match mean and spread of each channel across the seam, from 300 m strips of similar ground, per 512 m band of rows.
   const BAND = 512, BANDS = IMG / BAND;

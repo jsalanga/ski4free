@@ -1,16 +1,6 @@
 // Course centre lines: trim overlapping OSM segments, bridge gaps along the fall line, smooth, resample at 5 m.
 import { clamp } from './lib.mjs';
 
-export const COURSES = [
-  ['easy-rider', [87174856]],
-  ['broadway', [87096652]],
-  ['saddle-main-park', [87217738, 87096654]],
-  ['road-runner', [98535561, 87174853, 103098413]],
-  ['cornice', [87276346, 87217731, 87096664]],
-  ['hangmans', [87276348, 87217731, 87096664]],
-  ['climax', [87276350, 87217740]],
-  ['south-park', [87217729, 799235066, 87208034]],
-];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 export function resample(pts, step) {
