@@ -1,0 +1,59 @@
+import type { Discipline, QualityTier, RideEvent } from './types';
+import type { CourseLine } from './types';
+
+export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
+/** Official Mammoth five-step rating. */
+export type Rating = 'easiest' | 'slightly-difficult' | 'difficult' | 'very-difficult' | 'extremely-difficult';
+export interface CourseInfo { id: string; name: string; tagline: string; rating: Rating; ratingNote?: string; conditions: string; length: number; drop: number; avgDeg: number; maxDeg: number; line: CourseLine['line']; medals: { bronze: number; silver: number; gold: number } }
+export interface MountainInfo { id: string; name: string; region: string; summitFt: number; verticalFt: number; attribution: string[]; courses: CourseInfo[] }
+export interface TrickPopup { label: string; points: number; kind: 'trick' | 'bonus' | 'bad' }
+export interface HudState {
+  speedKmh: number; score: number; pending: number; multiplier: number; comboTime: number; // comboTime 1..0 remaining
+  progress: number; time: number; charge: number; airborne: boolean; airTime: number; offCourse: boolean; elevationM: number;
+}
+export interface RunResult { courseId: string; discipline: Discipline; score: number; time: number; medal: Medal; best: number; isBest: boolean; topSpeedKmh: number; airTime: number; bestCombo: number; crashes: number; nearMisses: number; bestTrick: string }
+export interface Settings { quality: QualityTier | 'auto'; music: number; sfx: number; muted: boolean; reduceMotion: boolean; units: 'mph' | 'kmh' }
+export interface TouchInput { steer: number; tuck: boolean; brake: boolean; jump: boolean; grab: 0 | 1 | 2 | 3; flip: number }
+
+/** What the game gives the UI. */
+export interface UIHost {
+  mountain: MountainInfo;
+  /** height sample in metres for the relief map, world x/z in metres (map spans -2048..2048) */
+  heightAt(x: number, z: number): number;
+  bestScore(courseId: string, d: Discipline): { score: number; medal: Medal } | null;
+  settings: Settings;
+  saveSettings(s: Settings): void;
+  /** Move the background camera to show a course on the live 3D mountain. null = title orbit. */
+  previewCourse(courseId: string | null): void;
+  startRun(courseId: string, d: Discipline): void;
+  pause(): void; resume(): void; restart(): void; quitToMenu(): void;
+  touch: TouchInput;            // UI writes, game reads every frame
+  sound(name: 'hover' | 'select' | 'back' | 'start' | 'medal'): void;
+}
+export type Screen = 'loading' | 'title' | 'mountain' | 'course' | 'gear' | 'ride' | 'paused' | 'results';
+export interface GameUI {
+  show(s: Screen): void; readonly screen: Screen;
+  setLoading(f: number, label: string): void;
+  updateHud(h: HudState): void;
+  popup(p: TrickPopup): void;
+  message(text: string, kind?: 'info' | 'warn'): void;
+  countdown(n: number | 'GO'): void;
+  results(r: RunResult): void;
+  setTouchVisible(v: boolean): void;
+  /** Gamepad/keyboard menu navigation */
+  nav(dir: 'up' | 'down' | 'left' | 'right' | 'accept' | 'back' | 'pause'): void;
+}
+export type CreateUI = (root: HTMLElement, host: UIHost) => GameUI;
+
+export interface AudioState { speed: number; mode: 'ground' | 'air' | 'rail' | 'crash'; slip: number; lean: number; brake: number; powder: number; tuck: number; wind: number; discipline: Discipline; paused: boolean }
+export interface GameAudio {
+  /** Call from a user gesture. Safe to call repeatedly. */
+  unlock(): void;
+  update(s: AudioState, dt: number): void;
+  event(e: RideEvent): void;
+  ui(name: 'hover' | 'select' | 'back' | 'start' | 'medal' | 'count' | 'go' | 'trick' | 'combo'): void;
+  /** Adaptive music: 'menu' calm, 'ride' energetic, 'results' warm. intensity 0..1 follows the combo. */
+  music(scene: 'menu' | 'ride' | 'results' | 'off', intensity?: number): void;
+  setVolumes(music: number, sfx: number, muted: boolean): void;
+}
+export type CreateAudio = () => GameAudio;

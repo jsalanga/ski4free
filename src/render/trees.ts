@@ -1,0 +1,67 @@
+import * as THREE from 'three/webgpu';
+import type { MountainAssets } from '../core/heightfield';
+import { cel, env, haze } from './env';
+import { N } from './tsl';
+const { attribute, positionGeometry, vec3, float, sin, cos, fract, mix, smoothstep, abs, normalize, positionWorld, cameraPosition, varying, screenCoordinate, floor, step, max, Discard, If, Fn } = N;
+
+/** Layered conifer. `snow` attribute marks upward surfaces, `tier` drives wind and tone. */
+function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat = 0): THREE.BufferGeometry {
+  const p: number[] = [], n: number[] = [], s: number[] = [], ix: number[] = []; let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / tiers, y0 = 0.1 + f * 0.83, top = Math.min(1, y0 + 1.75 / tiers * (1 - f * 0.35) + 0.03), rad = (0.225 + squat * 0.12) * Math.pow(1 - f, 0.85) + 0.022, droop = 0.05 * (1 - f) + 0.012, base = p.length / 3, off = rnd() * 6.28;
+    p.push(0, top, 0); n.push(0, 1, 0); s.push(0.9);
+    for (let k = 0; k < seg * 2; k++) { const a = off + k / (seg * 2) * Math.PI * 2, tip = k % 2 === 0, q = rad * (tip ? 0.88 + rnd() * 0.3 : 0.56), y = y0 - (tip ? droop * (0.8 + rnd() * 0.5) : -droop * 0.45); p.push(Math.cos(a) * q, y, Math.sin(a) * q); n.push(Math.cos(a) * 0.86, 0.5, Math.sin(a) * 0.86); s.push(tip ? 0.1 : 0.42); }
+    for (let k = 0; k < seg * 2; k++) ix.push(base, base + 1 + (k + 1) % (seg * 2), base + 1 + k);
+    if (tiers > 4) { const c = p.length / 3; p.push(0, y0 + droop, 0); n.push(0, -1, 0); s.push(-0.4); for (let k = 0; k < seg * 2; k++) ix.push(c, base + 1 + k, base + 1 + (k + 1) % (seg * 2)); }
+  }
+  if (trunk) { const b = p.length / 3; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; for (const y of [-0.06, 0.2]) { p.push(Math.cos(a) * 0.022, y, Math.sin(a) * 0.022); n.push(Math.cos(a), 0, Math.sin(a)); s.push(-1); } } for (let k = 0; k < 6; k++) { const a = b + k * 2, c = b + (k + 1) % 6 * 2; ix.push(a, a + 1, c, c, a + 1, c + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('snow', new THREE.Float32BufferAttribute(s, 1)); g.setIndex(ix); return g;
+}
+interface Cell { x: number; z: number; y0: number; y1: number; start: number; count: number }
+export class Forest {
+  readonly group = new THREE.Group(); private cells: Cell[] = []; private packed: Float32Array;
+  private lods: { geo: THREE.InstancedBufferGeometry; attr: THREE.InstancedBufferAttribute; max: number; n: number; mesh: THREE.Mesh }[] = [];
+  private fr = new THREE.Frustum(); private m = new THREE.Matrix4(); private box = new THREE.Box3();
+  ranges = [75, 330, 2100];
+  constructor(a: MountainAssets, sunBaked: any, shadowNode: any) {
+    const t = a.trees, size = 64, map = new Map<number, number[]>();
+    for (let i = 0; i < t.count; i++) { const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
+    this.packed = new Float32Array(t.count * 4); let o = 0;
+    for (const [k, l] of map) { const start = o, cx = Math.floor((k + 2048) / 4096), cz = k - cx * 4096; let y0 = 1e9, y1 = -1e9; for (const i of l) { const y = a.field.base(t.x[i], t.z[i]); this.packed.set([t.x[i], y, t.z[i], t.kind[i] ? -t.h[i] : t.h[i]], o * 4); y0 = Math.min(y0, y); y1 = Math.max(y1, y + t.h[i]); o++; } this.cells.push({ x: cx * size, z: cz * size, y0: y0 - 1, y1, start, count: l.length }); }
+    const defs: [THREE.BufferGeometry, number][] = [[conifer(9, 8, true, 7), 6000], [conifer(5, 5, false, 11), 30000], [conifer(3, 3, false, 5), t.count]];
+    defs.forEach(([src, mx], l) => {
+      const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'normal', 'snow']) g.setAttribute(k, src.getAttribute(k)); const cap = Math.min(mx, t.count), at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tree', at); g.instanceCount = 0;
+      const mesh = new THREE.Mesh(g, this.material(l, sunBaked, shadowNode)); mesh.frustumCulled = false; mesh.castShadow = l < 2; this.group.add(mesh); this.lods.push({ geo: g, attr: at, max: cap, n: 0, mesh });
+    });
+  }
+  private material(lod: number, sunBaked: any, shadowNode: any) {
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), T = attribute('tree', 'vec4'), g = positionGeometry, h = abs(T.w), rnd = fract(sin(T.x.mul(12.9898).add(T.z.mul(78.233))).mul(43758.547)), r2 = fract(rnd.mul(97.13)), a = rnd.mul(6.283), ca = cos(a), sa = sin(a);
+    const small = step(T.w, 0), wide = mix(float(0.92).add(r2.mul(0.32)), 1.75, small).mul(h), rot = (v: any) => vec3(v.x.mul(ca).sub(v.z.mul(sa)), v.y, v.x.mul(sa).add(v.z.mul(ca)));
+    const sway = sin(env.time.mul(1.4).add(T.x.mul(0.13)).add(T.z.mul(0.09))).mul(g.y.mul(g.y)).mul(h).mul(0.012).mul(env.wind.add(0.3)), lp = rot(g);
+    m.positionNode = vec3(T.x.add(lp.x.mul(wide)).add(sway), T.y.add(lp.y.mul(h)).sub(0.15), T.z.add(lp.z.mul(wide)).add(sway.mul(0.5)));
+    const nn = varying(rot(attribute('normal', 'vec3'))), sn = varying(attribute('snow', 'float')), ty = varying(g.y), rr = varying(rnd), base = varying(vec3(T.x, T.y.add(h.mul(0.45)), T.z));
+    m.colorNode = Fn(() => {
+      const p = positionWorld, d = p.sub(cameraPosition).length();
+      if (lod === 0) { const toR = p.sub(cameraPosition), rd = env.rider.sub(cameraPosition).length(); const dither = fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); const fade = smoothstep(rd.sub(1), rd.mul(0.45), toR.length()); If(fade.mul(0.92).greaterThan(dither), () => { Discard(); }); }
+      const vis = lod === 2 ? sunBaked(p.add(vec3(0, 0, 0)), false) : mix(sunBaked(p, false), shadowNode.mul(sunBaked(p, false)), smoothstep(95, 70, p.sub(env.rider).length()));
+      const deep = mix(vec3(0.018, 0.075, 0.085), vec3(0.035, 0.125, 0.085), rr), tip = mix(vec3(0.07, 0.21, 0.13), vec3(0.13, 0.25, 0.1), rr), leaf = mix(deep, tip, smoothstep(-0.2, 0.9, ty).mul(0.6).add(smoothstep(0.35, 0.05, sn).mul(0.4)));
+      const bark = vec3(0.15, 0.09, 0.075), alb = mix(leaf, bark, step(sn, -0.7)), cap = smoothstep(0.4, 0.52, sn.add(rr.sub(0.5).mul(0.24)).add(small.mul(0.06)));
+      const c = cel(mix(alb, vec3(0.93, 0.95, 1), cap), normalize(nn), vis, 0.22, 0.07); const under = smoothstep(-0.35, 0.05, sn).mul(0.45).add(0.55);
+      return haze(c.mul(under), p);
+    })();
+    return m;
+  }
+  update(cam: THREE.PerspectiveCamera) {
+    this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m, cam.coordinateSystem);
+    for (const l of this.lods) l.n = 0; const px = cam.position.x, pz = cam.position.z;
+    for (const c of this.cells) {
+      const dx = Math.max(c.x - px, 0, px - c.x - 64), dz = Math.max(c.z - pz, 0, pz - c.z - 64), d = Math.hypot(dx, dz); if (d > this.ranges[2]) continue;
+      if (d > 60) { this.box.min.set(c.x - 4, c.y0, c.z - 4); this.box.max.set(c.x + 68, c.y1, c.z + 68); if (!this.fr.intersectsBox(this.box)) continue; }
+      if (d < this.ranges[0]) { // split near cells per tree so the switch is hard to spot
+        for (let i = c.start; i < c.start + c.count; i++) { const l = this.lods[Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz) < this.ranges[0] ? 0 : 1]; if (l.n < l.max) { const k = i * 4, q = l.n * 4, a = l.attr.array; a[q] = this.packed[k]; a[q + 1] = this.packed[k + 1]; a[q + 2] = this.packed[k + 2]; a[q + 3] = this.packed[k + 3]; l.n++; } }
+      } else { const l = this.lods[d < this.ranges[1] ? 1 : 2], n = Math.min(c.count, l.max - l.n); (l.attr.array as Float32Array).set(this.packed.subarray(c.start * 4, (c.start + n) * 4), l.n * 4); l.n += n; }
+    }
+    for (const l of this.lods) { l.geo.instanceCount = l.n; l.mesh.visible = l.n > 0; l.attr.clearUpdateRanges(); l.attr.addUpdateRange(0, l.n * 4); l.attr.needsUpdate = true; }
+    return this.lods.map(l => l.n);
+  }
+}

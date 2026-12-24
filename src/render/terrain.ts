@@ -1,0 +1,147 @@
+import * as THREE from 'three/webgpu';
+import type { MountainAssets } from '../core/heightfield';
+import { env, haze, noise } from './env';
+import { N } from './tsl';
+const { attribute, positionGeometry, vec2, vec3, vec4, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, max, min, pow, abs, sin, cos, varying, uniform, length, Fn, reflect, step } = N;
+
+const GRID = 32, HALF = 2048;
+export class Terrain {
+  readonly group = new THREE.Group();
+  readonly surfTex: THREE.DataTexture; readonly heightTex: THREE.DataTexture; readonly coverTex: THREE.DataTexture;
+  private mesh: THREE.Mesh; private inst: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
+  private camU = uniform(new THREE.Vector3()); private minmax: Float32Array[] = []; private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private m4 = new THREE.Matrix4();
+  private surf: Uint16Array;
+  lodScale = 2.7;
+  /** Fraction 0..1 of sunlight reaching a world position; shared with trees and props. */
+  sunBaked: (wp: any, withTrees?: boolean) => any;
+  constructor(readonly a: MountainAssets, shadowNode: any) {
+    const f = a.field, n = f.n;
+    this.heightTex = new THREE.DataTexture(f.data as any, n, n, THREE.RedFormat, THREE.FloatType); this.heightTex.magFilter = this.heightTex.minFilter = THREE.NearestFilter; this.heightTex.needsUpdate = true;
+    this.surf = new Uint16Array(n * n * 4); this.bakeNormals();
+    this.surfTex = new THREE.DataTexture(this.surf as any, n, n, THREE.RGBAFormat, THREE.HalfFloatType); this.surfTex.magFilter = THREE.LinearFilter; this.surfTex.minFilter = THREE.LinearMipmapLinearFilter; this.surfTex.generateMipmaps = true; this.surfTex.anisotropy = 8;
+    this.coverTex = new THREE.DataTexture(a.cover as any, a.json.cover.size, a.json.cover.size, THREE.RGBAFormat); this.coverTex.magFilter = THREE.LinearFilter; this.coverTex.minFilter = THREE.LinearMipmapLinearFilter; this.coverTex.generateMipmaps = true; this.coverTex.needsUpdate = true;
+    const uvS = (p: any) => p.xz.div(2).add(n / 2 + 0.5).div(n), uvC = (p: any) => p.xz.div(4).add(512.5).div(1024);
+    this.sunBaked = (wp, trees = true) => { const t = texture(this.surfTex, uvS(wp)); return trees ? t.w : t.z; };
+    this.buildMinMax();
+
+    // Quadtree patches: one grid, instanced, morphing between detail levels
+    const g = new THREE.InstancedBufferGeometry(), v: number[] = [], ix: number[] = [];
+    for (let j = 0; j <= GRID; j++) for (let i = 0; i <= GRID; i++) v.push(i, 0, j);
+    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { const k = j * (GRID + 1) + i, q = k + GRID + 1; if ((i + j) & 1) ix.push(k, q, k + 1, k + 1, q, q + 1); else ix.push(k, q, q + 1, k, q + 1, k + 1); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix);
+    this.inst = new THREE.InstancedBufferAttribute(new Float32Array(1200 * 3), 3); this.inst.setUsage(THREE.DynamicDrawUsage); g.setAttribute('patch3', this.inst); g.instanceCount = 0; this.geo = g;
+
+    const mat = new THREE.MeshBasicNodeMaterial(); mat.fog = false;
+    const p3 = attribute('patch3', 'vec3'), lod = uniform(this.lodScale), heightTex = this.heightTex;
+    const loadH = (i: any) => textureLoad(heightTex, clamp(i, ivec2(0, 0), ivec2(n - 1, n - 1))).x;
+    const spline = Fn(([xz]: any) => {
+      const uv = clamp(xz.div(2).add(n / 2), vec2(1), vec2(n - 3)), b = floor(uv), f = uv.sub(b), i = ivec2(b), f2 = f.mul(f), f3 = f2.mul(f);
+      const w0 = float(1).sub(f.mul(3)).add(f2.mul(3)).sub(f3).div(6), w1 = float(4).sub(f2.mul(6)).add(f3.mul(3)).div(6), w2 = float(1).add(f.mul(3)).add(f2.mul(3)).sub(f3.mul(3)).div(6), w3 = f3.div(6);
+      const row = (dy: number) => { const o = (dx: number) => loadH(i.add(ivec2(dx, dy))); return o(-1).mul(w0.x).add(o(0).mul(w1.x)).add(o(1).mul(w2.x)).add(o(2).mul(w3.x)); };
+      return row(-1).mul(w0.y).add(row(0).mul(w1.y)).add(row(1).mul(w2.y)).add(row(2).mul(w3.y));
+    });
+    const cell = p3.z.div(GRID), raw = p3.xy.add(positionGeometry.xz.mul(cell)), dist = length(raw.sub(this.camU.xz)), rng = p3.z.mul(lod);
+    const morph = smoothstep(rng.mul(1.35), rng.mul(1.85), dist), odd = fract(positionGeometry.xz.mul(0.5)).mul(2), xz = raw.sub(odd.mul(cell).mul(morph));
+    mat.positionNode = vec3(xz.x, spline(xz), xz.y);
+    mat.colorNode = this.snowShader(uvS, uvC, shadowNode);
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.group.add(this.mesh);
+    this.group.add(this.buildFar());
+  }
+  private snowShader(uvS: any, uvC: any, shadowNode: any) {
+    const p = positionWorld, s = texture(this.surfTex, uvS(p)), c = texture(this.coverTex, uvC(p));
+    return snowSurface(p, s.x, s.y, s.z, s.w, c, shadowNode);
+  }
+  /** Same snow as the terrain for park features, using the feature's own geometric normal. */
+  featureMaterial(shadowNode: any) {
+    const m = new THREE.MeshBasicNodeMaterial(), n = this.a.field.n, p = positionWorld, uv = p.xz.div(2).add(n / 2 + 0.5).div(n), s = texture(this.surfTex, uv), g = N.normalWorld;
+    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, vec4(0, 0, 0.55, 1), shadowNode); return m;
+  }
+  private bakeNormals() {
+    const { data, n, s } = this.a.field, o = this.surf, H = THREE.DataUtils.toHalfFloat, one = H(1);
+    for (let j = 0; j < n; j++) { const u = Math.max(j - 1, 0) * n, d = Math.min(j + 1, n - 1) * n, r = j * n; for (let i = 0; i < n; i++) { const dx = (data[r + Math.min(i + 1, n - 1)] - data[r + Math.max(i - 1, 0)]) / (2 * s), dz = (data[d + i] - data[u + i]) / (2 * s), l = 1 / Math.sqrt(dx * dx + dz * dz + 1), k = (r + i) * 4; o[k] = H(-dx * l); o[k + 1] = H(-dz * l); o[k + 2] = one; o[k + 3] = one; } }
+  }
+  /** Sweeps the sun across the heightfield once per preset: long terrain and tree shadows for free at run time. */
+  bakeSun(sun: THREE.Vector3) {
+    const { data, n, s } = this.a.field, tr = this.a.trees, occ = new Float32Array(data), H = THREE.DataUtils.toHalfFloat, lut = new Uint16Array(256); for (let i = 0; i < 256; i++) lut[i] = H(i / 255);
+    for (let t = 0; t < tr.count; t++) { const i = Math.round(tr.x[t] / s + n / 2), j = Math.round(tr.z[t] / s + n / 2); if (i > 0 && j > 0 && i < n && j < n) { const k = j * n + i, y = data[k] + tr.h[t] * 0.8; if (y > occ[k]) occ[k] = y; } }
+    const hx = sun.x, hz = sun.z, major = Math.abs(hz) >= Math.abs(hx), md = major ? hz : hx, mi = (major ? hx : hz) / Math.abs(md), dir = md > 0 ? 1 : -1;
+    const drop = sun.y / Math.hypot(hx, hz) * s * Math.hypot(1, mi);
+    const run = (src: Float32Array, ch: number) => {
+      let prev = new Float32Array(n).fill(-1e6), cur = new Float32Array(n);
+      for (let a = 0; a < n; a++) { const row = dir > 0 ? n - 1 - a : a;
+        for (let b = 0; b < n; b++) { const q = b + mi, qi = Math.floor(q), f = q - qi, p0 = qi >= 0 && qi < n ? prev[qi] : -1e6, p1 = qi + 1 >= 0 && qi + 1 < n ? prev[qi + 1] : -1e6;
+          const from = (p0 < -1e5 || p1 < -1e5 ? -1e6 : p0 * (1 - f) + p1 * f) - drop, k = major ? row * n + b : b * n + row, lit = 1 - Math.min(1, Math.max(0, (from - data[k] - 0.15) / 1.6));
+          this.surf[k * 4 + ch] = lut[(lit * 255) | 0]; cur[b] = Math.max(from, src[k]); }
+        const t = prev; prev = cur; cur = t; }
+    };
+    run(data, 2); run(occ, 3); this.surfTex.needsUpdate = true;
+  }
+  private buildMinMax() {
+    // min/max heights per 32 m leaf, then reduced upwards for culling
+    const { data, n } = this.a.field, q = 128, leaf = new Float32Array(q * q * 2);
+    for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { let a = 1e9, b = -1e9; for (let y = j * 16; y <= Math.min(j * 16 + 16, n - 1); y += 2) for (let x = i * 16; x <= Math.min(i * 16 + 16, n - 1); x += 2) { const v = data[y * n + x]; if (v < a) a = v; if (v > b) b = v; } leaf[(j * q + i) * 2] = a - 1; leaf[(j * q + i) * 2 + 1] = b + 1; }
+    this.minmax[0] = leaf; for (let l = 1, s = q; s > 1; l++) { const p = this.minmax[l - 1], h = s / 2, o = new Float32Array(h * h * 2); for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) { let a = 1e9, b = -1e9; for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((j * 2 + y) * s + i * 2 + x) * 2; a = Math.min(a, p[k]); b = Math.max(b, p[k + 1]); } o[(j * h + i) * 2] = a; o[(j * h + i) * 2 + 1] = b; } this.minmax[l] = o; s = h; }
+  }
+  update(cam: THREE.PerspectiveCamera) {
+    this.camU.value.copy(cam.position); this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.m4, cam.coordinateSystem);
+    let c = 0; const arr = this.inst.array as Float32Array, px = cam.position.x, pz = cam.position.z;
+    const visit = (l: number, i: number, j: number) => {
+      const size = 32 << l, x = i * size - HALF, z = j * size - HALF, q = 128 >> l, k = (j * q + i) * 2, mm = this.minmax[l];
+      this.box.min.set(x, mm[k], z); this.box.max.set(x + size, mm[k + 1], z + size); if (!this.frustum.intersectsBox(this.box)) return;
+      const dx = Math.max(x - px, 0, px - x - size), dz = Math.max(z - pz, 0, pz - z - size), d = Math.hypot(dx, dz);
+      if (l > 0 && d < size * this.lodScale * 0.925) { visit(l - 1, i * 2, j * 2); visit(l - 1, i * 2 + 1, j * 2); visit(l - 1, i * 2, j * 2 + 1); visit(l - 1, i * 2 + 1, j * 2 + 1); return; }
+      if (c < 1200) { arr[c * 3] = x; arr[c * 3 + 1] = z; arr[c * 3 + 2] = size; c++; }
+    };
+    visit(7, 0, 0); this.geo.instanceCount = c; this.inst.needsUpdate = true; return c;
+  }
+  /** Sierra skyline: rings stretching from the edge of the detailed map out to 32 km. */
+  private buildFar() {
+    const { far, json, field } = this.a, fn = json.far.size, fs = json.far.spacing, A = 720, R = 110, pos = new Float32Array(A * R * 3), nor = new Float32Array(A * R * 3), ix: number[] = [];
+    const F = (x: number, z: number) => { const u = Math.min(fn - 1.001, Math.max(0, x / fs + fn / 2)), v = Math.min(fn - 1.001, Math.max(0, z / fs + fn / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * fn + i; return (far[k] * (1 - a) + far[k + 1] * a) * (1 - b) + (far[k + fn] * (1 - a) + far[k + fn + 1] * a) * b; };
+    for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) {
+      const th = a / A * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), sq = 1 / Math.max(Math.abs(c), Math.abs(s)), t = r / (R - 1), rad = 2040 * Math.pow(15.4, t), w = Math.min(1, t * 6), m = rad * (sq * (1 - w) + w), x = c * m, z = s * m, k = (r * A + a) * 3;
+      let y = F(x, z); if (Math.abs(x) < 2042 && Math.abs(z) < 2042) y = field.base(Math.max(-2042, Math.min(2042, x)), Math.max(-2042, Math.min(2042, z))) - (r ? 0 : 0.5); if (rad > 28000) y -= (rad - 28000) * 0.1;
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; const e = Math.max(50, rad * 0.008), dx = (F(x + e, z) - F(x - e, z)) / (2 * e), dz = (F(x, z + e) - F(x, z - e)) / (2 * e), l = 1 / Math.hypot(dx, dz, 1); nor[k] = -dx * l; nor[k + 1] = l; nor[k + 2] = -dz * l;
+    }
+    for (let r = 0; r < R - 1; r++) for (let a = 0; a < A; a++) { const p = r * A + a, q = r * A + (a + 1) % A, u = p + A, v = q + A; ix.push(p, q, u, q, v, u); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(ix);
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), p = positionWorld, nn = normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0011)), nf = noise(p.xz.mul(0.006));
+    const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.14, 0.24, steep.add(nf.z.sub(0.5).mul(0.22))), treeLine = smoothstep(760, 520, p.y.add(nz.z.sub(0.5).mul(420))), forest = treeLine.mul(smoothstep(0.38, 0.52, nz.x.mul(0.6).add(nf.z.mul(0.45)))).mul(float(1).sub(rock.mul(0.7)));
+    const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), env.sun.mul(env.sunPower), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit));
+    m.colorNode = haze(mix(mix(sn, rk, rock.mul(0.85)), fo, forest.mul(0.92)), p);
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; return mesh;
+  }
+}
+
+/** The signature snow: cel-toned light over realistic micro detail, corduroy, wind ripples, rock and sparkle. */
+export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any) {
+  const v = cameraPosition.sub(p), d = v.length(), view = v.div(d), near = smoothstep(70, 8, d), mid = smoothstep(420, 60, d);
+  const macro = normalize(vec3(nx, max(float(1).sub(nx.mul(nx)).sub(nz.mul(nz)), 0.01).sqrt(), nz));
+  const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.mul(0.9)), nBig = noise(p.xz.mul(0.0043));
+  const run = smoothstep(0.35, 0.7, cover.z), off = float(1).sub(run);
+  // Groomer corduroy runs down the fall line, in wavering passes
+  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = p.x.mul(fall.y).sub(p.z.mul(fall.x)).add(n1.x.sub(0.5).mul(1.2)), cord = sin(across.mul(34)).mul(near).mul(run).mul(0.085), pass_ = smoothstep(0.93, 1, abs(sin(across.mul(0.52)))).mul(run).mul(mid);
+  // Wind ripples and soft pillows off-piste
+  const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), rip = sin(wdir.mul(2.3).add(n2.x.mul(9)).add(n1.y.mul(14))), ripple = rip.mul(off).mul(mid).mul(0.07).mul(smoothstep(0.35, 0.7, n1.z));
+  const bump = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.16, 0.42, off)).mul(mid).add(vec2(n3.x.sub(0.5), n3.y.sub(0.5)).mul(0.13).mul(near)).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.22).mul(off));
+  const N1 = normalize(macro.add(vec3(bump.x.add(ripple.mul(0.82)).add(cord.mul(fall.y)), 0, bump.y.add(ripple.mul(0.57)).sub(cord.mul(fall.x)))));
+  const l = dot(N1, env.sunDir), dyn = smoothstep(95, 70, length(p.sub(env.rider))), vis = mix(sunTrees, min(sunTerrain, shadowNode), dyn);
+  // Soft cel tones that still read the shape of every roll
+  const tone = smoothstep(-0.02, 0.07, l).mul(0.42).add(smoothstep(0.16, 0.3, l).mul(0.3)).add(smoothstep(0.3, 0.95, l).mul(0.28)), lit = tone.mul(vis);
+  const ao = mix(0.62, 1, cover.w), skyAmt = N1.y.mul(0.5).add(0.5), shadeC = mix(env.shade, env.bounce, smoothstep(0.75, 1, skyAmt).mul(0.55).add(nBig.z.mul(0.18))).mul(ao);
+  const sunC = env.sun.mul(env.sunPower);
+  let col = mix(shadeC.mul(0.86), sunC.mul(vec3(1, 0.995, 0.985)), lit);
+  // Warm bleed along shadow edges, the painted-light trick
+  const edge = smoothstep(0.02, 0.35, vis).mul(smoothstep(0.98, 0.6, vis)); col = col.add(env.hazeSun.mul(vec3(1, 0.55, 0.42)).mul(edge).mul(0.16));
+  // Sun glaze and grooming lines
+  const h = normalize(view.add(env.sunDir)), gl = pow(max(dot(N1, h), 0), 42).mul(0.32).mul(vis); col = col.add(sunC.mul(gl)); col = col.mul(float(1).sub(pass_.mul(0.1)));
+  // Sparkle
+  const sp = p.xz.mul(1.7), spk = noise(sp).w, view2 = noise(sp.add(view.xz.mul(1.3))).w; col = col.add(sunC.mul(step(0.93, spk).mul(step(0.8, view2)).mul(near).mul(vis).mul(smoothstep(0, 0.3, l)).mul(1.5)));
+  // Rock on steep faces, with snow caught on ledges
+  const strata = noise(vec2(p.x.add(p.z).mul(0.035), p.y.mul(0.11))), rn = noise(p.xz.mul(0.07)), rockAmt = smoothstep(0.38, 0.6, cover.y.add(rn.z.sub(0.5).mul(0.75)).add(strata.z.sub(0.5).mul(0.4)).sub(run.mul(0.6)));
+  const rc = mix(mix(vec3(0.17, 0.13, 0.145), vec3(0.42, 0.29, 0.24), strata.x), vec3(0.32, 0.31, 0.38), rn.y.mul(0.7)), rl = dot(normalize(macro.add(vec3(rn.x.sub(0.5), strata.y.sub(0.5).mul(0.6), rn.y.sub(0.5)).mul(1.5))), env.sunDir);
+  const rockC = rc.mul(mix(env.shade.mul(0.85), sunC.mul(1.5), smoothstep(0.02, 0.1, rl).mul(0.55).add(smoothstep(0.4, 0.5, rl).mul(0.45)).mul(vis))); col = mix(col, rockC, rockAmt);
+  // Distant forest where individual trees are no longer drawn
+  const ft = noise(p.xz.mul(0.045)), forest = smoothstep(0.25, 0.6, cover.x.add(ft.z.sub(0.5).mul(0.7))).mul(smoothstep(1300, 1900, d)); col = mix(col, vec3(0.05, 0.11, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit)), forest.mul(0.9));
+  return haze(col, p);
+}

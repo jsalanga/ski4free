@@ -1,0 +1,4 @@
+import type { CreateUI, Screen } from '../core/contracts';
+/** Placeholder until the real UI lands. */
+export const createUI: CreateUI = (root) => { let screen: Screen = 'loading'; const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:16px;top:12px;font:600 16px system-ui;color:#fff;text-shadow:0 1px 3px #0008;white-space:pre;pointer-events:none'; root.append(d); let msg = '';
+  return { get screen() { return screen; }, show(s) { screen = s; }, setLoading(f, l) { d.textContent = `${l} ${Math.round(f * 100)}%`; }, updateHud(h) { d.textContent = `${h.speedKmh.toFixed(0)} km/h  score ${h.score} +${h.pending}x${h.multiplier}  ${(h.progress * 100).toFixed(0)}%\n${msg}`; }, popup(p) { msg = `${p.label} ${p.points}`; }, message(t) { msg = t; }, countdown() {}, results(r) { d.textContent = JSON.stringify(r, null, 1); }, setTouchVisible() {}, nav() {} }; };
