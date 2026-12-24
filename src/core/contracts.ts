@@ -40,6 +40,8 @@ export interface GameUI {
   countdown(n: number | 'GO'): void;
   results(r: RunResult): void;
   setTouchVisible(v: boolean): void;
+  /** Switches the touch tuck off. */
+  standUp(): void;
   /** Gamepad/keyboard menu navigation */
   nav(dir: 'up' | 'down' | 'left' | 'right' | 'accept' | 'back' | 'pause'): void;
 }

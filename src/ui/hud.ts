@@ -1,4 +1,5 @@
 /** Ride overlay: HUD, popups, countdown and touch controls. updateHud only writes values that changed. */
+import { TuckLatch } from './tuck';
 import type { HudState, TrickPopup, TouchInput, UIHost } from '../core/contracts';
 import type { Discipline } from '../core/types';
 import { ICON } from './art';
@@ -43,7 +44,7 @@ export class Hud {
   private held = new Map<string, Set<number>>();
   private steerId: number | null = null;
   private originX = 0;
-  private airborne = false;
+  private airborne = false; private tuck = new TuckLatch();
   private timers = new Set<number>();
 
   constructor(private host: UIHost) {
@@ -88,8 +89,8 @@ export class Hud {
     this.touchEl.querySelectorAll<HTMLElement>('[data-b]').forEach(b => {
       const name = b.dataset.b!, ids = new Set<number>(); this.held.set(name, ids);
       b.tabIndex = -1;
-      b.addEventListener('pointerdown', e => { e.preventDefault(); ids.add(e.pointerId); this.capture(b, e.pointerId); b.classList.add('on'); this.apply(); });
-      const up = (e: PointerEvent) => { if (!ids.delete(e.pointerId)) return; if (!ids.size) b.classList.remove('on'); this.apply(); };
+      b.addEventListener('pointerdown', e => { e.preventDefault(); ids.add(e.pointerId); this.capture(b, e.pointerId); b.classList.add('on'); if (name === 'tuck') this.tuck.press(this.airborne); else if (name === 'brake' && !this.airborne) this.tuck.off(); this.apply(); });
+      const up = (e: PointerEvent) => { if (!ids.delete(e.pointerId)) return; if (!ids.size) { b.classList.remove('on'); if (name === 'tuck') this.tuck.lift(); } this.apply(); };
       for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(n, up);
     });
   }
@@ -98,9 +99,10 @@ export class Hud {
   private apply() {
     const t: TouchInput = this.host.touch, air = this.airborne;
     t.jump = this.down('jump');
-    t.tuck = !air && this.down('tuck');
+    t.tuck = !air && this.tuck.on;
     t.brake = !air && this.down('brake');
-    t.flip = air ? Number(this.down('tuck')) - Number(this.down('brake')) : 0;
+    t.flip = air ? Number(this.tuck.flip) - Number(this.down('brake')) : 0;
+    const b = this.touchEl.querySelector('[data-b=tuck]')!; b.classList.toggle('lock', this.tuck.on && !air); if (air) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(this.tuck.on));
     t.grab = this.down('g1') ? 1 : this.down('g2') ? 2 : this.down('g3') ? 3 : 0;
   }
   private setAir(air: boolean) {
@@ -117,8 +119,12 @@ export class Hud {
 
   setDiscipline(d: Discipline) { GRABS[d].forEach((name, i) => this.touchEl.querySelector(`[data-b=g${i + 1}]`)!.textContent = name); }
 
+  /** Stand up: after a crash, a reset or the finish. */
+  standUp() { this.tuck.off(); this.apply(); }
+
   /** Let go of every touch control. */
   release() {
+    this.tuck.off();
     this.endSteer();
     for (const s of this.held.values()) s.clear();
     this.touchEl.querySelectorAll('[data-b]').forEach(b => b.classList.remove('on'));
@@ -156,7 +162,8 @@ export class Hud {
     const air = h.airborne && h.airTime > 0.25;
     this.show('air', air);
     if (air) this.text('airt', h.airTime.toFixed(1) + ' s');
-    if (h.airborne !== this.airborne) this.setAir(h.airborne);
+    // Little hops keep the ground buttons, so a tap on Tuck isn't lost to a bump
+    const up = h.airborne && h.airTime > 0.15; if (up !== this.airborne) this.setAir(up);
   }
 
   private later(el: HTMLElement, ms: number) { const id = window.setTimeout(() => { el.remove(); this.timers.delete(id); }, ms); this.timers.add(id); }

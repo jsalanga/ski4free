@@ -14,6 +14,15 @@ for (const [d, n] of [['ski', 'skier'], ['board', 'boarder']] as const) it(`${n}
   }
 });
 
+it('riders look where they are going, forwards and switch', () => {
+  for (const [d, n] of [['ski', 'skier'], ['board', 'boarder']] as const) for (const spin of [-5, 5]) for (const sw of [false, true]) for (const s of [{}, { tuck: 1 }, { lean: 1 }, { lean: -1 }, { charge: 1 }]) {
+    const joints = Object.keys(rig[n].bones), h = new HeroPose({ rig: rig[n], joints, parts: [], inverse: [] } as HeroAsset, d), bones = joints.map(() => new THREE.Bone()), base = { mode: 'ground', speed: 15, tuck: 0, charge: 0, brake: 0, grab: 0, flipVel: 0, finished: false };
+    for (let i = 0; i < 20; i++) h.update({ ...base, mode: 'air', spinVel: spin, switchStance: false } as any, 1 / 60, i / 60, 0, 0, 0, 0.024, bones); for (let i = 0; i < 60; i++) h.update({ ...base, ...s, spinVel: 0, switchStance: sw } as any, 1 / 60, i / 60, 0, (s as any).lean ?? 0, 0, 0.024, bones);
+    const rest = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().fromArray(rig[n].bones.head.restMatrix)).invert(), look = new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(bones[joints.indexOf('head')].matrix).multiply(rest)), off = Math.atan2(Math.abs(look.x), look.z * (sw ? -1 : 1)) * 57.3;
+    expect(off, `${n} switch ${sw} ${JSON.stringify(s)} looks ${off.toFixed(0)} degrees off`).toBeLessThan(35);
+  }
+});
+
 it('no limb flips over while a pose settles', () => {
   for (const [d, n] of [['ski', 'skier'], ['board', 'boarder']] as const) {
     const joints = Object.keys(rig[n].bones), h = new HeroPose({ rig: rig[n], joints, parts: [], inverse: [] } as HeroAsset, d), bones = joints.map(() => new THREE.Bone()), q = (b: THREE.Bone) => new THREE.Quaternion().setFromRotationMatrix(b.matrix), base = { mode: 'ground', speed: 15, tuck: 0, charge: 0, brake: 0, grab: 0, spinVel: 0, flipVel: 0, switchStance: false, finished: false };

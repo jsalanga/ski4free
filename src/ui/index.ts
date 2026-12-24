@@ -12,7 +12,7 @@ const backBtn = () => btn('back', `${ICON.back}<span>Back</span>`, 'ghost');
 
 const HOWTO: [string, string, string, string][] = [
   ['Steer, or spin in the air', 'A D or left and right arrows', 'Left stick', 'Drag on the left half'],
-  ['Tuck and brake', 'W and S, or up and down', 'Triggers', 'Tuck and Brake buttons'],
+  ['Tuck and brake', 'W and S, or up and down', 'Triggers', 'Tap Tuck on or off, hold Brake'],
   ['Jump: hold to charge, release to pop', 'Space', 'A', 'Jump button'],
   ['Grabs, in the air', 'J K L', 'X Y B', 'Grab buttons'],
   ['Flips: press after takeoff', 'W and S', 'Left stick up and down', 'Flip buttons'],
@@ -351,7 +351,7 @@ export const createUI: CreateUI = (root, host) => {
     setLoading(f, label) { loadF = f; loadLabel = label; paintLoading(); },
     updateHud(h) { hud.update(h); },
     popup(p) { hud.popup(p); },
-    message(t, k) { hud.message(t, k); },
+    message(t, k) { hud.message(t, k); }, standUp() { hud.standUp(); },
     countdown(n) { hud.countdown(n); },
     results(r) {
       result = r; courseId = r.courseId; discipline = r.discipline; hud.setDiscipline(discipline); resultAt = performance.now();

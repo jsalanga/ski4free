@@ -247,6 +247,7 @@
 .fl .pad{position:absolute;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));width:208px;height:176px}
 .fl .pad button{position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;background:rgba(13,27,58,.82);border:3px solid var(--snow);font:italic 800 1.15em/1 var(--cond);font-stretch:condensed;text-align:center}
 .fl .pad button.on{background:var(--sun);color:var(--navy)}
+.fl .pad .tuck.lock{background:var(--cyan);color:var(--navy);border-color:var(--navy);outline:3px solid var(--cyan)}
 .fl .pad .jump{right:0;bottom:0;width:108px;height:108px;border-radius:50%;background:rgba(255,75,46,.92);color:var(--navy);font-size:1.7em}
 .fl .pad .tuck{right:14px;bottom:118px;width:80px;height:58px}
 .fl .pad .brake{right:122px;bottom:8px;width:74px;height:70px}
