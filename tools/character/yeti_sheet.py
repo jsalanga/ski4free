@@ -29,8 +29,8 @@ def rider():
 def main(args):
     os.makedirs(Y.SHOTS, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); cam = cel.setup(RES); MAT.update(cel=cel.cel_material('yeti_cel'), ink=cel.ink_material()); T = []; f = Y.CLIPS; rest = Y.REST; A = (0, 1.75, 0)
     T += [tile(cam, rest, (.4, 2.3, 9.2), (.4, 1.75, 0), 62, 'front, 1.75 m rider', extra=rider()), tile(cam, rest, (9.2, 2.2, .3), A, 62, 'side'), tile(cam, rest, (0, 2.6, -9.2), A, 62, 'back'), tile(cam, rest, (5, 3, 7.7), A, 62, 'three quarter'), tile(cam, rest, (1.3, 3.1, 4.4), (0, 2.72, .2), 80, 'face'), tile(cam, rest, (.0, 2.3, 9.2), A, 62, 'phone model', low=True)]
-    # What the player sees: about 60 px tall on white, real size and four times enlarged
-    bg = [n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'BACKGROUND'][0]; keep = tuple(bg.inputs[0].default_value); bg.inputs[0].default_value = (.93, .95, 1, 1); s = tile(cam, f['run']['f'](.40), (4, 16, 38), (0, 1.75, 0), 36 * 41.3 / 5.6, '', (84, 84)); bg.inputs[0].default_value = keep
+    # What the player sees: about 60 px tall on white, real size and three times enlarged
+    bg = [n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'BACKGROUND'][0]; keep = tuple(bg.inputs[0].default_value); bg.inputs[0].default_value = (.93, .95, 1, 1); s = tile(cam, f['run']['f'](.40), (4, 16, 38), (0, 1.75, 0), 36 * 41.3 / 4.6, '', (84, 84)); bg.inputs[0].default_value = keep
     q = np.ones((RES[1], RES[0], 4), 'f4'); q[..., :3] = s[0, 0, :3]; big = np.repeat(np.repeat(s, 3, 0), 3, 1); q[4:4 + big.shape[0], 44:44 + big.shape[1]] = big; q[-92:-8, 128:212] = s; T.append(q)
     for x, e in ((0, 's'), (.12, 's'), (.25, 's'), (.38, 's'), (.12, 'c'), (.38, 'c'), (.62, 'c')): T.append(tile(cam, f['run']['f'](x), *(((9.5, 2, .6), (0, 1.7, .2), 58) if e == 's' else ((1.5, 6.5, 11.5), (0, 1.6, .3), 74)), 'run %.2f' % x))
     for t in (.30, Y.SNACK, .90, 1.02, Y.GULP, 2.30, 2.80): T.append(tile(cam, f['gobble']['f'](t), (3.8, 2.7, 9.6), (.35, 1.65, .7), 55, 'gobble %.2f s' % t))

@@ -77,7 +77,7 @@ def eul(y, p, r):
 def noise(i, k=0): return (math.sin(i * 127.1 + k * 311.7 + 17.3) * 43758.5453) % 1  # fixed scatter
 
 # ---------------------------------------------------------------- colours
-C = {k: lin(v) for k, v in dict(root='#6488ca', mid='#bdd4f4', tip='#f4f8ff', lowroot='#4d6cad', lowmid='#9dbbe9', lowtip='#e2ecfd', skin='#3d4c78', skin2='#2c375c', palm='#55679a', belly='#7389bb', belly2='#93a9d6',
+C = {k: lin(v) for k, v in dict(root='#7c9bd6', mid='#d3e2f8', tip='#fbfcff', lowroot='#5f7dbd', lowmid='#b6ccf0', lowtip='#eef3fe', skin='#3d4c78', skin2='#2c375c', palm='#55679a', belly='#7389bb', belly2='#93a9d6',
                                 gum='#a3283a', mouth='#6d1230', tongue='#ff6f61', lip='#27304f', tooth='#fffbea', eye='#ffe873', pupil='#15122a', horn='#43345c', horn2='#f2b04c', claw='#e9e2cf', ski='#ffcb1f', ski2='#ff3d5a', brow='#ffffff').items()}
 def fur(y): k = ss(y, .5, 2.1); return [C['low' + a] * (1 - k) + C[a] * k for a in ('root', 'mid', 'tip')]
 
