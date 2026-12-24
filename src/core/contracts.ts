@@ -5,8 +5,8 @@ import type { CourseLine } from './types';
 export type Mode = 'free' | 'score' | 'classic';
 export interface LastPick { mode?: Mode; mountain?: string; course?: string; discipline?: Discipline }
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
-/** Official Mammoth five-step rating. */
-export type Rating = 'easiest' | 'slightly-difficult' | 'difficult' | 'very-difficult' | 'extremely-difficult';
+/** Each resort's own words: Mammoth's five steps, then Big Bear's four. */
+export type Rating = 'easiest' | 'slightly-difficult' | 'difficult' | 'very-difficult' | 'extremely-difficult' | 'easier' | 'more-difficult' | 'most-difficult' | 'expert';
 export interface CourseInfo { id: string; name: string; tagline: string; rating: Rating; ratingNote?: string; conditions: string; length: number; drop: number; avgDeg: number; maxDeg: number; line: CourseLine['line']; medals: { bronze: number; silver: number; gold: number } }
 export interface MountainInfo { id: string; name: string; region: string; summitFt: number; verticalFt: number; attribution: string[]; courses: CourseInfo[] }
 export interface TrickPopup { label: string; points: number; kind: 'trick' | 'bonus' | 'bad' }

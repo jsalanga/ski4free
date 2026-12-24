@@ -21,11 +21,15 @@ export const RATINGS: Record<Rating, { label: string; shape: string }> = {
   'easiest': { label: 'Easiest', shape: '<circle cx="12" cy="12" r="9" fill="#14874a"/>' },
   'slightly-difficult': { label: 'Slightly difficult', shape: '<path d="M3.5 3.5h17v17h-17z" fill="#1b62c9"/>' },
   'difficult': { label: 'Difficult', shape: '<path d="M12 0 24 12 12 24 0 12z" fill="#0b0f18"/><path d="M7 7h10v10H7z" fill="#2f7fe8" stroke="#fff" stroke-width="1"/>' },
+  'easier': { label: 'Easier', shape: '<circle cx="12" cy="12" r="9" fill="#14874a"/>' },
+  'more-difficult': { label: 'More difficult', shape: '<path d="M3.5 3.5h17v17h-17z" fill="#1b62c9"/>' },
+  'most-difficult': { label: 'Most difficult', shape: '<path d="M12 1 21 12 12 23 3 12z" fill="#0b0f18"/>' },
+  'expert': { label: 'Expert', shape: '<path d="M11 2 20 12 11 22 2 12z" fill="#0b0f18"/><path d="M29 2 38 12 29 22 20 12z" fill="#0b0f18"/>' },
   'very-difficult': { label: 'Very difficult', shape: '<path d="M12 1 21 12 12 23 3 12z" fill="#0b0f18"/>' },
   'extremely-difficult': { label: 'Extremely difficult', shape: '<path d="M11 2 20 12 11 22 2 12z" fill="#0b0f18"/><path d="M29 2 38 12 29 22 20 12z" fill="#0b0f18"/>' },
 };
 export const ratingIcon = (r: Rating) => {
-  const wide = r === 'extremely-difficult';
+  const wide = r === 'extremely-difficult' || r === 'expert';
   return `<span class="rate-ico${wide ? ' wide' : ''}">${svg(RATINGS[r].shape, wide ? '0 0 40 24' : '0 0 24 24', 'rate-svg')}</span>`;
 };
 
