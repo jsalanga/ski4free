@@ -7,7 +7,7 @@ const { pass, uniform, screenUV, vec2, vec3, vec4, float, mix, smoothstep, max, 
 
 export interface QualityCfg { pixelRatio: number; samples: number; shadowSize: number; shadowRange: number; trees: [number, number, number]; particles: number; flakes: number; trackLen: number; shafts: number; bloom: boolean; lod: number; minScale: number }
 export const QUALITY: Record<QualityTier, QualityCfg> = {
-  ultra: { pixelRatio: 1.5, samples: 4, shadowSize: 3072, shadowRange: 85, trees: [130, 480, 2600], particles: 3600, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 2.7, minScale: 0.75 },
+  ultra: { pixelRatio: 1.5, samples: 4, shadowSize: 3072, shadowRange: 85, trees: [170, 650, 3000], particles: 3600, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 2.7, minScale: 0.75 },
   medium: { pixelRatio: 1.25, samples: 4, shadowSize: 2048, shadowRange: 70, trees: [45, 220, 1500], particles: 1300, flakes: 1200, trackLen: 1500, shafts: 12, bloom: true, lod: 2.1, minScale: 0.6 },
   mobile: { pixelRatio: 1.5, samples: 0, shadowSize: 1024, shadowRange: 45, trees: [20, 120, 850], particles: 500, flakes: 400, trackLen: 700, shafts: 0, bloom: true, lod: 1.6, minScale: 0.5 },
 };
@@ -26,7 +26,7 @@ export class Engine {
     let col: any = src.rgb; if (this.cfg.bloom) { const b = bloom(src, 0.32, 0.55, 1.02); col = col.add(b.rgb); }
     if (taps) { const rays = Fn(() => { const d = this.sunUV.sub(screenUV).mul(0.85 / taps), j = noise(screenUV.mul(vec2(this.aspect, 1)).mul(3.7)).w; let acc: any = float(0); for (let i = 0; i < taps; i++) acc = acc.add(float(1).sub(src.sample(clamp(screenUV.add(d.mul(float(i).add(j))), 0.001, 0.999)).a).mul(Math.pow(0.93, i))); const dist = length(this.sunUV.sub(screenUV).mul(vec2(this.aspect, 1))); return acc.div(taps * 0.62).mul(smoothstep(1.15, 0.05, dist)); })(); col = col.add(env.hazeSun.mul(rays).mul(this.sunVis).mul(env.glow.mul(0.16).add(0.07))); }
     const g = Fn(() => {
-      let c: any = max(col, 0).toVar(); const a = 0.62; c = mix(c, float(a).add(float(1 - a).mul(float(1).sub(exp(c.sub(a).div(1 - a).negate().mul(0.8))))), step(a, c));
+      let c: any = max(col, 0).toVar(); const a = 0.62; c = mix(c, float(a).add(float(1 - a).mul(float(1).sub(exp(c.sub(a).div(1 - a).negate().mul(1.02))))), step(a, c));
       const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.13); c = mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), 0.2); c = c.mul(mix(vec3(0.965, 0.985, 1.06), vec3(1.005, 1, 1), smoothstep(0.1, 0.7, l)));
       const q = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), r = length(q), ang = atan(q.y, q.x), streak = noise(vec2(ang.mul(3.1), env.time.mul(1.9).add(r.mul(0.25)))).x.mul(0.5).add(noise(vec2(ang.mul(9.3), env.time.mul(2.7))).y.mul(0.5)); c = c.add(vec3(0.95, 0.98, 1).mul(smoothstep(0.66, 0.76, streak)).mul(smoothstep(0.62, 1.15, r)).mul(this.speed).mul(0.3));
       c = c.mul(float(1).sub(smoothstep(0.55, 1.25, r).mul(0.3))); return vec4(mix(vec3(0.012, 0.03, 0.09), c, this.fade), 1);

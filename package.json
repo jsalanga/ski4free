@@ -9,7 +9,8 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "import:mammoth": "node tools/import/import.mjs mammoth"
+    "check:e2e": "node tools/check/e2e.mjs",
+    "import:mammoth": "cd tools/import && node download.mjs && node build.mjs && node verify.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

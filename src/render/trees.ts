@@ -10,7 +10,7 @@ function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat
   for (let t = 0; t < tiers; t++) {
     const f = t / tiers, y0 = 0.1 + f * 0.83, top = Math.min(1, y0 + 2.3 / tiers * (1 - f * 0.35) + 0.035), rad = (0.225 + squat * 0.12) * Math.pow(1 - f, 0.85) + 0.022, droop = 0.05 * (1 - f) + 0.012, base = p.length / 3, off = rnd() * 6.28;
     p.push(0, top, 0); n.push(0, 1, 0); s.push(0.9);
-    for (let k = 0; k < seg * 2; k++) { const a = off + k / (seg * 2) * Math.PI * 2, tip = k % 2 === 0, q = rad * (tip ? 0.8 + rnd() * 0.42 : 0.6), y = y0 - (tip ? droop * (0.8 + rnd() * 0.5) : -droop * 0.45); p.push(Math.cos(a) * q, y, Math.sin(a) * q); n.push(Math.cos(a) * 0.86, 0.5, Math.sin(a) * 0.86); s.push(tip ? rnd() * 0.34 : 0.28 + rnd() * 0.42); }
+    for (let k = 0; k < seg * 2; k++) { const a = off + k / (seg * 2) * Math.PI * 2, tip = k % 2 === 0, q = rad * (tip ? 0.8 + rnd() * 0.26 : 0.66), y = y0 - (tip ? droop * (0.8 + rnd() * 0.5) : -droop * 0.45); p.push(Math.cos(a) * q, y, Math.sin(a) * q); n.push(Math.cos(a) * 0.86, 0.5, Math.sin(a) * 0.86); s.push(tip ? rnd() * 0.34 : 0.28 + rnd() * 0.42); }
     for (let k = 0; k < seg * 2; k++) ix.push(base, base + 1 + (k + 1) % (seg * 2), base + 1 + k);
     if (tiers > 4) { const c = p.length / 3; p.push(0, y0 + droop, 0); n.push(0, -1, 0); s.push(-0.4); for (let k = 0; k < seg * 2; k++) ix.push(c, base + 1 + k, base + 1 + (k + 1) % (seg * 2)); }
   }
@@ -47,7 +47,7 @@ export class Forest {
       const vis = lod === 2 ? sunBaked(p.add(vec3(0, 0, 0)), false) : mix(sunBaked(p, false), shadowNode.mul(sunBaked(p, false)), smoothstep(95, 70, p.sub(env.rider).length()));
       const deep = mix(vec3(0.018, 0.075, 0.085), vec3(0.035, 0.125, 0.085), rr), tip = mix(vec3(0.07, 0.21, 0.13), vec3(0.13, 0.25, 0.1), rr), leaf = mix(deep, tip, smoothstep(-0.2, 0.9, ty).mul(0.6).add(smoothstep(0.35, 0.05, sn).mul(0.4)));
       const bark = vec3(0.15, 0.09, 0.075), alb = mix(leaf, bark, step(sn, -0.7)), cap = smoothstep(lod === 2 ? 0.6 : 0.5, lod === 2 ? 0.86 : 0.62, sn.add(rr.sub(0.5).mul(0.24)).add(small.mul(0.06)));
-      const c = cel(mix(alb, vec3(0.93, 0.95, 1), cap), normalize(nn), vis, 0.22, 0.07); const under = smoothstep(-0.35, 0.05, sn).mul(0.45).add(0.55);
+      const c = cel(mix(alb, vec3(0.93, 0.95, 1), cap), normalize(nn), vis, lod === 0 ? 0.05 : 0.16, 0.07); const under = smoothstep(-0.35, 0.05, sn).mul(0.45).add(0.55);
       return haze(c.mul(under), p);
     })();
     return m;
