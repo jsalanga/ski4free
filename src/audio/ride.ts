@@ -8,7 +8,7 @@ interface Layer { gain: GainNode; filters: BiquadFilterNode[] }
 export class RideLayers {
   private layers: Record<LayerName, Layer>;
   private railTones: OscillatorNode[] = [];
-  private railOn = false;
+  private railOn = false; private wood = false;
   constructor(private s: Synth, out: AudioNode) {
     const layer = (bufs: [AudioBuffer, number, BiquadFilterType, number, number][], am?: [number, number]): Layer => {
       const gain = s.gain(0, out); let into: AudioNode = gain;
@@ -38,9 +38,10 @@ export class RideLayers {
   set(name: LayerName, level: number, t: number, tau: number) { glide(this.layers[name].gain.gain, level, t, tau); }
   private freq(name: LayerName, i: number, f: number, t: number) { glide(this.layers[name].filters[i].frequency, f, t, 0.08); }
 
-  rail(on: boolean, t: number) {
+  /** Metal rings; wood is a low scrape. */
+  rail(on: boolean, t: number, wood = this.wood) {
     if (on === this.railOn) return;
-    this.railOn = on; this.set('rail', on ? 0.27 : 0, t, on ? 0.012 : 0.04);
+    this.railOn = on; this.wood = wood; this.set('rail', on ? (wood ? 0.06 : 0.27) : 0, t, on ? 0.012 : 0.04);
   }
   silence(t: number) { this.railOn = false; for (const n of Object.keys(this.layers) as LayerName[]) this.set(n, 0, t, 0.05); }
 

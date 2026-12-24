@@ -43,3 +43,12 @@ it('in a hard turn the legs tip at least twice as far as the chest', () => {
     expect(legs, `${n} ${lean} legs`).toBeGreaterThan(35); expect(chest, `${n} ${lean} chest ${chest.toFixed(0)} legs ${legs.toFixed(0)}`).toBeLessThan(legs / 2); for (const k of ['shinL', 'shinR']) expect(at(k).y, `${n} ${lean} knee above the snow`).toBeGreaterThan(0.1);
   }
 });
+
+it('grinding: eyes along the rail, feet on it, low stance', () => {
+  for (const [d, n] of [['ski', 'skier'], ['board', 'boarder']] as const) for (const yaw of d === 'ski' ? [-Math.PI / 2, Math.PI / 2] : [-Math.PI / 2, 0, Math.PI / 2]) for (const sw of [false, true]) {
+    const joints = Object.keys(rig[n].bones), h = new HeroPose({ rig: rig[n], joints, parts: [], inverse: [] } as HeroAsset, d), bones = joints.map(() => new THREE.Bone()), at = (k: string) => new THREE.Vector3().setFromMatrixPosition(bones[joints.indexOf(k)].matrix); let o: ReturnType<HeroPose['update']>;
+    for (let i = 0; i < 90; i++) o = h.update({ mode: 'rail', speed: 14, vx: 0, vz: 14, yaw, tuck: 0, charge: 0, brake: 0, grab: 0, spinVel: 0, flipVel: 0, switchStance: sw, finished: false } as any, 1 / 60, i / 60, 0, 0, 0, 0.024, bones);
+    const rest = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().fromArray(rig[n].bones.head.restMatrix)).invert(), look = new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(bones[joints.indexOf('head')].matrix).multiply(rest)), way = -yaw - (sw ? Math.PI : 0), off = Math.abs(Math.atan2(Math.sin(Math.atan2(look.x, look.z) - way), Math.cos(Math.atan2(look.x, look.z) - way))) * 57.3;
+    expect(off, `${n} ${yaw.toFixed(1)} switch ${sw}: looks ${off.toFixed(0)} off`).toBeLessThan(35); expect(at('pelvis').y).toBeLessThan(0.68); expect(Math.abs(o!.ankle.L.y - o!.ankle.R.y)).toBeLessThan(0.03); if (d === 'ski') expect(at('footL').distanceTo(at('footR'))).toBeGreaterThan(0.45);
+  }
+});

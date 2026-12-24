@@ -15,6 +15,7 @@ export const TUNING = {
   spinRate: 6.4, flipRate: 5.6, airControl: 14,
   landPerfect: 0.26, landClean: 0.62, landMax: 1.15, flipMax: 1.05,
   hardImpact: 19,
+  railPull: 2,              // metres to the side of a rail within which a jump is drawn onto it
   crashTime: 1.5, graceTime: 1.6,
   treeRadius: 0.55, nearMiss: 2.1, nearMissSpeed: 11,
   softEdge: 26, hardEdge: 18, // metres past the edge of the run before the pull back starts, then before the rider is put back

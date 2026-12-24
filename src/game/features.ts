@@ -11,7 +11,7 @@ export type Piece = { d: number; lat: number } & (
   | { t: 'wall'; h: number; len: number; dir: 1 | -1 }
   | { t: 'lip'; h: number; w: number }
   | { t: 'pipe'; len: number }
-  | { t: 'rail'; len: number; kind: RailKind });
+  | { t: 'rail'; len: number; kind: RailKind; shape?: 'long' | 'kink' | 'bend' | 'down' | 'duo' });
 export interface Profile { f: (u: number, v: number) => number; uMax: number; vHalf: number }
 
 export const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

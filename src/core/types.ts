@@ -34,7 +34,7 @@ export type RideEvent =
   | { type: 'crash'; reason: 'tree' | 'landing' | 'tower' }
   | { type: 'recover' }
   | { type: 'nearMiss'; distance: number }
-  | { type: 'railOn' } | { type: 'railOff'; time: number }
+  | { type: 'railOn'; kind: 'rail' | 'box' | 'log' } | { type: 'railOff'; time: number; side: number; kind: 'rail' | 'box' | 'log' } // side: 0 straight along it, 1 across it
   | { type: 'offCourse' } | { type: 'reset' }
   | { type: 'shortcut'; drop: number }
   | { type: 'finish' };

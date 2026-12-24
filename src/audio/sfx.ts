@@ -57,8 +57,8 @@ export function playEvent(s: Synth, out: AudioNode, e: RideEvent, t: number) {
       break;
     }
     case 'recover': run(s, out, t, [69, 74, 78], 0.08, 0.13, 0.22); s.noise(out, t, { f: 500, to: 2000, peak: 0.25, a: 0.12, d: 0.15 }); break;
-    case 'railOn': s.tone(out, t, { f: 1760, peak: 0.16, d: 0.2, fm: 1.41, fmAmt: 1.5 }); s.noise(out, t, { f: 3000, q: 1.5, peak: 0.25, d: 0.07 }); break;
-    case 'railOff': s.tone(out, t, { f: 1175, peak: 0.1, d: 0.14, fm: 1.41, fmAmt: 1 }); break;
+    case 'railOn': if (e.kind === 'log') { s.tone(out, t, { f: 190, to: 95, peak: 0.4, d: 0.16 }); s.noise(out, t, { f: 700, q: 1, peak: 0.35, d: 0.1 }); break; } s.tone(out, t, { f: 1760, peak: 0.16, d: 0.2, fm: 1.41, fmAmt: 1.5 }); s.noise(out, t, { f: 3000, q: 1.5, peak: 0.25, d: 0.07 }); break;
+    case 'railOff': if (e.kind === 'log') break; s.tone(out, t, { f: 1175, peak: 0.1, d: 0.14, fm: 1.41, fmAmt: 1 }); break;
     case 'offCourse': run(s, out, t, [71, 66], 0.16, 0.14, 0.18, 'square'); break;
     case 'reset': s.noise(out, t, { f: 3000, to: 300, q: 1, peak: 0.6, a: 0.08, d: 0.3 }); break;
     case 'finish': {

@@ -2,7 +2,8 @@ import type { Heightfield, TreeField } from '../core/heightfield';
 import type { CourseLine, Discipline, RideEvent, RideInput, Shortcut } from '../core/types';
 import { DISCIPLINE, TUNING as T } from './tuning';
 
-export interface Rail { ax: number; ay: number; az: number; bx: number; by: number; bz: number }
+/** One straight stretch. Longer rails that bend are several joined by `next`; `on` marks every stretch but the first. */
+export interface Rail { ax: number; ay: number; az: number; bx: number; by: number; bz: number; kind?: 'rail' | 'box' | 'log'; next?: Rail; on?: boolean }
 export interface Obstacle { x: number; z: number; r: number }
 export interface RideWorld { field: Heightfield; trees: TreeField; course: CourseLine; rails: Rail[]; obstacles: Obstacle[]; groomed(x: number, z: number): number }
 export type RideMode = 'ground' | 'air' | 'rail' | 'crash';
@@ -29,7 +30,7 @@ export class Rider {
   crashT = 0; graceT = 0; crashSpin = 0;
   progress = 0; seg = 0; lateral = 0; halfWidth = 20; offCourse = false;
   cut = false; finished = false; time = 0; powder = 0;
-  rail: Rail | null = null; railT = 0; railTime = 0; private railCooldown = 0;
+  rail: Rail | null = null; railT = 0; railTime = 0; private railSide = 0; private slot = { x: 0, y: 0, z: 0 }; private railCooldown = 0; private offRail = 0;
   events: RideEvent[] = [];
   private cum: number[] = []; private coyote = 0; private jumpHeld = false; private flipReady = false; private carry = false; private passing = new Map<number, number>(); private nearSet = new Map<number, number>();
   private n2 = { x: 0, y: 1, z: 0 };
@@ -83,7 +84,7 @@ export class Rider {
   step(inp: RideInput) { this.carry = inp.tuck >= 0.3 || inp.brake >= 0.3;
     const dt = T.step; this.time += dt;
     if (this.graceT > 0) this.graceT -= dt;
-    if (this.railCooldown > 0) this.railCooldown -= dt;
+    if (this.railCooldown > 0) this.railCooldown -= dt; if (this.offRail > 0) this.offRail -= dt;
     this.tuck += ((this.mode === 'ground' ? inp.tuck : 0) - this.tuck) * Math.min(1, dt * 9);
     this.brake += ((this.mode === 'ground' ? inp.brake : 0) - this.brake) * Math.min(1, dt * 10);
     if (this.mode === 'crash') this.stepCrash(dt);
@@ -175,7 +176,7 @@ export class Rider {
     this.lean += (inp.steer * 0.4 - this.lean) * Math.min(1, dt * 5);
     // Small in-air steering so landings are controllable
     const rx = Math.cos(travel), rz = -Math.sin(travel); this.vx -= rx * inp.steer * T.airControl * 0.12 * dt; this.vz -= rz * inp.steer * T.airControl * 0.12 * dt;
-    this.integrate(dt, false);
+    this.guide(inp, dt); this.integrate(dt, false);
     if (this.railCooldown <= 0 && this.vy < 2 && this.tryRail()) return;
     if (this.groundGap <= 0) this.land();
   }
@@ -185,7 +186,7 @@ export class Rider {
     let off = wrap(this.yaw - travel); const sw = Math.abs(off) > Math.PI / 2; if (sw) off = wrap(off + Math.PI);
     const flipOff = Math.abs(this.airFlip - Math.round(this.airFlip / (2 * Math.PI)) * 2 * Math.PI), a = hs > 4 ? Math.abs(off) : 0, st = DISCIPLINE[this.discipline].stability;
     const small = this.airTime < 0.3;
-    if (!small && this.graceT <= 0 && (a > T.landMax * st || flipOff > T.flipMax || vn > T.hardImpact * st)) { this.crash('landing'); return; }
+    if (!small && this.graceT <= 0 && !(this.offRail > 0 && this.airTime < 0.8 && flipOff < T.flipMax) && (a > T.landMax * st || flipOff > T.flipMax || vn > T.hardImpact * st)) { this.crash('landing'); return; }
     if (sw && hs > 2) { this.yaw = wrap(this.yaw + Math.PI); this.switchStance = !this.switchStance; }
     const worst = Math.max(a, flipOff * 0.8), q = worst < T.landPerfect && vn < 10 ? 'perfect' : worst < T.landClean && vn < 15 ? 'clean' : 'sketchy';
     const s0 = Math.hypot(this.vx, this.vy, this.vz); this.vx += n.x * vn; this.vy += n.y * vn; this.vz += n.z * vn;
@@ -198,23 +199,45 @@ export class Rider {
   private tryRail(): boolean {
     for (const r of this.w.rails) {
       const dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az, q = dx * dx + dz * dz, t = ((this.x - r.ax) * dx + (this.z - r.az) * dz) / q;
-      if (t < -0.02 || t > 0.94) continue;
+      if (t < -0.02 || t > (r.next ? 1 : 0.94)) continue;
       const px = r.ax + dx * t, pz = r.az + dz * t, py = r.ay + dy * t;
       if (Math.hypot(this.x - px, this.z - pz) > 1.0 || this.y > py + 0.35 || this.y < py - 0.55) continue;
       const len = Math.sqrt(q + dy * dy), along = (this.vx * dx + this.vy * dy + this.vz * dz) / len; if (along < 4) continue;
-      this.rail = r; this.railT = Math.max(0, t); this.railTime = 0; this.mode = 'rail'; this.vx = dx / len * along; this.vy = dy / len * along; this.vz = dz / len * along; this.airFlip = 0; this.flipVel = 0;
-      this.emit({ type: 'railOn' }); return true;
+      this.rail = r; this.railT = Math.max(0, t); this.slot.x = this.x - r.ax - dx * this.railT; this.slot.y = this.y - r.ay - dy * this.railT; this.slot.z = this.z - r.az - dz * this.railT; this.railTime = this.railSide = 0; this.mode = 'rail'; this.speed = along; this.charge = 0; this.vx = dx / len * along; this.vy = dy / len * along; this.vz = dz / len * along; this.airFlip = 0; this.flipVel = 0;
+      this.emit({ type: 'railOn', kind: r.kind ?? 'rail' }); return true;
     }
     return false;
   }
+  /** Draws a jump that is already heading for a rail onto it. Coming in well off to the side, or steering away, gets no help. */
+  private guide(inp: RideInput, dt: number) {
+    if (this.railCooldown > 0) return; let best: Rail | null = null, bs: number = T.railPull, bu = 0;
+    for (const r of this.w.rails) {
+      const dx = r.bx - r.ax, dz = r.bz - r.az, l = Math.hypot(dx, dz), u = ((this.x - r.ax) * dx + (this.z - r.az) * dz) / l; if (u < (r.on ? 0 : -18) || u > l) continue;
+      const s = Math.abs((this.z - r.az) * dx - (this.x - r.ax) * dz) / l; if (s < bs) { best = r; bs = s; bu = u; }
+    }
+    if (!best) return; const r = best, dx = r.bx - r.ax, dz = r.bz - r.az, l = Math.hypot(dx, dz), ex = dx / l, ez = dz / l, along = this.vx * ex + this.vz * ez, side = this.vz * ex - this.vx * ez, s = (this.z - r.az) * ex - (this.x - r.ax) * ez;
+    if (along < 4 || Math.abs(side) > along * 0.5 || inp.steer * s > 0.5 * Math.abs(s) && this.airTime > 0.2 && bs > 1) return;
+    const dv = (clamp(-s * 5, -4, 4) - side) * Math.min(1, dt * 9); this.vx -= ez * dv; this.vz += ex * dv;
+    // Come down near the start of it: hold up a jump that falls short, hurry one that would sail over
+    let left = l - bu; for (let q = r.next, n = 0; q && n < 12; q = q.next, n++) left += Math.hypot(q.bx - q.ax, q.bz - q.az);
+    const tilt = (r.by - r.ay) / l, h = this.y - (r.ay + tilt * bu) - 0.1, w = this.vy - along * tilt, g = T.airGravity, x = along * (w + Math.sqrt(Math.max(0, w * w + 2 * g * Math.max(0, h)))) / g, lo = Math.max(0, -bu) + 1, hi = Math.max(lo + 0.5, left * 0.4 + Math.max(0, -bu)), t = Math.max(0.12, clamp(x, lo, hi) / along);
+    if (x < lo || x > hi) this.vy -= clamp(2 * (h + w * t) / (t * t) - g, -9, 16) * dt;
+  }
   private stepRail(inp: RideInput, dt: number) {
-    const r = this.rail!, dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az, len = Math.hypot(dx, dy, dz); this.railTime += dt;
-    let v = (this.vx * dx + this.vy * dy + this.vz * dz) / len; v += (-dy / len * T.gravity - 0.4) * dt; this.railT += v * dt / len;
-    this.x = r.ax + dx * this.railT; this.y = r.ay + dy * this.railT; this.z = r.az + dz * this.railT; this.vx = dx / len * v; this.vy = dy / len * v; this.vz = dz / len * v;
-    this.spinVel += (-inp.steer * 4.5 - this.spinVel) * Math.min(1, dt * 8); this.yaw = wrap(this.yaw + this.spinVel * dt); this.airSpin += this.spinVel * dt; this.normal.x = 0; this.normal.y = 1; this.normal.z = 0;
+    let r = this.rail!; this.railTime += dt; this.lean -= this.lean * Math.min(1, dt * 8);
+    let v = this.speed, len = Math.hypot(r.bx - r.ax, r.by - r.ay, r.bz - r.az); v += (-(r.by - r.ay) / len * T.gravity - 0.4) * dt; this.railT += v * dt / len;
+    while (this.railT >= 1 && r.next) { const over = (this.railT - 1) * len; r = this.rail = r.next; len = Math.hypot(r.bx - r.ax, r.by - r.ay, r.bz - r.az); this.railT = over / len; }
+    const dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az, flat = Math.hypot(dx, dz);
+    const o = this.slot, k = Math.exp(-22 * dt); o.x *= k; o.y *= k; o.z *= k; // slides onto the rail instead of snapping
+    this.x = r.ax + dx * this.railT + o.x; this.y = r.ay + dy * this.railT + o.y; this.z = r.az + dz * this.railT + o.z; this.vx = dx / len * v; this.vy = dy / len * v; this.vz = dz / len * v;
+    // Steering turns you. Hands off, skis settle across the rail and a board either along or across it, straightening up before the end
+    const rel = wrap(this.yaw - Math.atan2(dx, dz)), H = Math.PI / 2, off = !r.next && (1 - this.railT) * len < v * 0.42, sign = Math.sign(Math.abs(rel) > 0.05 ? rel : this.airSpin || 1);
+    const goal = off ? (Math.abs(rel) < 2 ? 0 : Math.PI * Math.sign(rel)) : this.discipline === 'ski' ? H * sign : Math.round(rel / H) * H;
+    const want = Math.abs(inp.steer) > 0.15 ? -inp.steer * 4.5 : clamp(wrap(goal - rel) * 9, -6, 6); this.spinVel += (want - this.spinVel) * Math.min(1, dt * 12); this.yaw = wrap(this.yaw + this.spinVel * dt); this.airSpin += this.spinVel * dt;
+    this.railSide += Math.abs(Math.sin(rel)) * dt; this.normal.x = -dx * dy / (len * flat); this.normal.y = flat / len; this.normal.z = -dz * dy / (len * flat); this.groundGap = this.y - this.w.field.height(this.x, this.z);
     if (inp.jump) this.charge = Math.min(1, this.charge + dt / T.jumpChargeTime);
     const popOff = this.jumpHeld && !inp.jump && this.charge > 0;
-    if (this.railT >= 1 || popOff || v < 1) { const spin = this.airSpin; this.rail = null; this.railCooldown = 0.4; this.emit({ type: 'railOff', time: this.railTime }); if (popOff) this.pop(); else { this.takeOff(); this.vy += 0.8; } this.airSpin = spin; this.coyote = 0; }
+    if (this.railT >= 1 || popOff || v < 1) { const spin = this.airSpin; this.rail = null; this.railCooldown = 0.3; this.offRail = 0.9; this.emit({ type: 'railOff', time: this.railTime, side: this.railSide / this.railTime, kind: r.kind ?? 'rail' }); if (popOff) this.pop(); else { this.takeOff(); this.vy += 0.8; } this.airSpin = spin; this.coyote = 0; }
   }
   crash(reason: 'tree' | 'landing' | 'tower') { this.mode = 'crash'; this.crashT = T.crashTime; this.crashSpin = 0; this.rail = null; this.charge = 0; this.vx *= 0.55; this.vz *= 0.55; this.vy = Math.max(this.vy * 0.2, 2.2); this.emit({ type: 'crash', reason }); }
   private stepCrash(dt: number) {

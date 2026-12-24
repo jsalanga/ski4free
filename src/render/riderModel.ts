@@ -102,7 +102,7 @@ export class RiderModel {
     const bank = r.mode === 'ground' ? Math.atan(-r.yawRate * r.speed / 22) / BANK * (1 - 0.35 * r.brake) * (1 - 0.3 * r.slip) : r.lean * 0.6; this.lean += (Math.max(-1, Math.min(1, bank * 0.9 + r.lean * 0.1)) - this.lean) * K(8); this.grabB += ((r.grab && air ? 1 : 0) - this.grabB) * K(11);
     const want = 0.26 + sp * 0.12 + r.tuck * 0.42 + r.charge * 0.42 + this.land * 0.55 + r.brake * 0.12 + Math.abs(this.lean) * 0.16 + this.airB * (0.16 + 0.34 * this.grabB) + (Math.abs(r.flipVel) > 2 ? 0.35 : 0); this.crouch += (Math.min(want, 0.95) - this.crouch) * K(12);
     // Root orientation: follow the slope, bank into the turn
-    const n = r.mode === 'ground' ? tmpA.set(r.normal.x, r.normal.y, r.normal.z) : tmpA.set(r.normal.x * 0.3, 1, r.normal.z * 0.3).normalize(); this.up.lerp(n, K(air ? 2.5 : 16)).normalize();
+    const n = r.mode === 'ground' || r.mode === 'rail' ? tmpA.set(r.normal.x, r.normal.y, r.normal.z) : tmpA.set(r.normal.x * 0.3, 1, r.normal.z * 0.3).normalize(); this.up.lerp(n, K(air ? 2.5 : 16)).normalize();
     if (r.switchStance !== this.wasSwitch) { this.wasSwitch = r.switchStance; this.stanceYaw = Math.PI * (r.switchStance ? 1 : 0); }
     this.flipShow = crash ? r.crashSpin : air ? r.airFlip : settle(this.flipShow, dt);
     const m = new THREE.Matrix4(), f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), x = new THREE.Vector3().crossVectors(this.up, f).normalize(), z = new THREE.Vector3().crossVectors(x, this.up); m.makeBasis(x, this.up, z); this.root.quaternion.setFromRotationMatrix(m); this.root.position.copy(pos);

@@ -2,7 +2,7 @@ import type { MountainAssets, TerrainFeature } from '../core/heightfield';
 import type { CourseInfo, MountainInfo, Rating } from '../core/contracts';
 import type { CourseLine } from '../core/types';
 import type { Obstacle, Rail, RideWorld } from './rider';
-import { kicker, profile, speedProfile, type Piece } from './features';
+import { kicker, profile, speedProfile, ss, type Piece } from './features';
 import { LAYOUTS } from './layouts';
 import { rockField } from './rocks';
 
@@ -47,12 +47,22 @@ export function buildCourse(a: MountainAssets, id: string, defs = MAMMOTH): Cour
     if (n === 'rol') return { t: 'roller', ...at0, h: 1.9, L: 13, back: 12, w }; if (n === 'who') { const q = Math.max(9, Math.min(19, sp * 0.68)); return { t: 'whoops', ...at0, h: q * 0.62 * 0.24 / 1.6, s: q, n: 3, w: Math.min(16, w) }; }
     if (n === 'step') return { t: 'step', ...at0, h: 2.6, L: 17, w: Math.min(16, w), rock: false }; if (n === 'rock') return { t: 'step', ...at0, h: 3.6, L: 20, w: Math.min(15, w), rock: true };
     if (n === 'wall') return { t: 'wall', ...at0, h: 3.4, len: 44, dir: lat < 0 ? -1 : 1 }; if (n === 'lip') return { t: 'lip', ...at0, h: 1.9, w: Math.min(26, w) }; if (n === 'pipe') return { t: 'pipe', ...at0, len: 150 };
-    if (n === 'rail' || n === 'box' || n === 'log') return { t: 'rail', ...at0, len: Math.max(10, Math.min(22, sp * 0.85)), kind: n }; throw new Error(`Unknown feature "${n}"`);
+    if (n === 'rail' || n === 'box' || n === 'log') return { t: 'rail', ...at0, len: Math.max(12, Math.min(22, sp * 0.95)), kind: n };
+    if (n === 'long' || n === 'kink' || n === 'bend' || n === 'down' || n === 'duo') return { t: 'rail', ...at0, len: Math.max(20, Math.min(38, sp * (n === 'down' ? 1.2 : 1.9))), kind: 'rail', shape: n }; throw new Error(`Unknown feature "${n}"`);
   };
+  /** Heights and sideways bends along a rail, then the ramp that leads onto it. */
   const addRail = (p: Piece & { t: 'rail' }) => {
-    pieces.push(place({ t: 'kicker', d: p.d, lat: p.lat, h: 0.85, L: 7, table: 0.8, land: 1.4, w: 2.4, side: 1, size: 'rail' })); const c = at(p.d), sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), px = (u: number) => c.x - cz * p.lat + sx * u, pz = (u: number) => c.z + sx * p.lat + cz * u, u0 = 8.6, u1 = u0 + p.len; let raise = 0.75;
-    const ya = f.base(px(u0), pz(u0)), yb = f.base(px(u1), pz(u1)); for (let k = 1; k < 8; k++) raise = Math.max(raise, f.base(px(u0 + p.len * k / 8), pz(u0 + p.len * k / 8)) - ya - (yb - ya) * k / 8 + 0.45);
-    const r: Rail = { ax: px(u0), az: pz(u0), ay: ya + raise, bx: px(u1), bz: pz(u1), by: yb + raise }; rails.push(r); pieces.push({ piece: p, x: r.ax, z: r.az, yaw: c.yaw, uMin: 0, uMax: p.len, vHalf: 0.4, feature: null, rail: r });
+    const c = at(p.d), sx = Math.sin(c.yaw), cz = Math.cos(c.yaw), u0 = 8.6, sh = p.shape, toC = -Math.sign(p.lat || Math.sin(p.d)), pt = (u: number, v: number) => { const l = p.lat + v; return { x: c.x - cz * l + sx * u, z: c.z + sx * l + cz * u }; };
+    const run = (from: number, len: number, up: (k: number) => number, bend: number): Rail[] => {
+      const n = Math.max(1, Math.round(len / (bend ? 4 : 10))), P = Array.from({ length: n + 1 }, (_, i) => { const k = i / n, q = pt(from + len * k, bend * ss(0, 1, k)); return { ...q, y: f.base(q.x, q.z) + up(k) }; }); let lift = 0;
+      for (let i = 0; i < n; i++) for (let k = 0; k <= 4; k++) { const w = k / 4, A = P[i], B = P[i + 1]; lift = Math.max(lift, f.base(A.x + (B.x - A.x) * w, A.z + (B.z - A.z) * w) + 0.42 - A.y - (B.y - A.y) * w); }
+      const R: Rail[] = P.slice(1).map((B, i) => ({ ax: P[i].x, ay: P[i].y + lift, az: P[i].z, bx: B.x, by: B.y + lift, bz: B.z, kind: p.kind, on: i > 0 })); R.forEach((r, i) => { r.next = R[i + 1]; }); return R;
+    };
+    const clear = (v: number) => { for (let u = 0; u <= p.len; u += 3) { const q = pt(u0 + u, v * ss(0, 1, u / p.len)); let ok = true; a.trees.near(q.x, q.z, 2.4, () => { ok = false; }); if (!ok || obstacles.some(o => Math.hypot(o.x - q.x, o.z - q.z) < o.r + 2)) return false; } return true; };
+    const bend = sh === 'bend' && clear(toC * 3.4) ? toC * 3.4 : 0, half = (p.len - 5) / 2;
+    const sets = sh === 'duo' ? [run(u0, half, () => 0.85, 0), run(u0 + half + 5, half, () => 0.6, 0)] : [run(u0, p.len, sh === 'kink' ? k => 0.75 + 0.7 * ss(0, 0.45, k) * (1 - ss(0.55, 1, k)) : sh === 'down' ? k => 1.45 - 0.9 * k : () => 0.75, bend)];
+    const r0 = sets[0][0]; pieces.push(place({ t: 'kicker', d: p.d, lat: p.lat, h: Math.min(1.9, r0.ay - f.base(r0.ax, r0.az) + 0.1), L: 7, table: 0.8, land: 1.4, w: 2.4, side: 1, size: 'rail' }));
+    for (const R of sets) { rails.push(...R); pieces.push({ piece: p, x: R[0].ax, z: R[0].az, yaw: c.yaw, uMin: 0, uMax: p.len, vHalf: 0.4, feature: null, rail: R[0] }); }
   };
   const GROUP_GAP = 1.9, REST_GAP = 4, sections = LAYOUTS[id] ?? [];
   sections.forEach((sec, si) => {

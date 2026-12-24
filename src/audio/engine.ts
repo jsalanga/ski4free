@@ -72,7 +72,7 @@ export class AudioEngine implements GameAudio {
 
   event(e: RideEvent) {
     const t = this.now + 0.005;
-    if (e.type === 'railOn') this.ride.rail(true, t);
+    if (e.type === 'railOn') this.ride.rail(true, t, e.kind === 'log');
     else if (e.type === 'railOff' || e.type === 'crash' || e.type === 'reset' || e.type === 'finish') this.ride.rail(false, t);
     if (e.type === 'crash') this.duck(0.3, 0.9);
     else if (e.type === 'land' && e.impact > 9) this.duck(1 - 0.5 * clamp((e.impact - 6) / 12), 0.2);
