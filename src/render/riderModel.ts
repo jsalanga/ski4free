@@ -49,7 +49,7 @@ export class RiderModel {
   constructor(readonly disc: Discipline, shadowNode: any, readonly fit: Outfit = OUTFITS[disc], hero?: HeroAsset) {
     const inkM = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }), camD = positionWorld.sub(cameraPosition).length();
     this.ink = inkM; inkM.positionNode = positionLocal.add(normalLocal.mul(this.outlineW).mul(smoothstep(0, 14, camD).mul(1.6).add(0.55))); inkM.colorNode = haze(vec3(0.028, 0.022, 0.06));
-    if (hero) this.buildHero(hero, shadowNode); else this.buildBody(shadowNode);
+    if (hero) { this.buildHero(hero, shadowNode); this.buildContact(); } else this.buildBody(shadowNode);
     for (const k in J) { this.pose[k] = v(J[k]); this.smooth[k] = v(J[k]); }
     this.buildGear(shadowNode); this.root.add(this.body); this.scarfMesh = this.buildScarf(shadowNode);
   }
@@ -64,9 +64,22 @@ export class RiderModel {
       const mesh = new THREE.SkinnedMesh(g, m); mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; this.body.add(mesh); if (name !== 'lens' && name !== 'strap') { const o = new THREE.SkinnedMesh(g, this.ink); o.bind(skel, new THREE.Matrix4()); o.frustumCulled = false; this.body.add(o); }
     }
   }
+  private level = 0;
+  /** Skis and boards are stiff: on curved snow, tip them up and lift the rider so neither end goes under. */
+  private settleGear(field: Heightfield) {
+    const half = this.disc === 'board' ? 0.62 : 0.74; let lift = 0; const sink = (g: THREE.Object3D, z: number) => { const q = tmpA.set(0, 0, z).applyMatrix4(g.matrixWorld); return Math.max(0, field.height(q.x, q.z) + 0.012 - q.y); };
+    for (const g of this.gear) { const a = sink(g, half), b = sink(g, -half), m = sink(g, 0); g.rotateX(-Math.max(-0.2, Math.min(0.2, (a - b) / (2 * half)))); lift = Math.max(lift, m, Math.min(a, b), (a + b) / 2); }
+    if (lift > 0.001) this.body.position.y += Math.min(0.18, lift); this.root.updateMatrixWorld(true);
+  }
+  private contact: THREE.Mesh | null = null; private contactA = uniform(0);
+  /** Soft dark patch under the gear, so the rider sits on the snow even in shade. */
+  private buildContact() {
+    const board = this.disc === 'board', g = new THREE.PlaneGeometry(board ? 0.75 : 0.85, board ? 1.95 : 2.05).rotateX(-Math.PI / 2), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, }), q = N.uv().mul(2).sub(1).abs();
+    m.colorNode = haze(env.shade.mul(0.35)); m.opacityNode = smoothstep(1, 0.25, q.x).mul(smoothstep(1, 0.6, q.y)).mul(this.contactA); this.contact = new THREE.Mesh(g, m); this.contact.position.y = 0.014; this.contact.renderOrder = 6; this.contact.frustumCulled = false; this.root.add(this.contact);
+  }
   /** Gear height under the boots of the new riders. */
   private driveHero(r: Rider, dt: number, roll: number) {
-    const board = this.disc === 'board', th = board ? 0.026 : 0.024, h = this.hero!.update(r, dt, this.t, this.land, this.lean, roll, th, this.bones), s = this.smooth, y = tmpA.set(0, 1, 0).clone(); s.neck.copy(h.neck); this.bodyF.copy(h.back).negate(); s.anL.copy(h.ankle.L); s.anR.copy(h.ankle.R); s.haL.copy(h.hand.L); s.haR.copy(h.hand.R);
+    const board = this.disc === 'board', th = board ? 0.026 : 0.024, h = this.hero!.update(r, dt, this.t, this.land, this.lean, roll, th, this.bones, this.level), s = this.smooth, y = tmpA.set(0, 1, 0).clone(); s.neck.copy(h.neck); this.bodyF.copy(h.back).negate(); s.anL.copy(h.ankle.L); s.anR.copy(h.ankle.R); s.haL.copy(h.hand.L); s.haR.copy(h.hand.R);
     if (board) { const g = this.gear[0]; g.quaternion.copy(h.board); g.position.copy(h.boardAt).add(new THREE.Vector3(0, -th + 0.002, 0).applyQuaternion(h.board)); }
     else (['L', 'R'] as const).forEach((S, i) => { const g = this.gear[i]; g.quaternion.copy(h.sole[S]); g.position.copy(h.ankle[S]).add(new THREE.Vector3(0, -this.ankle - th + 0.002, 0.045).applyQuaternion(h.sole[S])); const p = this.poles[i]; p.position.copy(h.hand[S]); p.quaternion.setFromUnitVectors(y, h.stick[S].clone().negate()); });
   }
@@ -101,10 +114,10 @@ export class RiderModel {
     const c = (s: string) => { const q = new THREE.Color(s); return vec3(q.r, q.g, q.b); }, o = this.fit, P = varying(N.positionGeometry), m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), d = P.z.add(abs(P.x).mul(this.disc === 'ski' ? 2.4 : 0.9));
     let a = mix(c(o.gear), c(o.gear2), step(0.5, sin(d.mul(this.disc === 'ski' ? 9 : 11)).mul(0.5).add(0.5))); a = mix(a, vec3(0.96, 0.95, 0.92), step(abs(P.z), this.disc === 'ski' ? 0.17 : 0.07)); a = mix(a, vec3(0.05, 0.05, 0.09), step(P.y, 0.004)); m.colorNode = this.shade(a, sh, 0.4);
     const mk = (g: THREE.BufferGeometry) => { const grp = new THREE.Group(), q = new THREE.Mesh(g, m), i = new THREE.Mesh(g, this.ink); q.castShadow = true; q.frustumCulled = i.frustumCulled = false; grp.add(q, i); this.body.add(grp); this.gear.push(grp); return grp; };
-    const bind = new THREE.MeshBasicNodeMaterial(); bind.colorNode = this.shade(vec3(0.1, 0.1, 0.17), sh, 0.5);
+    const bind = new THREE.MeshBasicNodeMaterial(); bind.colorNode = this.shade(vec3(0.1, 0.1, 0.17), sh, 0.5); const back = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); back.colorNode = bind.colorNode;
     if (this.disc === 'ski') { for (let i = 0; i < 2; i++) { const s = mk(plank(1.72, 0.125, 0.092, 0.09, 0.022)); for (const z of [0.15, -0.14]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.05, 0.08), bind); b.position.set(0, 0.045, z); b.castShadow = true; s.add(b); } }
       const pm = new THREE.MeshBasicNodeMaterial(); pm.colorNode = this.shade(mix(c(o.gear), vec3(0.06, 0.06, 0.1), step(0.25, P.y.add(0.5))), sh, 0.4); for (let i = 0; i < 2; i++) { const g = new THREE.Group(), s = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.007, 1.12, 7), pm), k = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 10), bind), h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), bind); s.position.y = -0.48; k.position.y = -0.97; s.castShadow = true; g.add(s, k, h); this.body.add(g); this.poles.push(g); } }
-    else { const s = mk(plank(1.56, 0.3, 0.25, 0.1, 0.024)); for (const z of [0.255, -0.255]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.13), bind); b.position.set(0, 0.045, z); b.castShadow = true; s.add(b); const hb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.12), bind); hb.position.set(0.11, 0.13, z); hb.rotation.z = -0.15; s.add(hb); } }
+    else { const s = mk(plank(1.56, 0.3, 0.25, 0.1, 0.024)); for (const z of [0.255, -0.255]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.13), bind); b.position.set(0, 0.045, z); b.castShadow = true; s.add(b); const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.07, 0.17, 10, 1, true, Math.PI / 2 - 0.95, 1.9), back); hb.position.set(0.036, 0.135, z); hb.rotation.set(0, z > 0 ? 0.26 : -0.14, 0.2); hb.castShadow = true; s.add(hb); } }
   }
   private buildScarf(sh: any) {
     const S = 10; for (let i = 0; i < S; i++) { this.scarf.p.push(new THREE.Vector3(0, -999, 0)); this.scarf.o.push(new THREE.Vector3()); }
@@ -135,7 +148,8 @@ export class RiderModel {
     const roll = this.lean * (board ? 0.72 : 0.58) * (1 - this.airB * 0.6), slide = r.mode === 'ground' ? r.brake * (board ? 1.25 : 0.0) : 0, pivot = 0.85;
     this.q.setFromAxisAngle(tmpA.set(0, 0, 1), roll); this.flipQ.setFromAxisAngle(tmpA.set(1, 0, 0), this.flipShow); const yq = new THREE.Quaternion().setFromAxisAngle(tmpA.set(0, 1, 0), this.stanceYaw + slide); this.body.quaternion.copy(this.q).multiply(this.flipQ).multiply(yq);
     const lift = new THREE.Vector3(0, pivot, 0).applyQuaternion(this.flipQ); this.body.position.set(0, pivot - lift.y + 0.0, -lift.z); if (Math.abs(roll) > 0.01 && r.mode === 'ground') this.body.position.y += Math.abs(Math.sin(roll)) * (board ? 0.1 : 0.05);
-    if (this.hero) { this.driveHero(r, dt, roll); this.root.updateMatrixWorld(true); this.footL.copy(this.smooth.anL).applyMatrix4(this.body.matrixWorld); this.footR.copy(this.smooth.anR).applyMatrix4(this.body.matrixWorld); this.updateScarf(dt, r); return; }
+    if (this.contact) { this.contactA.value = r.mode === 'ground' ? 0.34 * (1 - this.airB) : 0; this.contact.rotation.y = slide; }
+    if (this.hero) { const w = tmpA.set(0, 1, 0).applyQuaternion(this.root.quaternion.clone().multiply(this.body.quaternion).invert()); this.level = Math.max(-0.4, Math.min(0.4, -Math.atan2(w.x, w.y))) * 0.85; this.driveHero(r, dt, roll); this.root.updateMatrixWorld(true); if (r.mode === 'ground') this.settleGear(field); this.footL.copy(this.smooth.anL).applyMatrix4(this.body.matrixWorld); this.footR.copy(this.smooth.anR).applyMatrix4(this.body.matrixWorld); this.updateScarf(dt, r); return; }
     if (board) this.poseBoard(r, cr, sp, crash); else this.poseSki(r, cr, sp, crash);
     // Smooth, then drive bones
     const k = K(crash ? 14 : 20); for (const j in this.pose) this.smooth[j].lerp(this.pose[j], k); const s = this.smooth, fwd = this.bodyF, M = new THREE.Matrix4();
@@ -184,13 +198,17 @@ export class RiderModel {
     const q = this.gear[0]; q.position.set(-0.03, 0.002 + lift, 0); q.rotation.set(-boardP, 0, 0);
   }
   private flail(a: THREE.Vector3, b: THREE.Vector3) { const t = this.t * 11, s = this.pose.neck; a.set(s.x + 0.45, s.y + Math.sin(t) * 0.35, s.z + Math.cos(t * 0.8) * 0.3); b.set(s.x - 0.45, s.y + Math.cos(t * 1.1) * 0.35, s.z + Math.sin(t * 0.9) * 0.3); }
+  private ribbon(sd: THREE.Vector3, old: THREE.Vector3, d: THREE.Vector3, side: THREE.Vector3) { if (sd.dot(old) < 0) sd.negate(); sd.addScaledVector(side, 0.3 * (Math.sign(side.dot(old)) || 1)).lerp(old, 0.45).addScaledVector(d, -sd.dot(d)).normalize(); return old.copy(sd); }
   private updateScarf(dt: number, r: Rider) {
     const { p, o } = this.scarf, S = p.length, a = this.smooth.neck.clone().add(new THREE.Vector3(0, 0.03, 0)).addScaledVector(this.bodyF, -0.1).applyMatrix4(this.body.matrixWorld); if (p[0].distanceToSquared(a) > 9) for (let i = 0; i < S; i++) { p[i].copy(a); p[i].y -= i * 0.01; o[i].copy(p[i]); }
     const h = Math.min(dt, 0.033), wind = new THREE.Vector3(-r.vx, -r.vy, -r.vz), side = new THREE.Vector3(Math.cos(r.yaw), 0, -Math.sin(r.yaw)); p[0].copy(a);
     for (let i = 1; i < S; i++) { const vx = p[i].x - o[i].x, vy = p[i].y - o[i].y, vz = p[i].z - o[i].z; o[i].copy(p[i]); const f = 0.9, flap = Math.sin(this.t * 13 - i * 0.62) * (3 + r.speed * 1.7) * (0.35 + i / S), lift = Math.sin(this.t * 9 - i * 0.5 + 1) * r.speed * 1.3 * (0.35 + i / S); p[i].x += vx * f + (wind.x * 0.9 + side.x * flap) * h * h; p[i].y += vy * f + (-9 + wind.y * 0.9 + r.speed * 0.3 + lift) * h * h; p[i].z += vz * f + (wind.z * 0.9 + side.z * flap) * h * h; }
-    for (let k = 0; k < 5; k++) for (let i = 1; i < S; i++) { const d = tmpA.subVectors(p[i], p[i - 1]), l = d.length() || 1e-3; p[i].addScaledVector(d, (0.052 - l) / l * (i === 1 ? 1 : 0.6)); if (i > 1) p[i - 1].addScaledVector(d, -(0.052 - l) / l * 0.4); p[0].copy(a); }
+    for (let k = 0; k < 5; k++) for (let i = 1; i < S; i++) { const d = tmpA.subVectors(p[i], p[i - 1]), l = d.length() || 1e-3; p[i].addScaledVector(d, (0.041 - l) / l * (i === 1 ? 1 : 0.6)); if (i > 1) p[i - 1].addScaledVector(d, -(0.041 - l) / l * 0.4); p[0].copy(a); }
     const hd = this.smooth.neck.clone().add(new THREE.Vector3(0, 0.17, 0)).applyMatrix4(this.body.matrixWorld); for (let i = 1; i < S; i++) { const d = tmpA.subVectors(p[i], hd), l = d.length() || 1e-3; if (l < 0.19) p[i].addScaledVector(d, (0.19 - l) / l); }
-    const at = this.scarfGeo.getAttribute('position') as THREE.BufferAttribute, nr = this.scarfGeo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < S; i++) { const w = 0.034 * (1 - Math.pow(i / (S - 1), 2.2) * 0.85), d = tmpA.subVectors(p[Math.min(S - 1, i + 1)], p[Math.max(0, i - 1)]), sd = tmpB.crossVectors(d, side).normalize().multiplyScalar(w), nn = tmpC.crossVectors(d, sd).normalize(); at.setXYZ(i * 2, p[i].x + sd.x, p[i].y + sd.y, p[i].z + sd.z); at.setXYZ(i * 2 + 1, p[i].x - sd.x, p[i].y - sd.y, p[i].z - sd.z); nr.setXYZ(i * 2, nn.x, nn.y, nn.z); nr.setXYZ(i * 2 + 1, nn.x, nn.y, nn.z); } at.needsUpdate = nr.needsUpdate = true;
+    // Keep it outside the back, and broad side on from behind
+    const nk = this.smooth.neck.clone().applyMatrix4(this.body.matrixWorld), bk = this.bodyF.clone().negate().transformDirection(this.body.matrixWorld); for (let i = 1; i < S; i++) { const d = tmpA.subVectors(p[i], nk), b = d.dot(bk); if (d.y < 0.08 && b < 0.15) p[i].addScaledVector(bk, 0.15 - b); }
+    const fwd = new THREE.Vector3(Math.sin(r.yaw), 0, Math.cos(r.yaw)), old = side.clone();
+    const at = this.scarfGeo.getAttribute('position') as THREE.BufferAttribute, nr = this.scarfGeo.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < S; i++) { const w = 0.036 * (1 - Math.pow(i / (S - 1), 2.2) * 0.5), d = tmpA.subVectors(p[Math.min(S - 1, i + 1)], p[Math.max(0, i - 1)]), sd = this.ribbon(tmpB.crossVectors(d.normalize(), fwd), old, d, side).clone().multiplyScalar(w), nn = tmpC.crossVectors(d, sd).normalize(); at.setXYZ(i * 2, p[i].x + sd.x, p[i].y + sd.y, p[i].z + sd.z); at.setXYZ(i * 2 + 1, p[i].x - sd.x, p[i].y - sd.y, p[i].z - sd.z); nr.setXYZ(i * 2, nn.x, nn.y, nn.z); nr.setXYZ(i * 2 + 1, nn.x, nn.y, nn.z); } at.needsUpdate = nr.needsUpdate = true;
   }
 }
 function length2(a: any, b: any) { return a.mul(a).add(b.mul(b)); }

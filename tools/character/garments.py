@@ -166,7 +166,7 @@ def trousers(c, b):
         for u, rx, ry, cy in g['cuffRings']:
             z = P[:, 2] * (1 - min(1, u * 1.5)) + ct[2] * min(1, u * 1.5); z = z + (zt - ct[2]) * u; cc = kn + (ank - kn) * ((kn[2] - z) / (kn[2] - ank[2]))[:, None]; r = 1 / np.sqrt((d[:, 0] / rx) ** 2 + (d[:, 1] / ry) ** 2); rg.append(np.c_[cc[:, 0] + d[:, 0] * r, cc[:, 1] + cy + d[:, 1] * r, z])
         e = rg[-1]; up = V(0, 0, 1); rg += [e - d * .006 - up * .002, e - d * .008 + up * .03]; extend(m, l, rg, [w] * len(rg), 0)
-    m.smooth_w(3); return m
+    m.smooth_w(3); m.smooth_w(10, sm(hz - .22, hz - .14, m.v[:, 2])); return m
 
 def folded(m, J, fn, lv):
     """subdivide and displace along the normals by fn(Co, mesh, normals)"""

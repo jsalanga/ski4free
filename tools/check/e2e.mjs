@@ -1,5 +1,5 @@
 // End-to-end checks against the production build: menu loop, saves, touch, offline install. node tools/check/e2e.mjs
-import { spawn } from 'node:child_process'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { launch } from './browser.mjs';
+import { createHash } from 'node:crypto'; import { spawn } from 'node:child_process'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { launch } from './browser.mjs';
 const PORT = 4173, URL = `http://localhost:${PORT}/`, only = process.argv[2]; mkdirSync('shots/e2e', { recursive: true });
 const srv = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 for (let i = 0; i < 50; i++) { try { await fetch(URL); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
@@ -25,7 +25,7 @@ try {
     const D = 'dist/', idx = readFileSync(D + 'index.html', 'utf8'), sw = readFileSync(D + 'sw.js', 'utf8'), h = /"\.\/index\.html":"(\w+)"/.exec(sw)[1], c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(), errs = [], got = []; watch(p, errs); await p.goto(URL); await ready(p); await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 30000 }); await p.waitForTimeout(1500);
     ok('no update prompt on first visit', !(await p.$('#update')));
     try {
-      c.on('request', r => got.push(r.url())); writeFileSync(D + 'index.html', idx.replace('<title>Ski4Free', '<title>New Ski4Free')); writeFileSync(D + 'sw.js', sw.replaceAll(h, 'feedfacecafe').replace(/ski4free-\w+'/, "ski4free-newbuild'"));
+      c.on('request', r => got.push(r.url())); const next = idx.replace('<title>Ski4Free', '<title>New Ski4Free'), nh = createHash('sha256').update(next).digest('hex').slice(0, 12); writeFileSync(D + 'index.html', next); writeFileSync(D + 'sw.js', sw.replaceAll(h, nh).replace(/ski4free-\w+'/, "ski4free-newbuild'"));
       await act(p, 'start'); await act(p, 'mountain'); await p.click('[data-course="broadway"]:visible'); await act(p, 'gear'); await act(p, 'ride-ski'); await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }); await p.waitForTimeout(3000);
       ok('prompt stays away during a run', !(await p.isVisible('#update'))); await p.keyboard.press('Escape'); await p.waitForSelector('#update', { state: 'visible', timeout: 5000 }); await p.screenshot({ path: 'shots/e2e/update.png' }); ok('prompt appears when paused', true);
       ok('update skips unchanged files', !got.some(u => u.includes('height.bin')), got.filter(u => u.includes('?h=')).map(u => u.split('/').pop()).join(' ')); await Promise.all([p.waitForEvent('load', { timeout: 15000 }), p.click('#update .go')]); await ready(p); ok('reload brings the new build', (await p.title()) === 'New Ski4Free', await p.title()); await p.waitForTimeout(1500); ok('no prompt once up to date', !(await p.$('#update'))); ok('no console errors during update', !errs.length, errs.slice(0, 2).join(' | '));

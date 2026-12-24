@@ -13,3 +13,15 @@ for (const [d, n] of [['ski', 'skier'], ['board', 'boarder']] as const) it(`${n}
     if (d === 'board') { const u = (S: 'L' | 'R') => o!.ankle[S].clone().sub(o!.boardAt).applyQuaternion(o!.board.clone().invert()).y; expect(u('L')).toBeCloseTo(rig[n].ankleHeight, 1); expect(Math.abs(u('L') - u('R'))).toBeLessThan(0.03); }
   }
 });
+
+it('no limb flips over while a pose settles', () => {
+  for (const [d, n] of [['ski', 'skier'], ['board', 'boarder']] as const) {
+    const joints = Object.keys(rig[n].bones), h = new HeroPose({ rig: rig[n], joints, parts: [], inverse: [] } as HeroAsset, d), bones = joints.map(() => new THREE.Bone()), q = (b: THREE.Bone) => new THREE.Quaternion().setFromRotationMatrix(b.matrix), base = { mode: 'ground', speed: 15, tuck: 0, charge: 0, brake: 0, grab: 0, spinVel: 0, flipVel: 0, switchStance: false, finished: false };
+    let prev: THREE.Quaternion[] | null = null, worst = 0, where = '', t = 0;
+    for (const s of [{}, { tuck: 1 }, {}, { charge: 1 }, { mode: 'air' }, { mode: 'air', grab: 1 }, { mode: 'air' }, { mode: 'air', grab: 2 }, { mode: 'air' }, { mode: 'air', grab: 3 }, { mode: 'air', flipVel: 5 }, { tuck: 1, lean: 1 }, { tuck: 1, lean: -1 }, { brake: 1 }, { finished: true }]) for (let i = 0; i < 60; i++) {
+      t += 1 / 60; h.update({ ...base, ...s } as any, 1 / 60, t, 0, (s as any).lean ?? 0, 0, 0.024, bones); const now = bones.map(q);
+      if (prev) now.forEach((a, k) => { const v = a.angleTo(prev![k]); if (v > worst) { worst = v; where = `${n} ${joints[k]} ${JSON.stringify(s)} frame ${i}`; } }); prev = now;
+    }
+    expect(worst, where).toBeLessThan(0.6);
+  }
+});

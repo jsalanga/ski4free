@@ -66,11 +66,11 @@ All the work is committed; what's missing is a separate restore point for phases
 | 2 Courses worth riding | done: riders who only steer get at least 5 airs of 0.8 s per run, no gap over 8 s, no crashes (tests/fun.test.ts) |
 | 3 Road Runner | done: 99.9% of the road under 4 degrees side to side, two shortcuts |
 | 4 South Park | done: eighth course, 1.3 km, 289 m drop. It ends early because the real park runs past the detailed terrain |
-| 5 New riders | models and pose sheets made in Blender, waiting for approval; not in the game |
-| 6 Final checks | partly done: frame rate over 60 fps average at 1440p Ultra on all eight courses, code review done and all 8 findings fixed, first of three screenshot reviews done. The other two wait for the new riders |
+| 5 New riders | in the game behind `?riders=new`; the normal link keeps the old riders until the owner approves. All poses tested for flipping joints (tests/hero.test.ts) |
+| 6 Final checks | done for the test link: three screenshot reviews, code review with all 8 findings fixed, 156 to 239 fps average at 1440p Ultra on all eight courses with the new riders, landings on six courses within 3.5 degrees of square after 0.3 s and 0.2 degrees after 0.8 s (tools/check/landing.mjs) |
 
 Published at https://jsalanga.github.io/ski4free/. Every push to main is tested, built and deployed. Players are asked to reload when a new build is ready, never during a run.
 Medal scores come from scripted riders and need tuning from real play.
 
 Update checks: `node tools/check/update.mjs` (stale host, two updates at once, two tabs). Memory check: `node tools/check/leak.mjs`.
-Known and not fixed: a lift tower close to a jump on Saddle Bowl, trees crowding the rider on some results screens, soft close-up rock and tree textures, speckled shadow edges.
+Known and not fixed: a lift tower close to a jump on Saddle Bowl, the new snowboarder's jacket is a little full at the lower back, pale snow makes rolls hard to read on Climax and Cornice Bowl, soft close-up rock and tree textures, speckled shadow edges.

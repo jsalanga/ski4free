@@ -6,7 +6,7 @@ CHARS = {
     shoulder=(.187, .012, 1.392), upperArm=.288, foreArm=.258,
     girth=dict(pelvis=(.92, .94), spine=(.85, .90), chest=(.97, .95), neck=(.92, .92), head=1.12, upperArm=1.0, foreArm=1.02, hand=1.06, thigh=.98, shin=.98),
     curl=([10, 20, 22], [38, 48, 30]),
-    jacket=dict(share=.0, off=(.012, .012, .008), sleeve=(.068, .064, .056, .053, .041), round=.45, hemClear=.024, hem=-.045, tail=.03, hemRings=5, hemKeep=.985, flare=.004, band=.007, hemThigh=.42,
+    jacket=dict(share=.85, off=(.012, .012, .008), sleeve=(.068, .064, .056, .053, .041), round=.45, hemClear=.024, hem=-.045, tail=.03, hemRings=5, hemKeep=.985, flare=.004, band=.007, hemThigh=.42,
                 collar=.062, collarR=(.080, .096), collarLean=-.032, collarDip=.42, tuck=.033, cuff=((-.004, .032), (-.006, .026))),
     trousers=dict(off=(.012, .012, .010, .003, .0), leg=(.098, .077, .073, .072), round=.5, cut=.185, hemZ=.215,
                   cuffRings=((.2, .074, .084, .002), (.45, .077, .090, .002), (.7, .080, .094, .0), (.92, .082, .096, -.001), (1.0, .082, .096, -.001))),

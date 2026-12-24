@@ -1,0 +1,2 @@
+# Joins rider pictures into four sheets per discipline (run inside the folder with the pictures)
+for d in ski board; do n=0; for s in "ride tuck right left" "brake charge air grab1" "grab2 grab3 spin flip" "switch crash cheer land"; do n=$((n+1)); i=(); for k in $s; do i+=(-i $d-$k-a.png -i $d-$k-b.png); done; ffmpeg -y -loglevel error "${i[@]}" -filter_complex "$(for q in 0 1 2 3 4 5 6 7; do printf "[$q]scale=480:480[s$q];"; done)[s0][s1][s2][s3][s4][s5][s6][s7]xstack=inputs=8:layout=0_0|480_0|960_0|1440_0|0_480|480_480|960_480|1440_480" sheet-$d-$n.png; done; done

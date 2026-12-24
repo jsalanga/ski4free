@@ -121,7 +121,7 @@ export class Game {
     this.result = { medal, isBest, old: old?.score ?? 0 }; if (isBest && !this.bot) { this.save.best[k] = { score: s.score, medal }; this.persist(); }
   }
   private finish() {
-    this.saved = true; this.input.riding = false; if (innerWidth > innerHeight) this.shiftView(-0.2); const r = this.rider!, s = this.score!, c = this.course!, { medal, isBest, old } = this.result;
+    this.saved = true; this.input.riding = false; this.chase.celebrate(this.rider!, this.pos, this.assets.field, this.assets.trees); if (innerWidth > innerHeight) this.shiftView(-0.2); const r = this.rider!, s = this.score!, c = this.course!, { medal, isBest, old } = this.result;
     this.ui.show('results'); this.ui.results({ courseId: c.id, discipline: r.discipline, score: s.score, time: this.hud.time, medal, best: Math.max(s.score, old), isBest, topSpeedKmh: r.topSpeed * 3.6, airTime: s.airTotal, bestCombo: s.bestCombo, crashes: s.crashes, nearMisses: s.nearMisses, bestTrick: s.bestTrick }); this.audio.music('results'); if (medal !== 'none') this.audio.ui('medal');
   }
   private updateMenu(dt: number) {
