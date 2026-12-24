@@ -16,8 +16,9 @@ export const MAMMOTH: Record<string, CourseDef> = {
   'cornice': { name: 'Cornice Bowl', tagline: 'Drop the lip, let it run, link World Cup into Terry\'s.', rating: 'very-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Wind buff', preset: 'wind', medals: [13000, 45000, 115000], startSpeed: 6 },
   'hangmans': { name: "Hangman's Hollow", tagline: 'A rocky hourglass off the summit. Commit, thread it, breathe.', rating: 'extremely-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Storm clearing', preset: 'storm', medals: [11000, 38000, 95000], startSpeed: 4 },
   'climax': { name: 'Climax', tagline: 'The highest run on the mountain, straight under the gondola.', rating: 'extremely-difficult', ratingNote: 'Finishes on Dry Creek', conditions: 'Summit wind', preset: 'summit', medals: [5000, 17000, 42000], startSpeed: 5 },
+  'south-park': { name: 'South Park', tagline: 'Down Sunset, then the longest park on the mountain. Every hit has a next one.', rating: 'slightly-difficult', ratingNote: 'Starts on Sunset, an advanced run. The park itself has no official trail rating', conditions: 'Spring park laps', preset: 'spring', medals: [8000, 28000, 70000], startSpeed: 6 },
 };
-export const COURSE_ORDER = ['easy-rider', 'broadway', 'saddle-main-park', 'road-runner', 'cornice', 'hangmans', 'climax'];
+export const COURSE_ORDER = ['easy-rider', 'broadway', 'saddle-main-park', 'road-runner', 'cornice', 'hangmans', 'climax', 'south-park'];
 
 export interface BuiltPiece { piece: Piece; x: number; z: number; yaw: number; uMin: number; uMax: number; vHalf: number; feature: TerrainFeature | null; rail?: Rail }
 export interface CourseBuild { id: string; def: CourseDef; line: CourseLine; pieces: BuiltPiece[]; world: RideWorld }

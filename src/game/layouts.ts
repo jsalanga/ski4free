@@ -25,4 +25,8 @@ export const LAYOUTS: Record<string, Section[]> = {
   'cornice': [{ from: 16, seq: 'kL kS<+lip> rock | step lip<+kM> hip | lip<+kM> lip<+kS> kL | hip who rock |' }],
   'hangmans': [{ from: 29, seq: 'lip>> kL<+rock> rol< | lip<+rock> hip> rock | hip step | hip step<+kL> |' }],
   'climax': [{ from: 40, seq: 'step<+kS> rock | step lip | rock step | lip<+rock> lip<< |' }],
+  'south-park': [
+    { from: 60, seq: 'rol kM hip step kL who' },
+    { from: 535, seq: 'kS<+rail> kM<+box> kL who rail<+log> kL<+kM> kX hip kM' },
+  ],
 };
