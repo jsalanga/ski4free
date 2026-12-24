@@ -1,0 +1,179 @@
+{
+ "checkedOn": "2026-12-24",
+ "source": "Big Bear Mountain Resort winter trail maps, https://www.bigbearmountainresort.com/mountain-information/trail-maps (vicoMap map 1808 Bear Mountain, map 1818 Snow Summit)",
+ "method": "Read from the vector layers of the interactive maps: layer class and line colour. noviceTrail / green = Easier, intermediateTrail / blue = More Difficult, advancedTrail = Most Difficult, expertTrail = Expert. Layers named advancedNoviceTrail are the maps' Freestyle Terrain (menu 3#1); their difficulty is the line colour. A course is given the hardest rating along it.",
+ "legend": [
+  "Easier",
+  "More Difficult",
+  "Most Difficult",
+  "Expert"
+ ],
+ "mountains": {
+  "snow-summit": {
+   "checkedOn": "2026-12-24",
+   "source": "Snow Summit winter trail map, vicoMap map 1818, via https://www.bigbearmountainresort.com/mountain-information/trail-maps",
+   "courses": {
+    "summit-run": {
+     "rating": "Easier",
+     "segments": [
+      {
+       "name": "Summit Run",
+       "rating": "Easier",
+       "layer": "noviceTrail-Summit_Run (Upper), (Lower)"
+      }
+     ]
+    },
+    "miracle-mile": {
+     "rating": "More Difficult",
+     "segments": [
+      {
+       "name": "Miracle Mile",
+       "rating": "More Difficult",
+       "layer": "intermediateTrail-Miracle_Mile (Upper), (Lower)"
+      }
+     ]
+    },
+    "westridge": {
+     "rating": "More Difficult",
+     "segments": [
+      {
+       "name": "Westridge Park",
+       "rating": "More Difficult",
+       "layer": "advancedNoviceTrail-Westridge_Park (Upper), (Lower)"
+      }
+     ],
+     "freestyle": true
+    },
+    "log-chute": {
+     "rating": "Most Difficult",
+     "segments": [
+      {
+       "name": "Log Chute (upper)",
+       "rating": "More Difficult",
+       "layer": "intermediateTrail-Log_Chute (Upper)"
+      },
+      {
+       "name": "Log Chute (lower)",
+       "rating": "Most Difficult",
+       "layer": "advancedTrail-Log_Chute (Lower)"
+      }
+     ]
+    },
+    "the-wall": {
+     "rating": "Expert",
+     "segments": [
+      {
+       "name": "The Wall",
+       "rating": "Expert",
+       "layer": "expertTrail-The_Wall"
+      },
+      {
+       "name": "Off Chute (the last 80 m, at the foot of The Wall)",
+       "rating": "Most Difficult",
+       "layer": "advancedTrail-Off_Chute"
+      },
+      {
+       "name": "Six Road",
+       "rating": "More Difficult",
+       "layer": "intermediateTrail-Six_Road"
+      },
+      {
+       "name": "Miracle Mile",
+       "rating": "More Difficult",
+       "layer": "intermediateTrail-Miracle_Mile"
+      }
+     ]
+    }
+   }
+  },
+  "bear-mountain": {
+   "checkedOn": "2026-12-24",
+   "source": "Bear Mountain winter trail map, vicoMap map 1808, via https://www.bigbearmountainresort.com/mountain-information/trail-maps",
+   "courses": {
+    "easy-street": {
+     "rating": "Easier",
+     "segments": [
+      {
+       "name": "Easy Street",
+       "rating": "Easier",
+       "layer": "advancedNoviceTrail-Easy_Street"
+      }
+     ],
+     "freestyle": true
+    },
+    "park-run": {
+     "rating": "More Difficult",
+     "segments": [
+      {
+       "name": "Park Run (upper, face)",
+       "rating": "More Difficult",
+       "layer": "advancedNoviceTrail-Park_Run (Upper), (Face)"
+      },
+      {
+       "name": "Park Run (lower)",
+       "rating": "Easier",
+       "layer": "advancedNoviceTrail-Park_Run (Lower)"
+      }
+     ],
+     "freestyle": true
+    },
+    "exhibition": {
+     "rating": "Most Difficult",
+     "segments": [
+      {
+       "name": "Exhibition",
+       "rating": "Most Difficult",
+       "layer": "advancedTrail-Exhibition"
+      },
+      {
+       "name": "Silver Connection",
+       "rating": "More Difficult",
+       "layer": "intermediateTrail-Silver_Connection"
+      },
+      {
+       "name": "Amusement Park",
+       "rating": "Easier",
+       "layer": "advancedNoviceTrail-Amusement_Park"
+      }
+     ]
+    },
+    "showtime": {
+     "rating": "Most Difficult",
+     "segments": [
+      {
+       "name": "Showtime",
+       "rating": "Most Difficult",
+       "layer": "advancedTrail-Showtime",
+       "note": "Snow reports call it expert; the resort map layer is Most Difficult."
+      },
+      {
+       "name": "Expressway",
+       "rating": "More Difficult",
+       "layer": "advancedNoviceTrail-Expressway"
+      },
+      {
+       "name": "Amusement Park",
+       "rating": "Easier",
+       "layer": "advancedNoviceTrail-Amusement_Park"
+      }
+     ]
+    },
+    "geronimo": {
+     "rating": "Expert",
+     "segments": [
+      {
+       "name": "Geronimo",
+       "rating": "Expert",
+       "layer": "expertTrail-Geronimo"
+      },
+      {
+       "name": "Easy Street",
+       "rating": "Easier",
+       "layer": "advancedNoviceTrail-Easy_Street"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

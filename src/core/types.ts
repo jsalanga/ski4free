@@ -16,6 +16,8 @@ export interface MountainJson {
   lifts: { name: string; type: string; points: [number, number][] }[];
   courses: CourseLine[];
   attribution: string[];
+  /** Published resort figures and trail-map ratings, by course id. Not present for Mammoth. */
+  official?: { summitFt: number; verticalFt: number; checkedOn: string; source: string; ratings: Record<string, { rating: string; freestyle?: boolean; segments: { name: string; rating: string; layer: string; note?: string }[] }> };
 }
 
 /** Per-frame input, already normalised across keyboard, gamepad and touch. */

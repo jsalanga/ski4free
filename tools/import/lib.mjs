@@ -2,11 +2,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clamp, smooth } from './math.mjs';
+import { MOUNTAINS } from './mountains.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const CACHE = path.join(ROOT, 'data-raw/cache');
-export const OUT = process.env.MAMMOTH_OUT ?? path.join(ROOT, 'public/mountains/mammoth');
-export const OSM = path.join(ROOT, 'data-raw/mammoth/osm-pistes-lifts.json');
+// Which mountain: MOUNTAIN=id, or the id as a script argument.
+export const ID = process.env.MOUNTAIN ?? process.argv.slice(2).find(a => Object.hasOwn(MOUNTAINS, a)) ?? 'mammoth';
+export const CONFIG = MOUNTAINS[ID];
+if (!CONFIG) throw new Error('unknown mountain ' + ID);
+export const CACHE = process.env.CACHE_DIR ?? path.join(ROOT, 'data-raw/cache', CONFIG.cache);
+export const PREVIEW = process.env.PREVIEW_DIR ?? CACHE;
+export const OUT = process.env.OUT_DIR ?? path.join(ROOT, 'public/mountains', ID);
+export const OSM = path.join(ROOT, CONFIG.osm);
 
 export function utm({ lat, lon }) {
   const a = 6378137, f = 1 / 298.257222101, e = f * (2 - f), k0 = .9996, R = Math.PI / 180;
@@ -17,8 +24,8 @@ export function utm({ lat, lon }) {
   return [k0 * N * (A + (1 - t + c) * A ** 3 / 6) + 5e5, k0 * (M + N * Math.tan(p) * (A * A / 2 + (5 - t + 9 * c + 4 * c * c) * A ** 4 / 24))];
 }
 const even = v => Math.round(v / 2) * 2;
-const [ce, cn] = utm({ lat: 37.6410, lon: -119.0380 });
-export const E0 = even(ce), N0 = even(cn), BASE = 2400;
+const [ce, cn] = utm(CONFIG.centre);
+export const E0 = even(ce), N0 = even(cn), BASE = CONFIG.base;
 export const toXZ = g => { const [e, n] = utm(g); return [e - E0, N0 - n]; };
 
 // Fine source: 2 m pixels, centres on grid points, with a 64 px margin around the 2048 grid.
@@ -62,8 +69,7 @@ export function bilinear(a, w, h, c, r) {
 }
 export const rawAt = (raw, x, z) => bilinear(raw, FN, FN, x / 2 + 1024 + PAD, z / 2 + 1024 + PAD);
 
-export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export { clamp, smooth };
 
 export function gauss(src, w, h, sigma) {
   const r = Math.ceil(sigma * 2.5), k = [];

@@ -29,7 +29,7 @@ async function get({ file, url }) {
   if (have_(file)) return;
   for (let k = 0; ; k++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(110000) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(110000), headers: { 'User-Agent': 'terrain-import/1.0' } });
       const b = Buffer.from(await r.arrayBuffer());
       const ok = r.ok && (file.endsWith('.tif') ? b.toString('latin1', 0, 2) === 'II' : b[0] === 0xff);
       if (!ok) throw new Error(`HTTP ${r.status} ${b.toString('utf8', 0, 200)}`);
