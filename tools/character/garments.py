@@ -178,7 +178,7 @@ def trousers(c, b):
         s = np.sign(ct[0]); S = 'L' if s > 0 else 'R'; ank = J['foot' + S]; kn = J['shin' + S]; d = nrm((P - ct) * V(1, 1, 0)); zt = g['hemZ']; rg = []; w = np.zeros(len(BONES)); w[BI['shin' + S]] = 1
         for u, rx, ry, cy in g['cuffRings']:
             z = P[:, 2] * (1 - min(1, u * 1.5)) + ct[2] * min(1, u * 1.5); z = z + (zt - ct[2]) * u; cc = kn + (ank - kn) * ((kn[2] - z) / (kn[2] - ank[2]))[:, None]; r = 1 / np.sqrt((d[:, 0] / rx) ** 2 + (d[:, 1] / ry) ** 2); rg.append(np.c_[cc[:, 0] + d[:, 0] * r, cc[:, 1] + cy + d[:, 1] * r, z])
-        e = rg[-1]; up = V(0, 0, 1); rg += [e - d * .006 - up * .002, e - d * .008 + up * .03]; extend(m, l, rg, [w] * len(rg), 0)
+        e = rg[-1]; up = V(0, 0, 1); rg += [e - d * .006 - up * .002, e - d * .008 + up * .03]; extend(m, l, rg, [w] * len(rg), 0); m.t[-len(l):, 3] = 1      # 3 = inside of the cuff
     m.smooth_w(3); m.smooth_w(10, sm(hz - .22, hz - .14, m.v[:, 2])); return m
 
 def folded(m, J, fn, lv):
@@ -191,5 +191,6 @@ def shell(mat, m, J, fn, fields, colour, game_lv, ntri):
     from mathutils.kdtree import KDTree
     base = subdiv(m, 3); kd = KDTree(len(base.v)); [kd.insert(Vector(x), i) for i, x in enumerate(base.v)]; kd.balance()
     idx = np.array([kd.find(Vector(x))[1] for x in lo.v]); L = M(hi.v[idx], lo.f, lo.w, lo.t)
+    if not game_lv and mat == 'trousers': n = L.normals(); L.v = L.v + n * (.004 * np.clip(L.t[:, 0], 0, 1) + .009 * np.clip(L.t[:, 3], 0, 1))[:, None]      # coarse cuffs: a little wider, lining well inside
     L = decimate(L, ntri); N = nearest_normals(hi, L.v, 8); lo = L; co = Co(lo.v, lo.w, J)
     return Part(mat, L, normals=N, fields=lambda mm, nn: fields(co, lo, nn), colour=colour), hi

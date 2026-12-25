@@ -61,12 +61,19 @@ class Actor:
             u, d = W[up][0] @ r.R0[up].T, W[low][0] @ r.R0[low].T; q = u.T @ d; a = math.acos(np.clip((np.trace(q) - 1) / 2, -1, 1)); ax = V(q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]); H = u @ axang(ax, a / 2) if a > 1e-4 else u; t = W[low][1].copy()
             if up == 'pelvis': t = t + (H @ nrm(V(0, -math.sin(a / 4), -1))) * -press * math.sin(a / 2)
             M.append((H, t - H @ r.H[low]))
+        s.move(M); return W
+    def move(s, M):
         D, T = np.array([m[0] for m in M]), np.array([m[1] for m in M])
         for q, w, o, k in s.obs:
             v = np.einsum('ij,jkl,il->ik', w, D, q['v']) + w @ T; n = np.einsum('ij,jkl,il->ik', w, D, q['n']); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
             o.data.vertices.foreach_set('co', (v @ C3).astype('f4').ravel()); o.data.normals_split_custom_set_from_vertices((n @ C3).tolist()); o.data.update()
             if k: k.data.vertices.foreach_set('co', ((v + n * s.line) @ C3).astype('f4').ravel()); k.data.update()
-        return W
+    def game(s, g):
+        """pose from game-poses.mjs: bone matrices worked out by the game's own solver"""
+        ix = {n: i for i, n in enumerate(g['joints'])}; M = []
+        for n in list(s.joints) + [h[0] for h in HALF]:
+            A = np.array(g['m'][ix[n]]).reshape(4, 4).T; low = next((l for h, _, l in HALF if h == n), None); D = A[:3, :3] if low else A[:3, :3] @ s.r.R0[n].T; M.append((D, A[:3, 3] - D @ s.r.H[low or n]))
+        s.move(M)
     def place(s, x=0., z=0., yaw=0.): s.root.location = b3((x, 0, z)); s.root.rotation_euler = (0, 0, math.radians(yaw)); bpy.context.view_layer.update()
 
 def stand(r, name):
@@ -127,6 +134,26 @@ def main(args):
             a = A[m]; only(m); a.pose(stand(a.r, m) if 'stand' in args else poses.rest_pose(a.r)); T = []
             for yaw in (0, -40, -90, 180, 140): a.place(0, 0, yaw); ortho(cam, (0, .97, 0), 2.1); T.append(shot(tmp, R(420, 860)))
             sheet(T, 5, os.path.join(SHOTS, 'turn-%s%s.png' % (m, '-low' if low else '')))
+        only()
+    if 'game' in args:
+        # every pose of the game, solved by the game (run game-poses.mjs first): one sheet per rider and discipline
+        G = json.load(open(os.path.join(src, 'game-poses.json'))); gs = dict(ski=poses.gear('ski'), board=poses.gear('board')); every = {d: [o for x in g.values() for o in (x if isinstance(x, list) else [x])] for d, g in gs.items()}; want = opt.get('p', '').split('+'); m4 = lambda x: np.array(x).reshape(4, 4).T[:3, :3]
+        for m in names:
+            for disc in opt.get('d', 'ski,board').split(','):
+                a = A[m]; a.place(0, 0, 0); only(m, up=False, disc=disc); T = []
+                for d in every: [setattr(o, 'hide_render', d != disc) for o in every[d]]
+                for k, p in G[m][disc].items():
+                    if not any(y in k.lower() for y in want): continue
+                    a.game(p); ah = a.d['ankleHeight']; P = np.array(p['m'])[:, 12:15]; c = P[:21].mean(0)
+                    if disc == 'ski':
+                        for S in 'LR':
+                            R1, an = m4(p['sole'][S]), V(*p['ankle'][S]); y = -V(*p['stick'][S])
+                            for o in gs['ski']['ski' + S]: poses.place(o, R1, an + R1 @ V(0, -ah - .034, .045))
+                            for o in gs['ski']['pole' + S]: poses.place(o, poses.fr(y, V(0, .1, 1)), V(*p['hand'][S]))
+                    else:
+                        for o in gs['board']['board']: poses.place(o, m4(p['board']), V(*p['boardAt']) - m4(p['board']) @ V(0, .004, 0))
+                    for az, el in [tuple(map(float, x.split('/'))) for x in opt.get('view', '38/8,180/20' if disc == 'ski' else '-42/8,180/20').split(',')]: r = R(330, 330); orbit(cam, c, az, el, 5., 80 * float(opt.get('zoom', 1))); cel.label(cam, k + (' - behind' if az == 180 else ''), r); T.append(shot(tmp, r))
+                sheet(T, 8, os.path.join(SHOTS, 'game-%s-%s%s%s.png' % (m, disc, '-low' if low else '', '-' + opt['p'].replace('+', '_').replace(' ', '_') if 'p' in opt else '')))
         only()
     if 'poses' in args:
         # deep tuck and a grab on both kinds of gear, from the front side and from the chase camera

@@ -13,6 +13,11 @@ Review sheets, written to `shots/char/` (drafts are used unless `final` is given
     blender -b --python tools/character/sheets.py -- lineup back colours faces
     blender -b --python tools/character/sheets.py -- poses r=moss,pip p=tuck+indy view=180/24,38/8 zoom=1.6
 
+The game's own poses (24 states, ski and board, from `HeroPose` in `src/render/hero.ts`), after each build:
+
+    node tools/character/game-poses.mjs                                 writes shots/char/models/game-poses.json
+    blender -b --python tools/character/sheets.py -- game r=kit [d=ski]
+
 `low` = phone models, `r=` = only these riders, `p=` = only poses whose name contains one of these words, `view=` = azimuth/elevation (180 = from behind).
 
 ## Files
@@ -22,6 +27,7 @@ Review sheets, written to `shots/char/` (drafts are used unless `final` is given
 - `base.py` MPFB body, reshaped to our proportions, with skin weights
 - `head.py` face, hair, helmet, hat, headband, goggles; `garments.py` jacket and trousers; `parts.py` gloves, boots, hood, cords, buckle
 - `geom.py` mesh tools and the GLB writer; `build.py` entry point
+- `game-poses.mjs` runs the game's pose code on every rider
 - `poses.py` solver and poses; `sheets.py` review sheets; `cel.py` preview look only
 
 ## Model

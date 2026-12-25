@@ -121,8 +121,8 @@ class Sable(Design):
     def ln(s, c): return (c.x - (.010 + .31 * np.clip(c.z - s.zw + .05, 0, 1))) * .955
     def jf(s, c, m, n): fr = sm(0, .4, -n[:, 1]); return (sleeve_folds(c, .0032, .008) + .7 * torso_folds(c, n, .0032, s.hz, s.zw, .012) - .003 * g(c.sx, .0045) * fr) * s.flat(m, 1, 2) * (1 - .8 * np.clip(m.t[:, 0], 0, 1))
     def jfields(s, c, m, n):
-        t = c.arm < .5; l = np.where(t, s.ln(c), .06); u = (c.ath - np.pi / 2) * .055; arm = only(~t & (np.abs(u) < .07), np.abs(u)); L = c.La; end = s.J['upperArmL'][2] - .085 - .25 * (.14 - c.x)
-        return s.lay(('s1', [only(t, -l), only(t, l - .036), only(t, c.z - end)]), ('s2', [only(t, .046 - l), only(t, l - .056), only(t, c.z - end)]), ('a1', [arm - .013]), ('a2', band(arm - .021, .003)), ('zip', band(c.sx, .0038)), ('cuff', [only(~t, L - .028 - c.s)]))
+        t = c.arm < .5; l = np.where(t, s.ln(c), .06); u = ((c.ath + np.pi / 2) % (2 * np.pi) - np.pi) * .055; w = .017 if s.low else .013; L = c.La; arm = lambda a: [np.where(c.arm > .2, x, .06) for x in band(u, a)]; end = s.J['upperArmL'][2] - .085 - .25 * (.14 - c.x)
+        return s.lay(('s1', [only(t, -l), only(t, l - .036), only(t, c.z - end)]), ('s2', [only(t, .046 - l), only(t, l - .056), only(t, c.z - end)]), ('a1', arm(w)), ('a2', arm(w + .011)), ('zip', band(c.sx, .0038)), ('cuff', [only(~t, L - .028 - c.s)]))
     def jcol(s, S, p, n): q = s.q(S); return pick((q('zip') & (p[:, 1] < 0) & (p[:, 2] < s.c['neck'] + .06), 'trim'), (q('cuff'), 'silver'), (q('s1'), 'silver'), (q('s2'), 'trim'), (q('a1'), 'silver'), (q('a2'), 'trim'), (S[:, 0] < 9, 'main'))
     def tf(s, c, m, n): return leg_folds(c, .0030, .009, .5) * s.flat(m, 0)
     def tfields(s, c, m, n):

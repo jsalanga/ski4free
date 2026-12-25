@@ -33,7 +33,7 @@ def hash1(i, k=0): x = np.sin(i * 12.9898 + k * 78.233 + 1.7) * 43758.5453; retu
 class Head:
     def __init__(s, c, b):
         k = c['face']; J = b['J']; sc = s.sc = k.get('s', 1.10); s.k = k; s.chin = J['head'][2] - k.get('drop', .082) * sc; cy = s.cy = J['head'][1] - .004; T = REF.copy()
-        low = sm(.10, .02, T[:, 0]); T[:, 2] *= 1 + (k.get('jaw', 1.) - 1) * low; T[:, 2] *= k.get('wide', 1.); T[:, 0] -= k.get('chinLen', 0.) * sm(.05, .0, T[:, 0]); s.T = T
+        low = sm(.10, .02, T[:, 0]); T[:, 2] *= 1 + (k.get('jaw', 1.) - 1) * low; T[:, 2] *= k.get('wide', 1.); T[:, 2] *= np.interp(T[:, 0], (.0, .027, .046, .0745, .106, .18), k.get('shape', (1.,) * 6)); T[:, 5] += k.get('square', 0.) * sm(.075, .03, T[:, 0]); T[:, 0] -= k.get('chinLen', 0.) * sm(.05, .0, T[:, 0]); s.T = T
         t = np.linspace(0, 2 * np.pi, 24, endpoint=False); a = t - .5 * np.sin(t); sx, cx = np.sin(a), np.cos(a); rows = []
         for zf, zb, w, yf, yb, p in T: yd = np.where(cx > 0, yf, yb); r = (np.abs(sx / w) ** p + np.abs(cx / yd) ** p) ** (-1 / p); rows.append(np.stack([sx * r, -cx * r, zb + (zf - zb) * ((1 + cx) / 2) ** 1.2], 1) * sc + V(0, cy, s.chin))
         m = subdiv(outward(loft(rows, cap0=True), V(0, cy, s.chin + .13)), 2); m.bone(head=1); s.smooth = m.copy(); x, z = m.v[:, 0] / sc, (m.v[:, 2] - s.chin) / sc; fr = m.v[:, 1] < cy - .04; nz = k.get('nose', 1.)
@@ -42,6 +42,9 @@ class Head:
         s.eye = V(0, cy, s.chin + .111 * sc); s.mz = s.chin + (.043 + k.get('mouthUp', 0.)) * sc; s.top = m.v[:, 2].max(); s.hw = np.abs(m.v[:, 0]).max(); s.y0, s.y1 = m.v[m.v[:, 2] > s.eye[2] + .02][:, 1].min(), m.v[:, 1].max(); s.brow = s.y0; s.C = V(0, (s.y0 + s.y1) / 2, s.eye[2] + .012)
         w = c['wear']; s.a, s.b, s.h = s.hw + w[0], (s.y1 - s.y0) / 2 + w[1], s.top - s.C[2] + w[2]; s.p = 2.3; s.hz = c.get('wearLow', .19)
         print('head: top %.3f eye %.3f mouth %.3f chin %.3f half-width %.3f y %.3f..%.3f' % (s.top, s.eye[2], s.mz, s.chin, s.hw, s.y0, s.y1))
+    def light(s, N, v):
+        """face normals turned towards the front, so the shadow stays at the edge of the face instead of cutting down the cheek"""
+        f = sm(.0, -.05, v[:, 1] - s.cy); return nrm(N * np.stack([1 - .55 * f, 0 * f + 1, 1 - .25 * f], 1) + np.outer(.30 * f * sm(-.75, -.2, N[:, 2]), V(0, 0, 1)))
     def surf(s, az, ph, off=0.):
         """outside of the headwear from azimuth (0 = front, + = left) and angle from the top"""
         az, ph = np.broadcast_arrays(np.asarray(az, float), np.asarray(ph, float)); d = np.stack([np.sin(ph) * np.sin(az), -np.sin(ph) * np.cos(az), np.cos(ph)], -1); h = np.where(d[..., 2] > 0, s.h, s.hz); r = (np.abs(d[..., 0] / s.a) ** s.p + np.abs(d[..., 1] / s.b) ** s.p + np.abs(d[..., 2] / h) ** s.p) ** (-1 / s.p); return s.C + d * (r + off)[..., None]
@@ -63,7 +66,7 @@ class Head:
 
 def skin(c, H, J, D, hi, lo):
     """face and neck; shaded with the plain head shape, so only the nose and jaw make shadows"""
-    m = H.m; N0, N1 = nearest_normals(H.smooth, H.smooth.v, 2), m.normals(); N = nrm(N0 * (1 - .75 * H.nmask[:, None]) + N1 * .75 * H.nmask[:, None]); cut = H.eye[2] + c['face'].get('cut', .075); keep = [m.v[list(f), 2].min() < cut for f in m.f]; L = M(m.v, m.f, m.w); L.t[:, :3] = N * .5 + .5; L = L.sub(keep)
+    m = H.m; N0, N1 = H.light(nearest_normals(H.smooth, H.smooth.v, 2), m.v), m.normals(); N = nrm(N0 * (1 - .75 * H.nmask[:, None]) + N1 * .75 * H.nmask[:, None]); cut = H.eye[2] + c['face'].get('cut', .075); keep = [m.v[list(f), 2].min() < cut for f in m.f]; L = M(m.v, m.f, m.w); L.t[:, :3] = N * .5 + .5; L = L.sub(keep)
     for lst, n in ((hi, 1100), (lo, 190)):
         q = decimate(L, n, keep=.15 + .85 * np.exp(-(L.v[:, 0] / .02) ** 2 - ((L.v[:, 2] - H.eye[2] + .04) / .035) ** 2) * (L.v[:, 1] < H.cy)); qn = nrm(nearest_normals(M(m.v, m.f), q.v) * .001 + nearN(m.v, N, q.v)); lst.append(Part('skin', q, normals=qn, colour='skin'))
     # neck, with an optional neck warmer round it
@@ -89,7 +92,7 @@ class Ink:
         for lst, st in ((s.hi, 1), (s.lo, 2)):
             if lst is s.lo and not low: continue
             i = np.unique(np.r_[np.arange(0, len(x), st), len(x) - 1]); X, A, B = np.asarray(x)[i], np.asarray(lo)[i], np.maximum(np.asarray(hi), lo)[i]; n = max(1, nz // st); u = np.linspace(0, 1, n + 1)[:, None]; Z = A * (1 - u) + B * u; XX = np.broadcast_to(X, Z.shape)
-            P = H.front(XX.ravel() * H.sc, H.chin + Z.ravel() * H.sc, .0002 + .00035 * layer); N = nearest_normals(H.smooth, P); m = grid(P.reshape(n + 1, len(X), 3)); m.bone(head=1); t = m.tris(); fn = np.cross(m.v[t[:, 1]] - m.v[t[:, 0]], m.v[t[:, 2]] - m.v[t[:, 0]]).sum(0)
+            P = H.front(XX.ravel() * H.sc, H.chin + Z.ravel() * H.sc, .0002 + .00035 * layer); N = H.light(nearest_normals(H.smooth, P), P); m = grid(P.reshape(n + 1, len(X), 3)); m.bone(head=1); t = m.tris(); fn = np.cross(m.v[t[:, 1]] - m.v[t[:, 0]], m.v[t[:, 2]] - m.v[t[:, 0]]).sum(0)
             if fn[1] > 0: m.f = [q[::-1] for q in m.f]
             lst.append(Part('face', m, normals=N, colour=slot))
             if both: lst.append(Part('face', m.mirror(), normals=N * V(-1, 1, 1), colour=slot))
@@ -158,8 +161,13 @@ def at(H, az, z, off=.0): az = np.radians(az); r = float(H.cast(az, z)) + off; r
 
 def hair(c, H, J, D, JH, hi, lo):
     k = c['hair']; e = H.eye[2]; ch = H.chin; st = k['style']; ramp = lambda *p: (lambda az: np.interp(np.degrees(wrap(az)), [q[0] for q in p], [q[1] for q in p]))
+    def flicks():            # loose locks flicking out below the headwear
+        rs = []
+        for a, z0, dz, dr, w in k['locks']: A = np.radians(a); o = V(np.sin(A), -np.cos(A), 0); p = at(H, a, e + z0, .004); rs.append(lock([p, p + o * dr * .55 + V(0, 0, dz * .5), p + o * dr * .6 + V(0, 0, dz * .9), p + o * dr * 1.5 + V(0, 0, dz)], w, .0062, o, 8))
+        return join(rs)
     if st == 'short':        # cropped back and sideburns below a helmet or hat
         m = curtain(H, 74, 286, ramp((70, e + .020), (180, e + .000)), ramp((74, e - .034), (96, e - .020), (118, e - .070), (180, e - .088)), k.get('lobes', 13), k.get('tip', .016), off=.003, bulge=.005, nv=5, per=4, flare=.004); put(hi, lo, 'hair', m, 150, 'hair')
+        if k.get('locks'): put(hi, lo, 'hair', flicks(), 300, 'hair')
         if k.get('fringe'):
             ms = [lock([at(H, a, e + .058, .004), at(H, a + b * .5, e + .040, .010), at(H, a + b, e + z, .004)], .0095, .004, V(np.sin(np.radians(a)), -np.cos(np.radians(a)), .2), 6) for a, b, z, _ in k['fringe']]; put(hi, lo, 'hair', join(ms), 60, 'hair')
     if st == 'bob':          # chin-length bob swinging out under the helmet
@@ -199,11 +207,9 @@ def hair(c, H, J, D, JH, hi, lo):
             W = np.zeros((len(q.v), len(BI)))
             for i, x in enumerate(q.v): p = path(np.clip((z0 - x[2]) / (z0 - z1), 0, 1)); nn = kd.find_n(Vector((0, p[1], p[2])), 12); W[i] = np.mean([JH.w[j] for _, j, _ in nn], 0)
             t = sm(J['neck'][2] - .035, J['neck'][2] + .045, q.v[:, 2]); h = sm(J['neck'][2] + .05, z0 - .012, q.v[:, 2]); W *= (1 - t)[:, None]; W[:, BI['neck']] += t * (1 - h); W[:, BI['head']] += t * h; q.w = W
-        put(hi, lo, 'hair', m, 420, 'hair'); put(hi, lo, 'hair', tie, 40, 'tie')
+        put(hi, lo, 'hair', m, 360, 'hair', None, 2300); put(hi, lo, 'hair', tie, 40, 'tie')
     if st == 'shaggy':       # short, flicked-out locks escaping a beanie
-        rs = []
-        for a, z0, dz, dr, w in k['locks']: A = np.radians(a); o = V(np.sin(A), -np.cos(A), 0); p = at(H, a, e + z0, .004); s_ = V(np.cos(A), np.sin(A), 0) * (1 if a < 180 else -1); rs.append(lock([p, p + o * dr * .55 + V(0, 0, dz * .5), p + o * dr * .6 + V(0, 0, dz * .9), p + o * dr * 1.5 + V(0, 0, dz)], w, .0062, o, 8))
-        m = curtain(H, 78, 282, ramp((70, e + .020), (180, e + .0)), ramp((78, e - .040), (110, e - .050), (180, e - .078)), 11, .014, off=.004, bulge=.006, nv=5, per=4, flare=.006); put(hi, lo, 'hair', m, 120, 'hair'); put(hi, lo, 'hair', join(rs), 330, 'hair')
+        m = curtain(H, 78, 282, ramp((70, e + .020), (180, e + .0)), ramp((78, e - .040), (110, e - .050), (180, e - .078)), 11, .014, off=.004, bulge=.006, nv=5, per=4, flare=.006); put(hi, lo, 'hair', m, 120, 'hair'); put(hi, lo, 'hair', flicks(), 330, 'hair')
         ms = [lock([at(H, a, e + .062, .004), at(H, a + b * .35, e + .048, .014), at(H, a + b, e + z, .006)], w, .0048, V(np.sin(np.radians(a)), -np.cos(np.radians(a)), .2), 7) for a, b, z, w in k['fringe']]; put(hi, lo, 'hair', join(ms), 90, 'hair')
     if k.get('beard'):
         B = k['beard']; mz = H.mz
@@ -223,6 +229,18 @@ def helmet(c, H, D, hi, lo):
     a = make(72, 26)
     for lst, m in ((hi, make(56, 15)), (lo, make(20, 6))): lst.append(Part('helmet', m, normals=nearest_normals(a, m.v), fields=lambda mm, n: D.hfields(mm, H, n), colour=D.hcol))
 
+def fin(c, H, D, hi, lo):
+    """thin racing fin along the middle of the helmet, from the crown to the back"""
+    k = c['helmet']; e = H.eye[2]; pe = float(H.ph_at(np.pi, e + k['edge'][8])); up = V(0, 0, 1); p1 = float(H.ph_at(np.pi, e + .052))
+    def make(n):
+        rows = []
+        for u in np.linspace(0, 1, n):
+            ph = -.30 + (p1 + .30) * u; q = ph / pe; off = k.get('tail', 0.) * sm(.25, .72, q) * (1 - .35 * sm(.8, 1, q)); az = np.pi if ph > 0 else 0.; h = k['fin'] * sm(0, .72, u) * (1 - .92 * sm(.76, 1, u)); a, b = H.surf(az, abs(ph), off - .008), H.surf(az, abs(ph), off + h + .0005); w = .0105
+            rows.append([a + V(w, 0, 0), a + (b - a) * .6 + V(w * .7, 0, 0), b + V(w * .22, 0, 0), b - V(w * .22, 0, 0), a + (b - a) * .6 - V(w * .7, 0, 0), a - V(w, 0, 0)])
+        m = loft(np.array(rows), cap0=True, cap1=True); outward(m, H.C + up * .05); m.bone(head=1); return m
+    a = make(16)
+    for lst, m in ((hi, a), (lo, make(6))): lst.append(Part('helmet', m, normals=nearest_normals(a, m.v), colour='hat3'))
+
 def beanie(c, H, D, hi, lo):
     """knitted hat with a ribbed, turned-up cuff"""
     k = c['beanie']; e = H.eye[2]; T = np.radians([0, 45, 80, 120, 180]); edge = lambda az: e + np.interp(wrap(az), T, k['edge']); up = V(0, 0, 1)
@@ -236,9 +254,11 @@ def beanie(c, H, D, hi, lo):
     n = k['ribs'] * 4
     for lst, m in ((hi, make(n, 11, .0016)), (lo, make(20, 4, 0.))): lst.append(Part('hat', m, fields=lambda mm, n: D.hatf(mm, H, n), colour=D.hatc))
     if k.get('pom'):
-        r = k['pom']; ct = D.hatTop + V(0, 0, r * .78); g_ = np.pi * (3 - 5 ** .5); ms = [ball(ct, r * .8, 12, 8)]
-        for i in range(34): z = 1 - 2 * (i + .5) / 34; w = np.sqrt(1 - z * z); ms.append(ball(ct + V(np.cos(i * g_) * w, np.sin(i * g_) * w, z) * r * (.74 + .10 * hash1(i)), r * .36, 7, 4))
-        q = voxel(join(ms), .0058); q.bone(head=1); put(hi, lo, 'hat', q, 90, 'pom', None, 620)
+        r = k['pom']; ct = D.hatTop + V(0, 0, r * .78); g_ = np.pi * (3 - 5 ** .5); ms = [ball(ct, r * .84, 16, 10)]
+        for i in range(64):  # soft woollen tufts, shaded as one round ball
+            z = 1 - 2 * (i + .5) / 64; w = np.sqrt(1 - z * z); d = V(np.cos(i * g_) * w, np.sin(i * g_) * w, z); t = nrm(np.cross(d, V(.3, .2, 1))) * r * .10 * (hash1(i, 4) - .3); ms.append(lock([ct + d * r * .60, ct + d * r * .92, ct + d * r * (1.10 + .16 * hash1(i)) + t], r * .25, r * .25, nrm(np.cross(d, V(.31, .22, .93))), 5, base=1.))
+        q = voxel(join(ms), .0046); q.bone(head=1)
+        for lst, n in ((hi, 900), (lo, 130)): x = decimate(q, n); lst.append(Part('hat', x, normals=nrm(nrm(x.v - ct) + .45 * nearest_normals(q, x.v)), colour='pom'))
 
 def headband(c, H, D, hi, lo):
     k = c['headband']; e = H.eye[2]; edge = lambda az, q: e + np.interp(wrap(az), np.radians([0, 60, 110, 180]), k[q])
@@ -279,6 +299,7 @@ def goggles(c, H, D, hi, lo):
 def add(c, b, D, JH, hi, lo):
     J = b['J']; H = Head(c, b); D.H = H; skin(c, H, J, D, hi, lo); features(c, H, D, hi, lo); hair(c, H, J, D, JH, hi, lo)
     if 'helmet' in c: helmet(c, H, D, hi, lo)
+    if c.get('helmet', {}).get('fin'): fin(c, H, D, hi, lo)
     if 'beanie' in c: beanie(c, H, D, hi, lo)
     if 'headband' in c: headband(c, H, D, hi, lo)
     goggles(c, H, D, hi, lo); return H

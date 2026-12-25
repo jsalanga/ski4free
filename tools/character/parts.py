@@ -80,7 +80,7 @@ def hood(c, J, D, hi, lo):
         tilt = -.12 * b; x, z = np.cos(a), np.sin(a); x2 = x * ww * np.cos(tilt) + z * hh * np.sin(tilt); z2 = -x * ww * np.sin(tilt) + z * hh * np.cos(tilt); sag = 1 + .10 * np.sin(3 * a + 1) * b; rows.append(p + np.outer(x2 * sag, d) + np.outer(z2 * sag, V(0, 0, 1)))
     m = loft(rows, cap0=True, cap1=True); outward(m, ct + V(0, .10, 0)); 
     if ((m.normals()[:n * r] * (m.v[:n * r] - np.repeat(np.array([x.mean(0) for x in rows]), r, 0))).sum(1)).mean() < 0: m.f = [x[::-1] for x in m.f]
-    m.bone(chest=.88, neck=.12); h = subdiv(m, 1); add_both(hi, lo, 'jacket', h, 1100, 260, lambda mm, nn: np.c_[np.hypot(mm.v[:, 0], mm.v[:, 1] - k['y']) - k['R'][0] - .004 - .030 * sm(0, .1, mm.v[:, 1])], lambda S, p, nn: pick(((S[:, 0] < 0) & (nn[:, 2] > .0), 'hoodIn'), (S[:, 0] < 9, 'hood')))
+    m.bone(chest=.88, neck=.12); h = subdiv(m, 1); add_both(hi, lo, 'jacket', h, 1100, 260, lambda mm, nn: np.c_[np.hypot(mm.v[:, 0], mm.v[:, 1] - k['y']) - k['R'][0] - .004 - .030 * sm(0, .1, mm.v[:, 1]) + .08 * sm(.03, -.03, mm.v[:, 1])], lambda S, p, nn: pick(((S[:, 0] < 0) & (nn[:, 2] > .0), 'hoodIn'), (S[:, 0] < 9, 'hood')))
     if k.get('fur'):
         ms = []
         for i, t in enumerate(np.linspace(-1, 1, k['fur'][1])):
