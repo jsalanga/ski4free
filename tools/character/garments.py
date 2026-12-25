@@ -92,7 +92,7 @@ def jacket(c, b):
     m.v = m.v + n * off[:, None]
     # sleeves: blend the section towards a round profile
     co = Co(m.v, m.w, J); R = np.interp(co.s, [0, .08, co.Lu - .02, co.Lu + .06, co.La], g['sleeve']); k = g['round'] * sm(.05, .13, co.s) * sm(.6, .95, co.arm); f = 1 + k * (R / np.maximum(co.ar, .01) - 1)
-    if 'tuck' in g: u = sm(co.La - .112, co.La - .078, co.s) * sm(.6, .95, co.arm); f = f * (1 - u) + u * g['tuck'] / np.maximum(co.ar, .01)
+    if g.get('tuck'): u = sm(co.La - .112, co.La - .078, co.s) * sm(.6, .95, co.arm); f = f * (1 - u) + u * g['tuck'] / np.maximum(co.ar, .01)
     q = m.v.copy(); q[:, 0] = co.x; ax = co.a0 + co.s[:, None] * co.ad; q = ax + (q - ax) * f[:, None]; q[:, 0] *= np.sign(m.v[:, 0]) + (m.v[:, 0] == 0); m.v = q
     m.smooth(3, .5, .8 * sm(.0, .5, co.arm) + .3)
     L = bloops(m); zc = [m.v[l].mean(0) for l in L]
@@ -109,8 +109,14 @@ def jacket(c, b):
     def ringsm(r, it=3):
         for _ in range(it): r = .5 * r + .25 * (np.roll(r, 1) + np.roll(r, -1))
         return r
+    def hull(r):
+        """cloth hangs straight across hollows"""
+        p = dirs[:, :2] * r[:, None]; o = r.copy(); a, b = p[:, None], p[None]; e = b - a
+        for k, d in enumerate(dirs[:, :2]):
+            den = d[0] * e[..., 1] - d[1] * e[..., 0]; den = np.where(np.abs(den) < 1e-9, 1e-9, den); t = (a[..., 0] * e[..., 1] - a[..., 1] * e[..., 0]) / den; w = (a[..., 0] * d[1] - a[..., 1] * d[0]) / den; o[k] = max(o[k], np.where((w > 0) & (w < 1) & (t > 0), t, 0).max())
+        return o
     for i in range(1, nr + 1):
-        u = i / nr; z = zs + (zt - zs) * u; r = np.maximum(np.maximum(ray(z), ray(np.minimum(z + .03, zs))), prev * g['hemKeep']); r = np.maximum(ringsm(r), ray(z)); prev = r; rings.append(cx + dirs * (r + g['flare'] * u ** 2)[:, None] + np.outer(z, V(0, 0, 1)) - cx * V(0, 0, 1))
+        u = i / nr; z = zs + (zt - zs) * u; r = np.maximum(np.maximum(ray(z), ray(np.minimum(z + .03, zs))), prev * g['hemKeep']); r = np.maximum(ringsm(r), ray(z)); r = np.maximum(r, hull(r) * g.get('hull', 0)); prev = r; rings.append(cx + dirs * (r + g['flare'] * u ** 2)[:, None] + np.outer(z, V(0, 0, 1)) - cx * V(0, 0, 1))
         ws.append(None)
     R1 = rings[-1]
     if g.get('band'): # elastic hem band
@@ -119,7 +125,7 @@ def jacket(c, b):
     rings += [e - dn * .010, e - dn * .012 - dirs * .008, e + dn * .01 - dirs * .013, e + dn * .035 - dirs * .012]
     side = np.sin(th); lo = nrm(np.c_[P[:, 0], P[:, 1]]);
     for i, r in enumerate(rings):
-        z = r[:, 2]; dz = np.clip((hz + .06 - z) / .13, 0, 1); th_amt = g['hemThigh'] * dz * (.75 + .25 * np.cos(2 * th)) ; l = sm(-.055, .055, r[:, 0]); w = np.zeros((len(r), len(BONES)))
+        z = r[:, 2]; dz = np.clip((hz + .06 - z) / .13, 0, 1); th_amt = g['hemThigh'] * dz * (.75 + .25 * np.cos(2 * th)) * (1 - g.get('stiff', 0) * back ** 2); l = sm(-.055, .055, r[:, 0]); w = np.zeros((len(r), len(BONES)))
         sp = np.clip((z - hz - .05) / .1, 0, .5); w[:, BI['thighL']] = th_amt * l; w[:, BI['thighR']] = th_amt * (1 - l); w[:, BI['pelvis']] = 1 - th_amt - sp; w[:, BI['spine']] = sp; ws[i:i + 1] = [w]
     m.w[lh] = .5 * m.w[lh] + .5 * ws[0]; extend(m, lh, rings, ws, 0)
     # --- collar
@@ -135,17 +141,24 @@ def jacket(c, b):
         s = np.sign(m.v[l][:, 0].mean()); ax = co.ad * V(s, 1, 1); wr = J['handL'] * V(s, 1, 1); P = m.v[l]; q = P - wr; al = q @ ax; rad = q - np.outer(al, ax); rl = np.linalg.norm(rad, axis=1); rd = rad / rl[:, None]; rg = []
         for a1, k1 in g['cuff']: rg.append(wr + ax * a1 + rd * (k1 if k1 > .02 else rl.mean() + k1))
         S = 'L' if s > 0 else 'R'; w = np.zeros(len(BONES)); w[BI['foreArmTwist' + S]] = 1; extend(m, l, rg, [w] * len(rg), 2)
+    if g.get('hull'): # loose cloth spans the hollow down the middle of the seat
+        zl = hz + g['hem'] - g['tail']; m.smooth(60, .5, np.exp(-(m.v[:, 0] / .075) ** 4) * sm(.03, .07, m.v[:, 1]) * sm(zl + .015, zl + .05, m.v[:, 2]) * (1 - sm(hz + .16, hz + .24, m.v[:, 2])))
     # weights: soften shoulder/waist, keep limb joints local
     m.smooth_w(3)
     return m
 
-def share_weights(jk, tr, J, k):
-    """the skirt of the jacket rides on the trousers below it, so deep hip bends do not push the legs through"""
+def tuck_under(tr, c, J):
+    """trousers thinned where the jacket hides them, so they stay inside it in deep bends"""
+    g = c['jacket']; h = J['thighL'][2] + g['hem'] - g['tail'] * (1 + np.clip(tr.v[:, 1] / .11, -1, 1)) / 2; tr.v = tr.v - tr.normals() * (g.get('under', .020) * sm(h + .004, h + .055, tr.v[:, 2]))[:, None]; tr.smooth(2, .5, sm(h, h + .05, tr.v[:, 2]))
+
+def share_weights(jk, tr, J, k, span=(.10, .01), soft=3, stiff=0.):
+    """the skirt of the jacket rides on the trousers below it, so deep hip bends do not push the legs through;
+    `stiff` keeps the tail with the pelvis, so it covers the seat instead of folding under it"""
     from mathutils.kdtree import KDTree
-    t = subdiv(tr, 1); kd = KDTree(len(t.v)); [kd.insert(Vector(x), i) for i, x in enumerate(t.v)]; kd.balance(); hz = J['thighL'][2]; q = k * sm(hz + .10, hz + .01, jk.v[:, 2]) * (jk.w[:, ARM('L') + ARM('R')].sum(1) < .1); W = jk.w.copy()
+    t = subdiv(tr, 1); kd = KDTree(len(t.v)); [kd.insert(Vector(x), i) for i, x in enumerate(t.v)]; kd.balance(); hz = J['thighL'][2]; q = k * sm(hz + span[0], hz + span[1], jk.v[:, 2]) * (jk.w[:, ARM('L') + ARM('R')].sum(1) < .1) * (1 - stiff * sm(.0, .09, jk.v[:, 1])); W = jk.w.copy()
     for i in np.nonzero(q > 0)[0]:
         n = kd.find_n(Vector(jk.v[i]), 6); W[i] = np.mean([t.w[j] for _, j, _ in n], 0)
-    jk.w = jk.w * (1 - q[:, None]) + W * q[:, None]; jk.smooth_w(3, q)
+    jk.w = jk.w * (1 - q[:, None]) + W * q[:, None]; jk.smooth_w(soft, q)
 
 def trousers(c, b):
     J, g = b['J'], c['trousers']; T = tights(b); hz, kz, az = J['thighL'][2], J['shinL'][2], J['footL'][2]
@@ -165,7 +178,7 @@ def trousers(c, b):
         s = np.sign(ct[0]); S = 'L' if s > 0 else 'R'; ank = J['foot' + S]; kn = J['shin' + S]; d = nrm((P - ct) * V(1, 1, 0)); zt = g['hemZ']; rg = []; w = np.zeros(len(BONES)); w[BI['shin' + S]] = 1
         for u, rx, ry, cy in g['cuffRings']:
             z = P[:, 2] * (1 - min(1, u * 1.5)) + ct[2] * min(1, u * 1.5); z = z + (zt - ct[2]) * u; cc = kn + (ank - kn) * ((kn[2] - z) / (kn[2] - ank[2]))[:, None]; r = 1 / np.sqrt((d[:, 0] / rx) ** 2 + (d[:, 1] / ry) ** 2); rg.append(np.c_[cc[:, 0] + d[:, 0] * r, cc[:, 1] + cy + d[:, 1] * r, z])
-        e = rg[-1]; up = V(0, 0, 1); rg += [e - d * .006 - up * .002, e - d * .008 + up * .03]; extend(m, l, rg, [w] * len(rg), 0)
+        e = rg[-1]; up = V(0, 0, 1); rg += [e - d * .006 - up * .002, e - d * .008 + up * .03]; extend(m, l, rg, [w] * len(rg), 0); m.t[-len(l):, 3] = 1      # 3 = inside of the cuff
     m.smooth_w(3); m.smooth_w(10, sm(hz - .22, hz - .14, m.v[:, 2])); return m
 
 def folded(m, J, fn, lv):
@@ -178,5 +191,6 @@ def shell(mat, m, J, fn, fields, colour, game_lv, ntri):
     from mathutils.kdtree import KDTree
     base = subdiv(m, 3); kd = KDTree(len(base.v)); [kd.insert(Vector(x), i) for i, x in enumerate(base.v)]; kd.balance()
     idx = np.array([kd.find(Vector(x))[1] for x in lo.v]); L = M(hi.v[idx], lo.f, lo.w, lo.t)
+    if not game_lv and mat == 'trousers': n = L.normals(); L.v = L.v + n * (.004 * np.clip(L.t[:, 0], 0, 1) + .009 * np.clip(L.t[:, 3], 0, 1))[:, None]      # coarse cuffs: a little wider, lining well inside
     L = decimate(L, ntri); N = nearest_normals(hi, L.v, 8); lo = L; co = Co(lo.v, lo.w, J)
     return Part(mat, L, normals=N, fields=lambda mm, nn: fields(co, lo, nn), colour=colour), hi

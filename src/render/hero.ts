@@ -6,19 +6,28 @@ import type { Rider } from '../game/rider';
 type V = THREE.Vector3; type Q = THREE.Quaternion; type T3 = [number, number, number];
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rad = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
-interface RigData { bones: Record<string, { parent: string | null; head: T3; restMatrix: number[] }>; lengths: Record<string, number>; hands: Record<'L' | 'R', { axis: T3; palm: T3; grip: T3 }>; ankleHeight: number }
+interface RigData { bones: Record<string, { parent: string | null; head: T3; restMatrix: number[] }>; lengths: Record<string, number>; hands: Record<'L' | 'R', { axis: T3; palm: T3; grip: T3 }>; ankleHeight: number; height?: number; /** Poses are drawn for the first two riders; others scale about the ankles. */ poseScale?: Record<Discipline, number>; palette?: { slots: string[]; ways: { name: string; colors: string[] }[] } }
 export interface HeroPart { name: string; geometry: THREE.BufferGeometry }
 export interface HeroAsset { rig: RigData; parts: HeroPart[]; joints: string[]; inverse: THREE.Matrix4[] }
 
+const loaded = new Map<string, Promise<HeroAsset>>();
+/** One rider's files. Asked for again, the same copy comes back; a failed download can be retried. */
+export function loadHero(name: string, low: boolean): Promise<HeroAsset> {
+  const k = name + low; let p = loaded.get(k); if (!p) { p = fetchHero(name, low); loaded.set(k, p); p.catch(() => loaded.delete(k)); } return p;
+}
+let rigFile: Promise<Record<string, RigData>> | null = null;
+async function fetchHero(name: string, low: boolean): Promise<HeroAsset> {
+  const get = async (f: string) => { const r = await fetch(`./models/${f}`); if (!r.ok) throw new Error(`fetch models/${f}: ${r.status}`); return r; };
+  rigFile ??= get('rig.json').then(r => r.json()); rigFile.catch(() => { rigFile = null; });
+  const [rigs, buf] = await Promise.all([rigFile, get(`${name}${low ? '-low' : ''}.glb`).then(r => r.arrayBuffer())]); return readHero(rigs[name], buf);
+}
 /** Reads a plain GLB (no textures, no compression) as written by tools/character/geom.py. */
-export async function loadHero(d: Discipline, low: boolean): Promise<HeroAsset> {
-  const name = d === 'ski' ? 'skier' : 'boarder', get = async (f: string) => { const r = await fetch(`./models/${f}`); if (!r.ok) throw new Error(`fetch models/${f}: ${r.status}`); return r; };
-  const [rigs, buf] = await Promise.all([get('rig.json').then(r => r.json()), get(`${name}${low ? '-low' : ''}.glb`).then(r => r.arrayBuffer())]);
-  const n = new DataView(buf).getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), base = 28 + n, size: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, kinds: Record<number, any> = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+export function readHero(rig: RigData, buf: ArrayBuffer): HeroAsset {
+  const n = new DataView(buf).getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), base = 28 + n, size: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, kinds: Record<number, any> = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
   const read = (i: number) => { const a = j.accessors[i], b = j.bufferViews[a.bufferView], K = kinds[a.componentType], w = size[a.type], step = b.byteStride ?? w * K.BYTES_PER_ELEMENT, at = base + (b.byteOffset ?? 0) + (a.byteOffset ?? 0), out = new K(a.count * w); for (let e = 0; e < a.count; e++) out.set(new K(buf.slice(at + e * step, at + e * step + w * K.BYTES_PER_ELEMENT)), e * w); return { out, w, norm: !!a.normalized }; };
   const skin = j.skins[0], ibm = read(skin.inverseBindMatrices).out;
-  const parts = j.meshes[0].primitives.map((p: any) => { const g = new THREE.BufferGeometry(); for (const [k, to] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['COLOR_0', 'tint'], ['JOINTS_0', 'skinIndex'], ['WEIGHTS_0', 'skinWeight']]) { const r = read(p.attributes[k]); g.setAttribute(to, new THREE.BufferAttribute(k === 'JOINTS_0' ? new Uint16Array(r.out) : r.out, r.w, r.norm)); } g.setIndex(new THREE.BufferAttribute(read(p.indices).out, 1)); return { name: j.materials[p.material].name as string, geometry: g }; });
-  return addHalfJoints({ rig: rigs[name], parts, joints: skin.joints.map((i: number) => j.nodes[i].name), inverse: skin.joints.map((_: number, i: number) => new THREE.Matrix4().fromArray(ibm, i * 16)) });
+  const parts = j.meshes[0].primitives.map((p: any) => { const g = new THREE.BufferGeometry(); for (const [k, to] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['_PALETTE', 'pal'], ['JOINTS_0', 'skinIndex'], ['WEIGHTS_0', 'skinWeight']]) { const r = read(p.attributes[k]); g.setAttribute(to, new THREE.BufferAttribute(k === 'JOINTS_0' ? new Uint16Array(r.out) : k === 'NORMAL' ? Float32Array.from(r.out, (v: number) => r.out instanceof Int8Array ? Math.max(-1, v / 127) : v) : k === '_PALETTE' ? Float32Array.from(r.out) : r.out, r.w, k === 'WEIGHTS_0' && r.norm)); } g.setIndex(new THREE.BufferAttribute(read(p.indices).out, 1)); return { name: j.materials[p.material].name as string, geometry: g }; });
+  return addHalfJoints({ rig, parts, joints: skin.joints.map((i: number) => j.nodes[i].name), inverse: skin.joints.map((_: number, i: number) => new THREE.Matrix4().fromArray(ibm, i * 16)) });
 }
 /** Joints that turn half as far as the limb below them. Without them, cloth collapses at a deeply bent hip, knee or elbow. */
 const HALF = (['L', 'R'] as const).flatMap(s => [['hip' + s, 'pelvis', 'thigh' + s], ['knee' + s, 'thigh' + s, 'shin' + s], ['elbow' + s, 'upperArm' + s, 'foreArm' + s]]);
@@ -39,6 +48,13 @@ function addHalfJoints(a: HeroAsset): HeroAsset {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
   }
   return a;
+}
+
+/** Joins parts into one mesh, each vertex keeping its colour slot. `rim` is how strongly the part catches rim light. */
+export function joinParts(a: HeroAsset, names: string[], rim: (part: string) => number): THREE.BufferGeometry {
+  const ps = names.map(n => { const p = a.parts.find(q => q.name === n); if (!p) throw new Error(`rider part missing: ${n}`); return p; }), n = ps.reduce((s, p) => s + p.geometry.getAttribute('position').count, 0), out = new THREE.BufferGeometry(), ix: number[] = [], rims = new Float32Array(n);
+  for (const [k, w, T] of [['position', 3, Float32Array], ['normal', 3, Float32Array], ['pal', 1, Float32Array], ['skinIndex', 4, Uint16Array], ['skinWeight', 4, Float32Array]] as const) { const d = new T(n * w); let o = 0; for (const p of ps) { const q = p.geometry.getAttribute(k); d.set(q.array as any, o); o += q.count * w; } out.setAttribute(k, new THREE.BufferAttribute(d, w)); }
+  let o = 0; for (const p of ps) { const c = p.geometry.getAttribute('position').count, i = p.geometry.getIndex()!; for (let k = 0; k < i.count; k++) ix.push(i.getX(k) + o); rims.fill(rim(p.name), o, o + c); o += c; } out.setIndex(ix); out.setAttribute('rim', new THREE.BufferAttribute(rims, 1)); return out;
 }
 
 // ---------------------------------------------------------------- maths
@@ -85,6 +101,7 @@ function skierPoses(ah: number) {
     grind: build({ pelvis: [0, 0.56, -0.2], rot: [0, 18, 0], spine: [0, 14, 0], chest: [0, 14, 0], head: [0, 6, 0], ...both([[0.6, 0.92, 0.18], [0.35, -0.75, -0.5], [-0.3, -0.95, 0], [0.55, 0.1, 0.8]]), stick: [0.55, -0.1, -0.85] }, flat(0.27)),
     air: build({ pelvis: [0, 0.72, -0.18], rot: [0, 26, 0], spine: [0, 10, 0], chest: [0, 10, 0], head: [0, 8, 0], ...both([[0.52, 0.98, 0.2], [0.5, -0.6, -0.5], [-0.35, -0.95, 0], [0.35, 0.05, 1]]), stick: [0.4, -0.4, -0.85] }, { L: ft([0.13, 0.21, 0.06], [0, -8, 0]), R: ft([-0.13, 0.21, 0.02], [0, -8, 0]) }),
     flip: build({ pelvis: [0, 0.56, -0.1], rot: [0, 26, 0], spine: [0, 20, 0], chest: [0, 22, 0], head: [0, 30, 0], ...both([[0.27, 0.66, 0.36], [0.8, -0.1, -0.6], [-0.9, -0.3, 0], [-0.1, -0.5, 1]]), stick: [0.25, 0.1, -1] }, { L: ft([0.13, 0.28, 0.16], [0, 8, 0]), R: ft([-0.13, 0.28, 0.16], [0, 8, 0]) }),
+    stand: build({ pelvis: [0, 0.86, -0.05], rot: [0, 5, 0], spine: [0, 1, 0], chest: [0, 0, 0], head: [0, 0, 0], ...both([[0.4, 0.93, 0.14], [0.6, -0.5, -0.6], [-0.75, -0.35, -0.1], [-0.05, 0, 1]]), stick: [0.14, -0.97, 0.12] }, flat(0.13)),
     cheer: build({ pelvis: [0, 0.86, -0.06], rot: [0, 4, 0], spine: [0, 0, 0], chest: [0, -4, 0], head: [0, -6, 0], ...both([[0.36, 1.68, 0.04], [1, 0, -0.2], [-1, 0, 0], [0.1, 1, 0.1]]), stick: [0.5, 0.75, 0.2] }, flat(0.14)),
     grabs: [
       build({ pelvis: [0.02, 0.5, -0.16], rot: [0, 22, 6], spine: [-6, 26, 10], chest: [-10, 24, 14], head: [6, 4, 0], R: [[-0.215, 0.215, 0.05], [-0.95, 0.3, -0.5], [0.8, -0.5, 0], [0.2, -1, 0.1]], L: [[0.54, 1, 0.1], [0.5, -0.8, -0.3], [-0.3, -1, 0], [0.8, 0.5, 0.2]], tilt: [18, -4, -8], stick: [0.25, -0.1, -0.95] }, { L: ft([0.14, 0.2, 0.12], [4, -12, 0]), R: ft([-0.13, 0.26, 0.05], [-4, -12, 0]) }),
@@ -111,6 +128,7 @@ function boarderPoses(ah: number) {
     land: mk({ pelvis: [0.17, 0.4, -0.02], rot: [-80, 18, 0], spine: [8, 18, 0], chest: [12, 16, 0], head: [-10, 4, 0], L: [[-0.18, 0.68, 0.54], [0.45, -0.5, 0.2], [0, -1, 0], [-0.2, 0.15, 1]], R: [[-0.2, 0.7, -0.54], [0.45, -0.5, -0.3], [0, -1, 0], [-0.3, 0.15, -1]] }),
     grind: mk({ pelvis: [0.14, 0.5, -0.01], rot: [-80, 16, 0], spine: [6, 14, 0], chest: [10, 12, 0], head: [-10, 4, 0], L: [[-0.14, 0.92, 0.62], [0.35, -0.75, 0.2], [0, -1, 0], [-0.15, 0.2, 1]], R: [[-0.12, 0.98, -0.6], [0.45, -0.6, -0.3], [0, -1, 0], [-0.2, 0.25, -1]] }),
     air: mk({ pelvis: [0.12, 0.6, -0.02], rot: [-80, 24, 0], spine: [8, 10, 0], chest: [12, 10, 0], head: [-12, 4, 0], L: [[-0.14, 0.96, 0.5], [0.35, -0.75, 0.1], [0, -1, 0], [-0.15, 0.15, 1]], R: [[-0.1, 0.98, -0.5], [0.45, -0.6, -0.3], [0, -1, 0], [-0.2, 0.15, -1]] }, 0, 0.1),
+    stand: mk({ pelvis: [0.02, 0.79, 0], rot: [-84, 3, 0], spine: [2, 0, 0], chest: [2, 0, 0], head: [-78, 0, 0], L: [[-0.08, 0.8, 0.36], [0.5, -0.6, 0.5], [0.1, -0.2, -1], [-0.2, -1, 0.05]], R: [[-0.08, 0.8, -0.36], [0.5, -0.6, -0.5], [0.1, -0.2, 1], [-0.2, -1, -0.05]] }),
     cheer: mk({ pelvis: [0.03, 0.76, 0], rot: [-78, 4, 0], spine: [6, 0, 0], chest: [10, -4, 0], head: [-14, -4, 0], L: [[-0.02, 1.58, 0.34], [0.2, 0, 1], [-1, 0, -0.2], [0, 1, 0.1]], R: [[0, 1.58, -0.34], [0.2, 0, -1], [-1, 0, 0.2], [0, 1, -0.1]] }),
     grabs: [
       mk({ pelvis: [0.1, 0.52, -0.03], rot: [-86, 24, 0], spine: [4, 24, 0], chest: [6, 24, 0], head: [-14, 2, 0], R: [[-0.215, 0.165, -0.02], [-0.5, 0.3, -0.9], [0.7, -0.7, 0], [0.3, -1, 0]], L: [[-0.05, 1.1, 0.56], [0.3, -0.8, 0.1], [-0.2, -1, 0], [0, 0.5, 1]], tilt: [14, -14, -16] }, 0, 0.1),
@@ -134,11 +152,12 @@ export class HeroPose {
   update(r: Rider, dt: number, t: number, land: number, lean: number, roll: number, lift: number, bones: THREE.Bone[], level = 0): HeroSolution {
     this.dt = dt; const w = this.w, K = (s: number) => 1 - Math.exp(-s * dt), to = (k: keyof typeof w, x: number, s: number) => { w[k] += (x - w[k]) * K(s); }, air = r.mode === 'air' ? 1 : 0, crash = r.mode === 'crash', sp = Math.min(1, r.speed / 28);
     if (r.grab) this.last = r.grab; w.lean = lean; w.land = land; const al = Math.abs(lean); this.rise += ((air || crash ? 0 : clamp((this.edge - al) / Math.max(dt, 1e-4) * 0.45, 0, 1) * (1 - 0.6 * al)) - this.rise) * K(7); this.edge = al; to('air', air, 9); to('tuck', air ? 0 : r.tuck, 9); to('grab', r.grab && air ? 1 : 0, 11); to('spin', air * Math.min(1, Math.abs(r.spinVel) / 5), 9); to('flip', air && Math.abs(r.flipVel) > 2 ? 1 : 0, 10); to('cheer', r.finished && r.mode === 'ground' ? 1 : 0, 4); const rail = r.mode === 'rail'; to('rail', rail ? 1 : 0, 11); if (rail) { this.way = Math.atan2(r.vx, r.vz) - r.yaw - (r.switchStance ? Math.PI : 0); this.way = Math.atan2(Math.sin(this.way), Math.cos(this.way)); } to('back', rail ? Math.max(0, -Math.cos(this.way)) : r.switchStance && !crash ? 1 : 0, rail ? 14 : 8); to('brake', r.mode === 'ground' ? r.brake : 0, 9);
-    const P = this.ski ? this.skier(r, sp, t, roll) : this.boarder(sp, t, r.charge); if (crash) this.flail(P, t); if (w.cheer > 0.01 && level) this.upright(P, level * w.cheer);
+    const P = this.ski ? this.skier(r, sp, t, roll) : r.idle ? this.breathe(copy(this.brd!.stand), t) : this.boarder(sp, t, r.charge); if (crash) this.flail(P, t); if (w.cheer > 0.01 && level) this.upright(P, level * w.cheer);
     if (!this.cur) this.cur = P; else { const k = K(crash ? 14 : 22), c = this.cur; mixIn(c, P, k); c.tiltUp = P.tiltUp; } return this.solve(this.cur, lift, bones);
   }
+  private breathe(p: Pose, t: number) { const b = Math.sin(t * 1.7); p.pelvis.y += b * 0.005; p.chest.y += b * 1.2; p.head.x += Math.sin(t * 0.6) * 5; for (const k of ['L', 'R'] as const) p.hand[k].at.y += b * 0.008; return p; }
   private skier(r: Rider, sp: number, t: number, roll: number): Pose {
-    const S = this.ski!, w = this.w, g = 1 - w.air, p = copy(S.ride), l = clamp(Math.abs(w.lean), 0, 1) * g; const side = w.lean > 0 ? S.lean : (this.leanL ??= mirror(S.lean)); mixIn(p, side, l * 0.9); mixIn(p, S.tuck, w.tuck * (1 - l * 0.35) * (1 - 0.4 * w.back)); /* riding switch, a full tuck would fold the body away */ mixIn(p, S.land, clamp(w.land * 1.1 + r.charge * 0.75 + w.brake * 0.25, 0, 1)); mixIn(p, S.air, w.air); mixIn(p, S.cheer, w.cheer);
+    if (r.idle) return this.breathe(copy(this.ski!.stand), t); const S = this.ski!, w = this.w, g = 1 - w.air, p = copy(S.ride), l = clamp(Math.abs(w.lean), 0, 1) * g; const side = w.lean > 0 ? S.lean : (this.leanL ??= mirror(S.lean)); mixIn(p, side, l * 0.9); mixIn(p, S.tuck, w.tuck * (1 - l * 0.35) * (1 - 0.4 * w.back)); /* riding switch, a full tuck would fold the body away */ mixIn(p, S.land, clamp(w.land * 1.1 + r.charge * 0.75 + w.brake * 0.25, 0, 1)); mixIn(p, S.air, w.air); mixIn(p, S.cheer, w.cheer);
     if (w.spin) for (const s of ['L', 'R'] as const) lerpHand(p.hand[s], S.flip.hand[s], w.spin * 0.7 * (1 - w.grab)); mixIn(p, S.flip, w.flip * (1 - w.grab * 0.6)); mixIn(p, S.grabs[this.last - 1], w.grab);
     if (w.rail > 0.01) { mixIn(p, S.grind, w.rail); const s = Math.sin(this.way) * w.rail, q = spin(V3(0, 1, 0), s * 0.7); p.rot.x += 20 * s; p.spine.x += 22 * s; p.chest.x += 24 * s; p.head.x += 86 * s; for (const k of ['L', 'R'] as const) for (const v of [p.hand[k].at, p.hand[k].pole, p.hand[k].palm, p.hand[k].axis]) v.applyQuaternion(q); }
     // Both skis on the snow while the body leans, and a wedge when braking
@@ -171,11 +190,11 @@ export class HeroPose {
   }
   private solve(p: Pose, lift: number, bones: THREE.Bone[]): HeroSolution {
     const { H, R0, inv, L } = this, W: Record<string, { q: Q; p: V }> = {}, off = (c: string, b: string) => rot(rot(H[c].clone().sub(H[b]), inv[b]), W[b].q).add(W[b].p), rel = (b: string, par: string, m: Q) => { W[b] = { q: mul(W[par].q, inv[par], m, R0[b]), p: off(b, par) }; };
-    const up = p.tiltUp ?? new THREE.Quaternion(), P = mul(up, eul(p.rot)); W.pelvis = { q: mul(P, R0.pelvis), p: p.pelvis.clone() }; rel('spine', 'pelvis', eul(p.spine)); rel('chest', 'spine', eul(p.chest)); const CH = mul(W.chest.q, inv.chest), hd = mul(up, eul(p.head));
+    const size = this.a.rig.poseScale?.[this.disc] ?? 1, fit = (v: V) => V3(v.x * size, this.ah + (v.y - this.ah) * size, v.z * size), up = p.tiltUp ?? new THREE.Quaternion(), P = mul(up, eul(p.rot)); W.pelvis = { q: mul(P, R0.pelvis), p: fit(p.pelvis) }; rel('spine', 'pelvis', eul(p.spine)); rel('chest', 'spine', eul(p.chest)); const CH = mul(W.chest.q, inv.chest), hd = mul(up, eul(p.head));
     W.neck = { q: mul(CH.clone().slerp(hd, 0.45), R0.neck), p: off('neck', 'chest') }; W.head = { q: mul(hd, R0.head), p: off('head', 'neck') };
     const out: HeroSolution = { hand: {} as any, ankle: {} as any, sole: {} as any, stick: {} as any, board: p.board.clone(), boardAt: V3(0, p.boardY, 0), neck: W.neck.p, back: rot(V3(0, 0, -1), CH) }, chInv = CH.clone().invert();
     for (const [S, k] of [['L', 1], ['R', -1]] as const) {
-      const A = p.hand[S], c0 = H['clavicle' + S], s0 = H['upperArm' + S], cp = off('clavicle' + S, 'chest'), d = rot(A.at.clone().sub(rot(s0.clone().sub(c0), CH).add(cp)), chInv).normalize(), up = clamp(28 * Math.max(0, d.y + 0.35), 0, 34) * rad, fw = clamp(24 * d.z * (1 - 0.4 * Math.abs(d.y)) - 14 * d.x * k + 4, -14, 26) * rad;
+      const A = { ...p.hand[S], at: fit(p.hand[S].at) }, c0 = H['clavicle' + S], s0 = H['upperArm' + S], cp = off('clavicle' + S, 'chest'), d = rot(A.at.clone().sub(rot(s0.clone().sub(c0), CH).add(cp)), chInv).normalize(), up = clamp(28 * Math.max(0, d.y + 0.35), 0, 34) * rad, fw = clamp(24 * d.z * (1 - 0.4 * Math.abs(d.y)) - 14 * d.x * k + 4, -14, 26) * rad;
       W['clavicle' + S] = { q: mul(CH, spin(V3(0, 1, 0), -k * fw), spin(V3(0, 0, 1), k * up), R0['clavicle' + S]), p: cp }; const sh = off('upperArm' + S, 'clavicle' + S), turnA = this.hinge('arm' + S, A.pole, sh, A.at), [E, Wr] = this.ik(sh, A.at, L.upperArm, L.foreArm, turnA.clone().cross(A.at.clone().sub(sh))), bendA = turnA.clone().negate();
       W['upperArm' + S] = { q: onHinge(E.clone().sub(sh), bendA), p: sh }; const F = onHinge(Wr.clone().sub(E), bendA); W['foreArm' + S] = { q: F, p: E }; const DF = mul(F, inv['foreArm' + S]), h = this.a.rig.hands[S], a0 = V3(...h.axis).normalize();
       const pm = A.palm.clone().normalize(), DH = mul(frame(A.axis, pm), frame(a0, V3(...h.palm)).invert()), q = mul(DF.clone().invert(), DH); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const tw = 2 * Math.atan2(q.x * a0.x + q.y * a0.y + q.z * a0.z, q.w);

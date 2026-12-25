@@ -4,6 +4,7 @@ import type { CourseLine } from '../core/types';
 import type { Obstacle, Rail, RideWorld } from './rider';
 import { kicker, profile, speedProfile, ss, type Piece } from './features';
 import { BEAR_MOUNTAIN, SNOW_SUMMIT } from './bigbear';
+import { CANYONS, PARK_CITY } from './parkcity';
 import { LAYOUTS } from './layouts';
 import { rockField } from './rocks';
 
@@ -20,11 +21,11 @@ export const MAMMOTH: Record<string, CourseDef> = {
   'south-park': { name: 'South Park', tagline: 'Down Sunset, then the longest park on the mountain. Every hit has a next one.', rating: 'slightly-difficult', ratingNote: 'Starts on Sunset, an advanced run. The park itself has no official trail rating', conditions: 'Spring park laps', preset: 'spring', medals: [8000, 28000, 70000], startSpeed: 6 },
 };
 /** A mountain to pick. `credit` names the resort for the "not affiliated" line. */
-export interface MountainDef { id: string; name: string; region: string; summitFt: number; verticalFt: number; preset: string; order: string[]; defs: Record<string, CourseDef> }
+export interface MountainDef { id: string; name: string; region: string; summitFt: number; verticalFt: number; preset: string; /** Where the menu looks down from: a run, and how far along it. */ view: { course: string; at: number }; order: string[]; defs: Record<string, CourseDef> }
 export const COURSE_ORDER = ['easy-rider', 'broadway', 'saddle-main-park', 'road-runner', 'cornice', 'hangmans', 'climax', 'south-park'];
 export const MOUNTAINS: MountainDef[] = [
-  { id: 'mammoth', name: 'Mammoth Mountain', region: 'California', summitFt: 11053, verticalFt: 3100, preset: 'golden', order: COURSE_ORDER, defs: MAMMOTH },
-  SNOW_SUMMIT, BEAR_MOUNTAIN,
+  { id: 'mammoth', name: 'Mammoth Mountain', region: 'California', summitFt: 11053, verticalFt: 3100, preset: 'golden', view: { course: 'broadway', at: 0.05 }, order: COURSE_ORDER, defs: MAMMOTH },
+  SNOW_SUMMIT, BEAR_MOUNTAIN, PARK_CITY, CANYONS,
 ];
 export const courseDef = (id: string): CourseDef | undefined => MOUNTAINS.find(m => m.defs[id])?.defs[id];
 

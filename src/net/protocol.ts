@@ -1,12 +1,12 @@
 // What racing games say to each other. Shared by the game and the server, so it must not touch the page or three.js.
-import type { Discipline } from '../core/types';
+import type { Look } from '../core/riders';
+export type { Look };
 
 /** Raise when messages change shape. */
 export const PROTOCOL = 1;
 export const MAX_PLAYERS = 8;
 export const SEND_HZ = 10;
 export type Phase = 'lobby' | 'loading' | 'race' | 'results';
-export interface Look { rider: string; colour: number; disc: Discipline }
 export interface Pick { mountain: string; course: string }
 export interface PlayerInfo extends Look { id: number; name: string; ready: boolean; loaded: boolean; here: boolean; /** In the race now on, rather than waiting for the next. */ racing: boolean }
 /** `time` in ms from GO, null for someone who did not finish. */

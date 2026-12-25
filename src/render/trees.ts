@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { MountainAssets } from '../core/heightfield';
 import { cel, env, haze } from './env';
 import { N } from './tsl';
-const { attribute, positionGeometry, vec3, float, sin, cos, fract, mix, smoothstep, abs, normalize, positionWorld, cameraPosition, varying, screenCoordinate, floor, step, max, Discard, If, Fn } = N;
+const { attribute, positionGeometry, vec3, float, sin, cos, fract, mix, smoothstep, abs, normalize, positionWorld, cameraPosition, varying, clamp, screenCoordinate, floor, step, max, Discard, If, Fn } = N;
 
 /** Layered conifer. `snow` attribute marks upward surfaces, `tier` drives wind and tone. */
 function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat = 0): THREE.BufferGeometry {
@@ -17,18 +17,34 @@ function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat
   if (trunk) { const b = p.length / 3; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; for (const y of [-0.06, 0.2]) { p.push(Math.cos(a) * 0.022, y, Math.sin(a) * 0.022); n.push(Math.cos(a), 0, Math.sin(a)); s.push(-1); } } for (let k = 0; k < 6; k++) { const a = b + k * 2, c = b + (k + 1) % 6 * 2; ix.push(a, a + 1, c, c, a + 1, c + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('snow', new THREE.Float32BufferAttribute(s, 1)); g.setIndex(ix); return g;
 }
+/** Bare winter aspen: a slim pale trunk and fine rising branches. `snow`: -1 trunk, 0 to 1 how far out along a branch. `seg` sides on the trunk, `n` branches, `twigs` on each. */
+function aspen(seg: number, n: number, twigs: number, fat: number, seed: number): THREE.BufferGeometry {
+  const p: number[] = [], nn: number[] = [], s: number[] = [], ix: number[] = []; let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const stick = (from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, k: number, s0: number, s1: number) => {
+    v.copy(to).sub(from).normalize(); a.crossVectors(v, Math.abs(v.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : UP).normalize(); b.crossVectors(v, a); const o = p.length / 3;
+    for (let i = 0; i < k; i++) { const t = i / k * Math.PI * 2, x = Math.cos(t), y = Math.sin(t), d = [a.x * x + b.x * y, a.y * x + b.y * y, a.z * x + b.z * y]; p.push(from.x + d[0] * r0, from.y + d[1] * r0, from.z + d[2] * r0, to.x + d[0] * r1, to.y + d[1] * r1, to.z + d[2] * r1); nn.push(...d, ...d); s.push(s0, s1); }
+    for (let i = 0; i < k; i++) { const j = (i + 1) % k; ix.push(o + i * 2, o + i * 2 + 1, o + j * 2, o + j * 2, o + i * 2 + 1, o + j * 2 + 1); }
+  };
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), bend = [V(0, -0.05, 0), V(0.008, 0.35, 0.004), V(-0.006, 0.68, 0.008), V(0.004, 1, 0)], on = (y: number) => { const i = y < 0.35 ? 0 : y < 0.68 ? 1 : 2; return bend[i].clone().lerp(bend[i + 1], (y - bend[i].y) / (bend[i + 1].y - bend[i].y)); };
+  for (let i = 0; i < 3; i++) stick(bend[i], bend[i + 1], 0.0175 * fat * (1 - i * 0.28), 0.0175 * fat * (0.72 - i * 0.28) + 0.0015, seg, -1, -1);
+  for (let i = 0; i < n; i++) {
+    const y = 0.38 + 0.56 * (i + rnd() * 0.8) / n, t = i * 2.4 + rnd() * 0.7, len = (0.2 + rnd() * 0.07) * Math.pow(1.12 - y, 0.55), from = on(y), to = from.clone().add(V(Math.cos(t) * len * 0.72, len * (0.62 + rnd() * 0.3), Math.sin(t) * len * 0.72)); stick(from, to, 0.0055 * fat, 0.0016 * fat, 3, 0.15, 1);
+    for (let k = 0; k < twigs; k++) { const f = 0.35 + 0.55 * (k + rnd() * 0.6) / twigs, q = from.clone().lerp(to, f), u = t + (k % 2 ? 1 : -1) * (0.7 + rnd() * 0.5), l = len * (0.42 - f * 0.18); stick(q, q.clone().add(V(Math.cos(u) * l * 0.7, l * 0.8, Math.sin(u) * l * 0.7)), 0.0021 * fat, 0.0008 * fat, 3, 0.6, 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('snow', new THREE.Float32BufferAttribute(s, 1)); g.setIndex(ix); return g;
+}
 interface Cell { x: number; z: number; y0: number; y1: number; start: number; count: number }
 export class Forest {
   readonly group = new THREE.Group(); protected cells: Cell[] = []; protected packed: Float32Array; protected cell = 64;
   private lods: { geo: THREE.InstancedBufferGeometry; attr: THREE.InstancedBufferAttribute; max: number; n: number; mesh: THREE.Mesh }[] = [];
   private fr = new THREE.Frustum(); private m = new THREE.Matrix4(); private box = new THREE.Box3();
   private farR = N.uniform(2100); ranges = [75, 330, 2100];
-  constructor(a: Pick<MountainAssets, 'trees' | 'field'>, sunBaked: any, shadowNode: any, room = a.trees.count) {
+  constructor(a: Pick<MountainAssets, 'trees' | 'field'>, sunBaked: any, shadowNode: any, room = a.trees.count, private bare = false) {
     const t = a.trees, size = 64, map = new Map<number, number[]>();
-    for (let i = 0; i < t.count; i++) { const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
+    for (let i = 0; i < t.count; i++) { if ((t.kind[i] === 2) !== bare) continue; const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
     this.packed = new Float32Array(t.count * 4); let o = 0;
-    for (const [k, l] of map) { const start = o, cx = Math.floor((k + 2048) / 4096), cz = k - cx * 4096; let y0 = 1e9, y1 = -1e9; for (const i of l) { const y = a.field.base(t.x[i], t.z[i]); this.packed.set([t.x[i], y, t.z[i], t.kind[i] ? -t.h[i] : t.h[i]], o * 4); y0 = Math.min(y0, y); y1 = Math.max(y1, y + t.h[i]); o++; } this.cells.push({ x: cx * size, z: cz * size, y0: y0 - 1, y1, start, count: l.length }); }
-    const defs: [THREE.BufferGeometry, number][] = [[conifer(17, 13, true, 7), 9000], [conifer(10, 8, true, 11), 30000], [conifer(4, 4, false, 5), room]];
+    for (const [k, l] of map) { const start = o, cx = Math.floor((k + 2048) / 4096), cz = k - cx * 4096; let y0 = 1e9, y1 = -1e9; for (const i of l) { const y = a.field.base(t.x[i], t.z[i]); this.packed.set([t.x[i], y, t.z[i], t.kind[i] === 1 ? -t.h[i] : t.h[i]], o * 4); y0 = Math.min(y0, y); y1 = Math.max(y1, y + t.h[i]); o++; } this.cells.push({ x: cx * size, z: cz * size, y0: y0 - 1, y1, start, count: l.length }); }
+    const defs: [THREE.BufferGeometry, number][] = bare ? [[aspen(7, 26, 4, 1, 7), 5000], [aspen(4, 16, 1, 1.5, 11), 20000], [aspen(3, 7, 0, 3.2, 5), room]] : [[conifer(17, 13, true, 7), 9000], [conifer(10, 8, true, 11), 30000], [conifer(4, 4, false, 5), room]];
     defs.forEach(([src, mx], l) => {
       const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'normal', 'snow']) g.setAttribute(k, src.getAttribute(k)); const cap = Math.min(mx, room), at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tree', at); g.instanceCount = 0;
       const mesh = new THREE.Mesh(g, this.material(l, sunBaked, shadowNode)); mesh.frustumCulled = false; mesh.castShadow = l < 2; this.group.add(mesh); this.lods.push({ geo: g, attr: at, max: cap, n: 0, mesh });
@@ -40,13 +56,19 @@ export class Forest {
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), T = attribute('tree', 'vec4'), K = this.key(T), g = positionGeometry, h = abs(T.w), rnd = fract(sin(K.x.mul(12.9898).add(K.y.mul(78.233))).mul(43758.547)), r2 = fract(rnd.mul(97.13)), a = rnd.mul(6.283), ca = cos(a), sa = sin(a);
     const small = step(T.w, 0), wide = mix(float(0.92).add(r2.mul(0.32)), 1.75, small).mul(h), rot = (v: any) => vec3(v.x.mul(ca).sub(v.z.mul(sa)), v.y, v.x.mul(sa).add(v.z.mul(ca)));
     const sway = sin(env.time.mul(1.4).add(K.x.mul(0.13)).add(K.y.mul(0.09))).mul(g.y.mul(g.y)).mul(h).mul(0.012).mul(env.wind.add(0.3)), lp = rot(g);
-    const grow = lod === 2 ? smoothstep(this.farR, this.farR.mul(0.78), T.xz.sub(cameraPosition.xz).length()) : float(1);
-    m.positionNode = vec3(T.x.add(lp.x.mul(wide)).add(sway), T.y.add(lp.y.mul(h).mul(grow)).sub(0.15), T.z.add(lp.z.mul(wide)).add(sway.mul(0.5)));
+    const grow = lod === 2 ? smoothstep(this.farR, this.farR.mul(0.78), T.xz.sub(cameraPosition.xz).length()) : lod === 0 ? max(step(env.rider.sub(cameraPosition).length(), 40), smoothstep(8, 15, T.xz.sub(cameraPosition.xz).length())) : float(1); // in menus, where the rider is far off, trees shrink out of the camera's way
+    const slim = lod === 0 ? grow : float(1);
+    m.positionNode = vec3(T.x.add(lp.x.mul(wide).mul(slim)).add(sway), T.y.add(lp.y.mul(h).mul(grow)).sub(0.15), T.z.add(lp.z.mul(wide).mul(slim)).add(sway.mul(0.5)));
     const nn = varying(rot(attribute('normal', 'vec3'))), sn = varying(attribute('snow', 'float')), ty = varying(g.y), rr = varying(rnd);
     m.colorNode = Fn(() => {
       const p = positionWorld, d = p.sub(cameraPosition).length();
-      if (lod === 0) { const toR = p.sub(cameraPosition), rd = env.rider.sub(cameraPosition).length(); const dither = fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); const fade = smoothstep(rd.sub(1), rd.mul(0.45), toR.length()); If(fade.mul(0.92).greaterThan(dither), () => { Discard(); }); }
+      if (lod === 0) { const toR = p.sub(cameraPosition), rd = env.rider.sub(cameraPosition).length(); const dither = fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); const fade = smoothstep(rd.sub(1), rd.mul(0.45), toR.length()); If(fade.mul(0.92).mul(step(rd, 40)).greaterThan(dither), () => { Discard(); }); }
       const vis = lod === 2 ? sunBaked(p.add(vec3(0, 0, 0)), false) : mix(sunBaked(p, false), shadowNode.mul(sunBaked(p, false)), smoothstep(95, 70, p.sub(env.rider).length()));
+      if (this.bare) {
+        const out = clamp(sn, 0, 1), scar = step(0.8, fract(sin(floor(ty.mul(46)).add(rr.mul(90)).mul(12.9)).mul(4375.5))).mul(step(sn, -0.5)), pale = mix(vec3(0.74, 0.72, 0.62), vec3(0.88, 0.87, 0.78), rr), twig = mix(vec3(0.42, 0.33, 0.28), vec3(0.54, 0.42, 0.33), rr);
+        const wood = mix(mix(pale, twig, smoothstep(0.05, 0.6, out)), vec3(0.09, 0.08, 0.09), scar.mul(0.85)), dust = smoothstep(0.35, 0.9, normalize(nn).y).mul(step(-0.5, sn)).mul(0.75), base = mix(wood, vec3(0.1, 0.09, 0.1), smoothstep(0.09, 0.0, ty).mul(0.55));
+        return haze(cel(mix(base, vec3(0.93, 0.95, 1), dust), normalize(nn), vis, 0.05, 0.12), p);
+      }
       const deep = mix(vec3(0.018, 0.075, 0.085), vec3(0.035, 0.125, 0.085), rr), tip = mix(vec3(0.07, 0.21, 0.13), vec3(0.13, 0.25, 0.1), rr), leaf = mix(deep, tip, smoothstep(-0.2, 0.9, ty).mul(0.6).add(smoothstep(0.35, 0.05, sn).mul(0.4)));
       const bark = vec3(0.15, 0.09, 0.075), alb = mix(leaf, bark, step(sn, -0.7)), cap = smoothstep(lod === 2 ? 0.6 : 0.5, lod === 2 ? 0.86 : 0.62, sn.add(rr.sub(0.5).mul(0.24)).add(small.mul(0.06)));
       const c = cel(mix(alb, vec3(0.93, 0.95, 1), cap), normalize(nn), vis, lod === 0 ? 0.05 : 0.16, 0.07); const under = smoothstep(-0.35, 0.05, sn).mul(0.45).add(0.55);

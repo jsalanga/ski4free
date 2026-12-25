@@ -1,9 +1,10 @@
 import type { Discipline, QualityTier, RideEvent } from './types';
 import type { CourseLine } from './types';
+import type { Look } from './riders';
 
 /** Free Ride has no score, Score Run is points and medals, Classic is the endless chase. */
 export type Mode = 'free' | 'score' | 'classic';
-export interface LastPick { mode?: Mode; mountain?: string; course?: string; discipline?: Discipline }
+export interface LastPick { mode?: Mode; mountain?: string; course?: string; discipline?: Discipline; rider?: string; colour?: number }
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
 /** Each resort's own words: Mammoth's five steps, then Big Bear's four. */
 export type Rating = 'easiest' | 'slightly-difficult' | 'difficult' | 'very-difficult' | 'extremely-difficult' | 'easier' | 'more-difficult' | 'most-difficult' | 'expert';
@@ -35,6 +36,10 @@ export interface UIHost {
   saveSettings(s: Settings): void;
   /** Move the background camera to show a course on the live 3D mountain. null = title orbit. */
   previewCourse(courseId: string | null): void;
+  /** Who rides, in what. `dress` loads the rider if needed and remembers the choice; false if they could not be loaded. */
+  look: Look; dress(l: Look): Promise<boolean>;
+  /** Shows the chosen rider up close behind the gear screen. */
+  stage(on: boolean): void;
   startRun(courseId: string, d: Discipline, mode: Mode): void;
   /** Modes that can be picked, and what was picked last time. */
   modes: Mode[]; last: LastPick;

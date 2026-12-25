@@ -25,7 +25,7 @@
 .fl .btn.ghost{font-size:1.05em;background:var(--navy2);padding:.2em 1.1em .2em .8em}
 .fl .btn:hover{background:var(--snow);color:var(--navy);transform:translateX(.3em)}
 .fl button:focus{outline:none}
-.fl.kb .btn:focus,.fl.kb .item:focus,.fl.kb .mtn:focus,.fl.kb .choice:focus,.fl.kb .seg button:focus,.fl.kb .toggle:focus{background:var(--sun);color:var(--navy);box-shadow:inset 0 0 0 3px var(--navy),inset 0 0 0 6px var(--snow)}
+.fl.kb .btn:focus,.fl.kb .item:focus,.fl.kb .mtn:focus,.fl.kb .who button:focus,.fl.kb .seg button:focus,.fl.kb .toggle:focus{background:var(--sun);color:var(--navy);box-shadow:inset 0 0 0 3px var(--navy),inset 0 0 0 6px var(--snow)}
 .fl.kb .btn:focus{transform:translateX(.3em)}
 .fl input:focus{outline:none}
 .fl.kb input:focus{outline:3px solid var(--sun);outline-offset:4px}
@@ -64,6 +64,11 @@
 .fl .mtns{display:flex;flex-direction:column;gap:.7em;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px 4px 4px 0}
 .fl .mtns .mtn{flex-shrink:0;width:calc(100% - .5em)}
 .fl .mtns:has(.mtn+.mtn) .peak{display:none}
+.fl .mtns .mtn{padding:.7em 1.2em}
+.fl .mtns .mtn-name{font-size:1.8em}
+.fl .mtns .mtn-stats{margin-top:.35em;gap:1.1em;white-space:nowrap}
+.fl .mtns .mtn-stats span{flex-direction:row;align-items:baseline;gap:.35em}
+.fl .mtns .mtn-stats b{font-size:1.35em}
 .fl .oops:empty{display:none}
 .fl .oops{min-height:1.4em;color:var(--sun);font-weight:600}
 .fl .peak{width:9em;height:4.5em;margin-bottom:.4em}
@@ -136,12 +141,27 @@
 .fl .gear{display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:calc(1.2em + var(--st)) var(--sr) calc(1.6em + var(--sb)) var(--sl)}
 .fl .gear header{align-self:flex-start;flex-direction:row;align-items:center;gap:1em;background:var(--navy);padding:.8em 2.6em .8em 1.2em;clip-path:polygon(0 0,100% 0,calc(100% - 1.4em) 100%,0 100%)}
 .fl .gear header p{font-weight:600;color:var(--cyan)}
-.fl .choices{display:flex;justify-content:center;gap:1.2em;padding:0 1.2em}
-.fl .choice{display:flex;align-items:center;gap:1.1em;width:min(24em,48%);min-height:9em;padding:1.1em 1.8em;text-align:left;background:var(--navy);clip-path:polygon(1.2em 0,100% 0,calc(100% - 1.2em) 100%,0 100%);box-shadow:inset 0 -.5em 0 var(--coral);transition:transform .12s;animation:fl-up .3s both}
-.fl .choice.alt{box-shadow:inset 0 -.5em 0 var(--cyan);animation-delay:.05s}
-.fl .choice:hover{background:var(--snow);color:var(--navy);transform:translateY(-.4em)}
-.fl .choice b{display:block;font:italic 900 2.4em/1 var(--cond);font-stretch:condensed}
-.fl .choice small{font-size:1.02em;display:block;margin-top:.3em}
+.fl .wear{position:absolute;right:calc(3em + var(--sr));top:50%;transform:translateY(-50%);width:26em;display:flex;flex-direction:column;gap:1em}
+.fl .wear.busy .who{opacity:.55}
+.fl .who{display:flex;flex-direction:column;gap:.7em;background:var(--navy);padding:1.3em 1.4em 1.4em;clip-path:polygon(1.2em 0,100% 0,calc(100% - 1.2em) 100%,0 100%);box-shadow:inset 0 .4em 0 var(--coral)}
+.fl .who .name{display:flex;align-items:center;justify-content:space-between;text-align:center}
+.fl .who .name b{display:block;font-size:3.2em;font-style:italic;font-weight:900;line-height:1;color:var(--sun)}
+.fl .who .name small{display:block;font-size:1em;min-height:1.4em}
+.fl .who .arrow{display:grid;place-items:center;width:max(48px,3em);height:max(48px,3em);background:var(--navy2);flex:none}
+.fl .who .arrow .ico{width:1.7em;height:1.7em}
+.fl .who button:hover{background:var(--snow);color:var(--navy)}
+.fl .ways{display:flex;align-items:center;justify-content:center;gap:.3em}
+.fl .ways button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%}
+.fl .ways i{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--navy),0 0 0 3px #8593b5}
+.fl .ways button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--navy),0 0 0 6px var(--sun)}
+.fl .ways span{min-width:5.6em;margin-left:.4em;font:700 1.15em var(--cond);font-stretch:condensed}
+.fl .planks{display:grid;grid-template-columns:1fr 1fr;gap:.5em}
+.fl .planks button{display:flex;align-items:center;gap:.7em;min-height:max(48px,5em);padding:.5em .8em;text-align:left;background:var(--navy2)}
+.fl .planks button[aria-pressed=true]{background:var(--cyan);color:var(--navy)}
+.fl .planks b{display:block;font-size:1.4em;font-style:italic;font-weight:900;line-height:1}
+.fl .planks small{display:block;font-size:.86em;line-height:1.25;margin-top:.2em}
+.fl .planks .gearico{width:1.7em;height:2.8em}
+.fl .wear>.btn{font-size:1.8em;width:100%}
 .fl .gearico{width:3.6em;height:5.8em;flex:none}
 
 /* paused, results */
@@ -316,15 +336,21 @@
   .fl .paused h2{font-size:2.4em}
   .fl .mountain header,.fl .rail header{flex-direction:row;align-items:center}
   .fl .mountain h2,.fl .rail h2{font-size:1.6em}
-  .fl .mtn{padding:.5em 1.1em}
+  .fl .mtns .mtn{padding:.35em 1.1em}
   .fl .mtns,.fl .modes{gap:.4em}
-  .fl .mtn-name{font-size:1.75em}
-  .fl .mtn-stats{margin-top:.25em;gap:.8em;font-size:.76em;white-space:nowrap}
+  .fl .mtns .mtn-name{font-size:1.45em}
+  .fl .mtns .mtn-stats{margin-top:.25em;gap:.8em;font-size:.76em;white-space:nowrap}
   .fl .mtn-stats span{flex-direction:row;align-items:baseline;gap:.3em}
-  .fl .mtn-stats b{font-size:1.25em}
+  .fl .mtns .mtn-stats b{font-size:1.25em}
   .fl .modes button{padding:.45em 1.2em .5em}
   .fl .modes b{font-size:1.6em}
   .fl .modes small{font-size:.95em;display:block;line-height:1.25}
+  .fl .wear{right:calc(.8em + var(--sr));width:23em;gap:.45em}
+  .fl .who{padding:.8em 1em .8em 1.4em;gap:.35em}
+  .fl .who .name b{font-size:2.1em}
+  .fl .planks button{min-height:48px;padding:.3em .7em}
+  .fl .planks small{display:none}
+  .fl .wear>.btn{font-size:1.4em}
   .fl .gear .code{margin-left:1em;padding:.4em 1em .3em;gap:.3em .6em}
   .fl .gear .code output{width:auto}
   .fl .peak{display:none}
@@ -407,8 +433,9 @@
 
   .fl .gear header{padding-right:2em}
   .fl .gear h2{font-size:1.6em}
-  .fl .choices{flex-direction:column;align-items:center;gap:.6em}
-  .fl .choice{width:100%;min-height:8em}
+  .fl .wear{left:calc(1em + var(--sl));right:calc(1em + var(--sr));width:auto;top:auto;bottom:calc(1em + var(--sb));transform:none;gap:.6em}
+  .fl .who{gap:.5em;padding:1em 1.2em}
+  .fl .who .name b{font-size:2.6em}
   .fl .panel{border-left:0;padding-left:1em;padding-right:1em}
   .fl .slider{grid-template-columns:1fr 3.2em;gap:0 .8em}
   .fl .slider>span{grid-column:1/-1}
@@ -439,6 +466,6 @@
 @keyframes fl-count{0%{opacity:0;transform:scale(1.9) skewX(-16deg)}20%,70%{opacity:1;transform:none}100%{opacity:0;transform:scale(.8)}}
 @keyframes fl-fade{0%{opacity:0}10%,85%{opacity:1}100%{opacity:0}}
 .fl.rm *{transition:none!important}
-.fl.rm .slab,.fl.rm .rail,.fl.rm .detail,.fl.rm .panel,.fl.rm .choice,.fl.rm .headline>.medal-svg,.fl.rm .off{animation:none}
+.fl.rm .slab,.fl.rm .rail,.fl.rm .detail,.fl.rm .panel,.fl.rm .headline>.medal-svg,.fl.rm .off{animation:none}
 .fl.rm .msg,.fl.rm .pop{animation-name:fl-fade}
 .fl.rm .hud-count b{animation:none}

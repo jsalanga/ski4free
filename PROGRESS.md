@@ -1,5 +1,14 @@
 # Progress
 
+## Plan 4 (started 24 Dec 2026): paused for a PC restart, 24 Dec 22:20
+| Part | State |
+|---|---|
+| Riders | Loader, gear screen, poses and offline list are written in the main folder but **not committed**; checked in the browser at desktop and phone size with the draft models. Final models are in `shots/riders/final` (also on branch `worktree-agent-a283d471c3d896fb2`, 9534f4b; that branch's scripts have not been reviewed yet). Next: read that branch's changes, merge it, copy the final models to `public/models`, remove the old skier and boarder files, check every rider on both gears, full tests, `release.sh`, publish. |
+| Park City | Import code on branch `worktree-agent-ab9ce90a690a2537a` (7396c8e). Photos: Park City 32 of 32, Canyons 29 of 32; `download.mjs canyons` carries on where it stopped (needs its data-raw/cache folder in that worktree). Next: build terrain, verify runs, then features, look, medals, tests, publish as its own update. |
+| Racing | Paused by the user. Nothing on Cloudflare. |
+
+The user has approved publishing the riders, then Park City, each once its checks pass. After a restart, start the dev server again (`npx vite`, port 5199).
+
 ## Plan 3 (started 24 Dec 2026)
 | Phase | State |
 |---|---|
