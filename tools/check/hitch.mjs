@@ -1,0 +1,5 @@
+// Longest frames in the first seconds of a run at phone quality, to catch shaders compiled mid-run. node tools/check/hitch.mjs <mountain> <run> [seconds]
+import { launch } from './browser.mjs';
+const [m, r, sec = '12'] = process.argv.slice(2), b = await launch(), p = await b.newPage({ viewport: { width: 844, height: 390 } }); await p.routeWebSocket(/.*/, () => {});
+await p.goto(`http://localhost:5199/?mountain=${m}&quality=mobile&bot`); await p.waitForFunction('window.__game?.ui?.screen==="title"', null, { timeout: 45000 });
+console.log(m, r, await p.evaluate(async ([r, sec]) => { const g = window.__game, n0 = g.engine.renderer.info?.programs?.length; g.start(r, 'ski', { tricks: true }); g.countT = 0.01; await new Promise(q => setTimeout(q, 800)); const t = []; let l = performance.now(); const end = l + sec * 1000; while (performance.now() < end) { await new Promise(q => requestAnimationFrame(q)); const n = performance.now(); t.push(n - l); l = n; } t.sort((a, b) => b - a); return `${t.length} frames, longest ${t.slice(0, 4).map(x => x.toFixed(0)).join(' ')} ms`; }, [r, +sec])); await b.close();

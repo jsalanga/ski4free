@@ -93,6 +93,15 @@ Built like Big Bear, from USGS heights, aerial photos and OpenStreetMap runs. Th
 
 **Done when:** eight test players finish 20 races in a row with the same results on every screen, including with a slow, patchy connection (200 ms delay and 5% of updates lost). Friends move smoothly, the progress bar matches the real order, watching works until the last rider is down, late joiners and leavers cause no errors, and a race with eight riders holds 60 fps on this PC at 1440p Ultra.
 
+### Fix before the race server is ever deployed (code review, 24 December 2026)
+Racing is paused, so none of these is fixed yet. The first was reproduced by the reviewer; the others come from reading the code.
+1. High: a player kicked for a bad message stays in the room for good and blocks the lobby (`src/net/room.ts`, `refuse()` skips what `closed()` does). Treat them as gone, with a test.
+2. High: a server restart leaves the same ghosts (`server/src/index.ts`, `RaceRoom` constructor). Mark saved players without a socket as gone, and keep an alarm set during races so the room always expires.
+3. Medium to high: every `look` or `ready` saves the room, even when nothing changed, so one player could use up the free plan's writes. Ignore repeats, limit to about 2 a second, batch saves.
+4. Medium: connections that never join count toward the room's limit. Close them after about 10 seconds and cap them separately.
+5. Low to medium: rate limits use the full IPv6 address. Use its /64 prefix.
+Also: show player names only through the existing `esc()` helper.
+
 ## What racing costs
 - **Cloudflare's free plan** allows 100,000 requests a day. It can't bill you: if you go over, racing stops until midnight UTC and the rest of the game keeps working.
 - **Roughly 160 full races a day** should fit, with 8 riders and 2.5 minutes each. Cloudflare counts 20 game messages as one request for billing.

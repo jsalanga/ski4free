@@ -5,7 +5,7 @@ import type { Section } from './layouts';
  * (data-raw/parkcity/ratings.json). The jumps and rails are ours.
  */
 export const PARK_CITY: MountainDef = {
-  id: 'park-city', name: 'Park City', region: 'Park City, Utah', summitFt: 10026, verticalFt: 3226, preset: 'wasatch', view: { course: 'payday', at: 0.08 }, order: ['homerun', 'payday', 'parleys-park', 'the-hoist', 'cbs-run'],
+  id: 'park-city', name: 'Park City', region: 'Park City, Utah', summitFt: 10026, verticalFt: 3226, preset: 'wasatch', view: { course: 'parleys-park', at: 0.25 }, order: ['homerun', 'payday', 'parleys-park', 'the-hoist', 'cbs-run'],
   defs: {
     'homerun': { name: 'Homerun', tagline: 'The long way home. Miles of easy turns between the aspens.', rating: 'easier', conditions: 'Bluebird powder', preset: 'wasatch', medals: [12000, 41000, 105000], startSpeed: 6 },
     'payday': { name: 'PayDay', tagline: 'Wide and fast, straight down the front to town.', rating: 'more-difficult', conditions: 'Fresh groomers', preset: 'aspen', medals: [9000, 31000, 80000], startSpeed: 7 },
@@ -15,7 +15,7 @@ export const PARK_CITY: MountainDef = {
   },
 };
 export const CANYONS: MountainDef = {
-  id: 'canyons', name: 'Canyons Village', region: 'Park City, Utah', summitFt: 9990, verticalFt: 3190, preset: 'powder', view: { course: 'crowning-glory', at: 0.06 }, order: ['docs-run', 'another-world', 'crowning-glory', 'apex-ridge', 'cloud-9', 'moraine'],
+  id: 'canyons', name: 'Canyons Village', region: 'Park City, Utah', summitFt: 9990, verticalFt: 3190, preset: 'powder', view: { course: 'cloud-9', at: 0.1 }, order: ['docs-run', 'another-world', 'crowning-glory', 'apex-ridge', 'cloud-9', 'moraine'],
   defs: {
     'docs-run': { name: "Doc's Run", tagline: 'Smooth, sunny and just steep enough to grin.', rating: 'more-difficult', conditions: 'Bluebird powder', preset: 'wasatch', medals: [7000, 22000, 57000], startSpeed: 7 },
     'another-world': { name: 'Another World', tagline: 'Out on its own, with a new view around every bend.', rating: 'more-difficult', conditions: 'Light snow', preset: 'powder', medals: [9000, 31000, 80000], startSpeed: 7 },

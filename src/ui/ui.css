@@ -336,10 +336,12 @@
   .fl .paused h2{font-size:2.4em}
   .fl .mountain header,.fl .rail header{flex-direction:row;align-items:center}
   .fl .mountain h2,.fl .rail h2{font-size:1.6em}
-  .fl .mtns .mtn{padding:.35em 1.1em}
-  .fl .mtns,.fl .modes{gap:.4em}
-  .fl .mtns .mtn-name{font-size:1.45em}
-  .fl .mtns .mtn-stats{margin-top:.25em;gap:.8em;font-size:.76em;white-space:nowrap}
+  .fl .mtns .mtn{padding:.25em 1.1em}
+  .fl .modes{gap:.4em}
+  .fl .mtns{gap:.3em}
+  .fl .mtns .mtn-name{font-size:1.3em}
+  .fl .mtns .mtn-region{font-size:.85em}
+  .fl .mtns .mtn-stats{margin-top:.1em;gap:.8em;font-size:.76em;white-space:nowrap}
   .fl .mtn-stats span{flex-direction:row;align-items:baseline;gap:.3em}
   .fl .mtns .mtn-stats b{font-size:1.25em}
   .fl .modes button{padding:.45em 1.2em .5em}

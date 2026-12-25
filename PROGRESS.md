@@ -1,13 +1,11 @@
 # Progress
 
-## Plan 4 (started 24 Dec 2026): paused for a PC restart, 24 Dec 22:20
+## Plan 4 (started 24 Dec 2026)
 | Part | State |
 |---|---|
-| Riders | Loader, gear screen, poses and offline list are written in the main folder but **not committed**; checked in the browser at desktop and phone size with the draft models. Final models are in `shots/riders/final` (also on branch `worktree-agent-a283d471c3d896fb2`, 9534f4b; that branch's scripts have not been reviewed yet). Next: read that branch's changes, merge it, copy the final models to `public/models`, remove the old skier and boarder files, check every rider on both gears, full tests, `release.sh`, publish. |
-| Park City | Import code on branch `worktree-agent-ab9ce90a690a2537a` (7396c8e). Photos: Park City 32 of 32, Canyons 29 of 32; `download.mjs canyons` carries on where it stopped (needs its data-raw/cache folder in that worktree). Next: build terrain, verify runs, then features, look, medals, tests, publish as its own update. |
-| Racing | Paused by the user. Nothing on Cloudflare. |
-
-The user has approved publishing the riders, then Park City, each once its checks pass. After a restart, start the dev server again (`npx vite`, port 5199).
+| Riders | Done and live (e6f9560): six riders, each on skis or snowboard, with three outfits |
+| Park City | Two mountains, `park-city` (5 runs) and `canyons` (6 runs). Routes from OpenStreetMap, ground from the USGS survey, ratings from the official 2025-26 trail map (`data-raw/parkcity/ratings.json`). The test rider finishes all 11 on both gears. 1440p Ultra on a quiet PC: 219 to 336 fps average, lowest 1% 112 (Cloud 9), measured before the last look changes. Two screenshot reviews and one code review done. Left: distant hills look soft next to the modelled forest, and coloured lines of neighbouring jumps can overlap. Not tested on a real phone. Three Canyons photo tiles came from the same 2021 NAIP photo on Microsoft's Planetary Computer (`tools/import/naip.mjs`), as the USGS server kept timing out |
+| Racing | **Paused by the user.** Nothing on Cloudflare; `server/` and `src/net/` are tested but not used by the game |
 
 ## Plan 3 (started 24 Dec 2026)
 | Phase | State |
@@ -18,7 +16,7 @@ The user has approved publishing the riders, then Park City, each once its check
 | 4 Mode menu, Free Ride | Done, checked in the browser and live |
 | 5 Classic Ski Free | Done and live (36e8512): all menu, touch, update and offline checks passed; the hidden 5 km move cannot be seen on desktop or phone quality. Speed on a quiet PC not measured yet |
 | 6 Big Bear | Done and live (caaa3f6): Snow Summit and Bear Mountain, five real runs each, with the lake drawn from the survey. All tests, menus, offline and the live site checked. Showtime is Most Difficult on the resort map, not Expert as planned |
-| 7 Final checks | done: 172 tests; menus, touch, update, offline and all ten Big Bear runs in the browser (tools/check/release.sh); 139 to 242 fps average at 1440p Ultra on the Big Bear runs (lowest 1% 61, Showtime) and 240 in the yeti chase, measured before the review fixes; two screenshot reviews; one code review with all 9 findings fixed. Left: dark specks where trees fade in the Big Bear menu views, a lift chair close to a jump on The Wall. Not tested on a real phone |
+| 7 Final checks | done: 172 tests; menus, touch, update, offline and all ten Big Bear runs in the browser (tools/check/release.sh); 139 to 242 fps average at 1440p Ultra on the Big Bear runs (lowest 1% 61, Showtime) and 240 in the yeti chase, measured before the review fixes; two screenshot reviews; one code review with all 9 findings fixed. Left: a lift chair close to a jump on The Wall. Not tested on a real phone |
 
 Browser checks, builds and Blender wait while the other project is using the PC (`tools/pc/ready.ps1`).
 

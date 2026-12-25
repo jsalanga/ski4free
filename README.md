@@ -1,6 +1,6 @@
 # Ski4Free
 
-An anime-styled arcade ski and snowboard game in the browser, ridden on real terrain. Ride Mammoth Mountain, Snow Summit and Bear Mountain in California, with more to come, or outrun a yeti on an endless one.
+An anime-styled arcade ski and snowboard game in the browser, ridden on real terrain. Pick one of six riders and ride Mammoth Mountain, Snow Summit and Bear Mountain in California, or Park City and Canyons Village in Utah, or outrun a yeti on an endless one.
 
 **Play:** https://jsalanga.github.io/ski4free/
 

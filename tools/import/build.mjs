@@ -308,7 +308,7 @@ for (let gz = -2040; gz < 2040; gz += STEP) for (let gx = -2040; gx < 2040; gx +
   if (blocked[Math.round(z / 2 + 1024) * N + Math.round(x / 2 + 1024)]) continue;
   if (rawAt(slope, x, z) > TAN(43)) continue;
   const p = TREES.density(e) * smooth(0.05, 0.6, Math.max(can, den, leaf, grove)) * (0.45 + 0.55 * cv(nearRun, x, z));
-  cand.push({ x, z, e, u, p, hv, kv, aspen: leaf / (leaf + can + 1e-6) });
+  cand.push({ x, z, e, u, p, hv, kv, aspen: smooth(0.17, 0.45, grove / (grove + den + 1e-6)) /* whole groves of one kind, as aspens grow, not a sprinkle */ });
 }
 const TARGET = TREES.target;
 let lo = 0, hi = 10;

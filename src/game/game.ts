@@ -99,7 +99,7 @@ export class Game {
     const cam = this.chase.cam, l = this.assets.json.courses[0].line, p = l[4], q = l[12]; this.menuLook.set(q[0], q[1], q[2]); cam.position.set(p[0], p[1] + 2.5, p[2]); cam.lookAt(q[0], q[1] + 1, q[2]); cam.updateMatrixWorld();
     for (const d of ['ski', 'board'] as const) { const m = this.ownModel(d); m.show(true); m.root.position.set(q[0], q[1], q[2]); for (const t of this.fxs.get(d)!.tracks) t.mesh.visible = true; }
     this.course = buildCourse(this.assets, this.assets.json.courses[0].id); this.props = buildCourseProps(this.assets, this.course, this.terrain, this.propMat, this.engine.shadowNode); this.engine.scene.add(this.props); this.terrain.setCourse(this.course.line.line);
-    env.rider.value.set(q[0], q[1], q[2]); this.engine.focus(env.rider.value as THREE.Vector3); this.terrain.update(cam); this.forest.update(cam); this.aspens?.update(cam); try { await (this.engine.renderer as any).compileAsync(this.engine.scene, cam); } catch (e) { console.warn('Shader warm-up skipped', e); }
+    env.rider.value.set(q[0], q[1], q[2]); this.engine.focus(env.rider.value as THREE.Vector3); this.terrain.update(cam); this.forest.update(cam); this.aspens?.update(cam); this.forest.warm(); this.aspens?.warm(); try { await (this.engine.renderer as any).compileAsync(this.engine.scene, cam); } catch (e) { console.warn('Shader warm-up skipped', e); }
     for (let i = 0; i < 4; i++) { this.engine.render(cam, 0); await new Promise(r => setTimeout(r, 30)); } this.hideRider();
   }
   private applySettings() { const s = this.save.settings; this.audio.setVolumes(s.music, s.sfx, s.muted); this.chase.motion = s.reduceMotion ? 0.15 : 1; }
@@ -214,6 +214,7 @@ export class Game {
     else if (this.mountain.id !== 'mammoth') { const c = this.assets.json.courses.find(q => q.id === this.mountain.view.course)!.line, i = Math.round(this.mountain.view.at * c.length), p = c[i], q = c[Math.min(c.length - 1, i + 45)], run = Math.atan2(q[0] - p[0], q[2] - p[2]), lake = Math.atan2(-3600 - p[0], -3700 - p[2]), yaw = run + (/^(snow-summit|bear-mountain)$/.test(this.mountain.id) ? angleDiff(lake - run) * 0.55 : 0) + Math.sin(this.menuT * 0.05) * 0.12;
       want.set(p[0] - Math.sin(yaw) * 60, p[1] + 48 + Math.sin(this.menuT * 0.07) * 6, p[2] - Math.cos(yaw) * 60); look.set(p[0] + Math.sin(yaw) * 400, p[1] - 70, p[2] + Math.cos(yaw) * 400); } // down a real run, with Big Bear Lake behind it
     else { const a = 2.55 + Math.sin(this.menuT * 0.035) * 0.45; want.set(s[0] + Math.sin(a) * 1150, s[1] - 215 + Math.sin(this.menuT * 0.05) * 30, s[2] + Math.cos(a) * 1150); look.set(s[0], s[1] - 210, s[2]); }
+    if (innerHeight > innerWidth) look.y -= want.distanceTo(look) * (this.mountain.id === 'mammoth' ? 0.33 : 0.13); // upright phones only show a strip above the panel: bring the mountain up into it
     want.y = Math.max(want.y, f.base(want.x, want.z) + 9); const k = this.menuInit ? 1 - Math.exp(-1.6 * dt) : 1; this.menuInit = true; this.menuPos.lerp(want, k); this.menuLook.lerp(look, k); this.menuPos.y = Math.max(this.menuPos.y, f.base(this.menuPos.x, this.menuPos.z) + 5); cam.position.copy(this.menuPos); cam.up.set(0, 1, 0); cam.lookAt(this.menuLook); cam.fov += (52 - cam.fov) * k; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 }

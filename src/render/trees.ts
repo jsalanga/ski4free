@@ -76,6 +76,8 @@ export class Forest {
     })();
     return m;
   }
+  /** Behind the loading screen: gives every empty level of detail one tree, so its shader is compiled before a rider first needs it. */
+  warm() { for (const l of this.lods) if (!l.n && this.packed.length) { (l.attr.array as Float32Array).set(this.packed.subarray(0, 4), 0); l.geo.instanceCount = 1; l.mesh.visible = true; l.attr.needsUpdate = true; } }
   update(cam: THREE.PerspectiveCamera) {
     this.farR.value = this.ranges[2];
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m, cam.coordinateSystem);
