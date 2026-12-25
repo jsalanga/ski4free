@@ -205,7 +205,7 @@ class Part:
         if isinstance(col, str): col = np.array([col] * len(t), object)
         area = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1); ok = area > 1e-10; t = t[ok]; col = np.asarray(col)[ok]
         names = sorted(set(col.tolist())); key = {}; idx = np.array([names.index(x) for x in col]); flat = (t + len(v) * idx[:, None]).ravel(); u, inv = np.unique(flat, return_inverse=True)
-        vi, ci = u % len(v), u // len(v); s.mat = mat; s.v, s.n, s.w = v[vi], n[vi], w[vi]; s.c = np.array([lin(x) for x in names])[ci]; s.t = inv.reshape(-1, 3)
+        vi, ci = u % len(v), u // len(v); s.mat = mat; s.v, s.n, s.w = v[vi], n[vi], w[vi]; s.c = np.array(names, object)[ci]; s.t = inv.reshape(-1, 3)
 
 def hard(m, ang=35):
     """split vertices where faces meet at more than `ang` degrees (intended hard edges)"""
@@ -239,11 +239,12 @@ def rest_frames(J, tails, parent):
     for b in BONES:
         a, e = C @ J[b], C @ J[tails[b]]; ref = V(0, 1, 0) if b.startswith('foot') else V(0, 0, 1); T = np.eye(4); T[:3, :3] = frame(e - a, ref); T[:3, 3] = a; R[b] = T
     return R
-def write_glb(path, name, parts, R, parent):
+def write_glb(path, name, parts, R, parent, slots):
+    """28 bytes a vertex: position f32, normal i8, _PALETTE u8 (index into the palette of rig.json), four joints and weights u8"""
     buf = bytearray(); views, acc = [], []
-    def add(a, ct, ty, target=None, mm=False, norm=False):
+    def add(a, ct, ty, target=None, mm=False, norm=False, stride=0):
         while len(buf) % 4: buf.append(0)
-        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': a.nbytes, **({'target': target} if target else {})}); buf.extend(a.tobytes())
+        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': a.nbytes, **({'target': target} if target else {}), **({'byteStride': stride} if stride else {})}); buf.extend(a.tobytes())
         d = {'bufferView': len(views) - 1, 'componentType': ct, 'count': len(a), 'type': ty}
         if norm: d['normalized'] = True
         if mm: d['min'] = a.min(0).tolist(); d['max'] = a.max(0).tolist()
@@ -254,15 +255,15 @@ def write_glb(path, name, parts, R, parent):
     for mat in order:
         ps = [p for p in parts if p.mat == mat]; o = 0; T = []
         for p in ps: T.append(p.t + o); o += len(p.v)
-        v = np.concatenate([p.v for p in ps]) @ C.T; n = np.concatenate([p.n for p in ps]) @ C.T; c = np.concatenate([p.c for p in ps]); w = np.concatenate([p.w for p in ps]); t = np.concatenate(T)
+        v = np.concatenate([p.v for p in ps]) @ C.T; n = np.concatenate([p.n for p in ps]) @ C.T; c = np.array([slots.index(x) for p in ps for x in p.c])[:, None]; w = np.concatenate([p.w for p in ps]); t = np.concatenate(T)
         # exact weld (keeps colour splits)
         key = np.c_[v.round(6), n.round(3), c.round(5), w.round(4)]; _, i0, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); v, n, c, w = v[i0], n[i0], c[i0], w[i0]; t = inv[t]
         j = np.argsort(-w, 1, kind='stable')[:, :4]; ww = np.take_along_axis(w, j, 1); ww[ww < .004] = 0; ww /= ww.sum(1, keepdims=True); q = np.floor(ww * 255).astype(int); q[:, 0] += 255 - q.sum(1); j[q == 0] = 0
-        at = {'POSITION': add(v.astype('<f4'), 5126, 'VEC3', 34962, True), 'NORMAL': add(nrm(n).astype('<f4'), 5126, 'VEC3', 34962)}
-        at['COLOR_0'] = add(np.c_[np.round(c * 65535), np.full(len(c), 65535)].astype('<u2'), 5123, 'VEC4', 34962, norm=True)
+        at = {'POSITION': add(v.astype('<f4'), 5126, 'VEC3', 34962, True)}
+        pad = lambda a, t: np.c_[a, np.zeros((len(a), 4 - a.shape[1]))].astype(t); at['NORMAL'] = add(pad(np.round(nrm(n) * 127), 'i1'), 5120, 'VEC3', 34962, norm=True, stride=4); at['_PALETTE'] = add(pad(c, 'u1'), 5121, 'SCALAR', 34962, stride=4)
         at['JOINTS_0'] = add(j.astype('u1'), 5121, 'VEC4', 34962); at['WEIGHTS_0'] = add(q.astype('u1'), 5121, 'VEC4', 34962, norm=True)
         prims.append({'attributes': at, 'indices': add(t.ravel().astype('<u2' if len(v) < 65535 else '<u4'), 5123 if len(v) < 65535 else 5125, 'SCALAR', 34963), 'material': len(mats)})
-        mats.append({'name': mat, 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .4 if mat in ('lens', 'helmet') else .9}}); stats[mat] = len(t)
+        mats.append({'name': mat, 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': .4 if mat[:4] == 'lens' or mat == 'helmet' else .9}}); stats[mat] = len(t)
     nodes = []
     for b in BONES:
         L = R[b] if parent[b] is None else np.linalg.inv(R[parent[b]]) @ R[b]; m = L[:3, :3]
@@ -275,7 +276,7 @@ def write_glb(path, name, parts, R, parent):
     ib = np.stack([np.linalg.inv(R[b]).T for b in BONES]).reshape(-1, 16).astype('<f4'); iba = add(ib, 5126, 'MAT4')
     nodes += [{'name': name, 'mesh': 0, 'skin': 0}, {'name': 'rig', 'children': [0, len(BONES)]}]
     while len(buf) % 4: buf.append(0)
-    g = {'asset': {'version': '2.0', 'generator': 'skiforfree tools/character'}, 'scene': 0, 'scenes': [{'nodes': [len(BONES) + 1]}], 'nodes': nodes, 'meshes': [{'name': name, 'primitives': prims}], 'materials': mats,
+    g = {'asset': {'version': '2.0', 'generator': 'skiforfree tools/character'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0, 'scenes': [{'nodes': [len(BONES) + 1]}], 'nodes': nodes, 'meshes': [{'name': name, 'primitives': prims}], 'materials': mats,
          'skins': [{'joints': list(range(len(BONES))), 'inverseBindMatrices': iba, 'skeleton': 0}], 'buffers': [{'byteLength': len(buf)}], 'bufferViews': views, 'accessors': acc}
     js = json.dumps(g, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
     with open(path, 'wb') as fh: fh.write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf))

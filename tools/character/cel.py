@@ -40,11 +40,6 @@ def outline(o, w=.0035):
     except Exception: _ink = ink_material()
     k = len(o.data.materials); o.data.materials.append(_ink); s = o.modifiers.new('ink', 'SOLIDIFY'); s.thickness = w; s.offset = 1; s.use_flip_normals = True; s.use_rim = False; s.material_offset = 99; s.use_quality_normals = False
 
-def dress(o, gloss=('helmet',), line=.0035):
-    for s in o.material_slots:
-        n = s.material.name.split('.')[0]; s.material = cel_material(n + '_cel', gloss=n in gloss)
-    outline(o, line)
-
 def aim(cam, pos, target, lens=50, ortho=None):
     cam.location = pos; cam.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; cam.data.type = 'ORTHO' if ortho else 'PERSP'
     if ortho: cam.data.ortho_scale = ortho

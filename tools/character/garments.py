@@ -92,7 +92,7 @@ def jacket(c, b):
     m.v = m.v + n * off[:, None]
     # sleeves: blend the section towards a round profile
     co = Co(m.v, m.w, J); R = np.interp(co.s, [0, .08, co.Lu - .02, co.Lu + .06, co.La], g['sleeve']); k = g['round'] * sm(.05, .13, co.s) * sm(.6, .95, co.arm); f = 1 + k * (R / np.maximum(co.ar, .01) - 1)
-    if 'tuck' in g: u = sm(co.La - .112, co.La - .078, co.s) * sm(.6, .95, co.arm); f = f * (1 - u) + u * g['tuck'] / np.maximum(co.ar, .01)
+    if g.get('tuck'): u = sm(co.La - .112, co.La - .078, co.s) * sm(.6, .95, co.arm); f = f * (1 - u) + u * g['tuck'] / np.maximum(co.ar, .01)
     q = m.v.copy(); q[:, 0] = co.x; ax = co.a0 + co.s[:, None] * co.ad; q = ax + (q - ax) * f[:, None]; q[:, 0] *= np.sign(m.v[:, 0]) + (m.v[:, 0] == 0); m.v = q
     m.smooth(3, .5, .8 * sm(.0, .5, co.arm) + .3)
     L = bloops(m); zc = [m.v[l].mean(0) for l in L]
