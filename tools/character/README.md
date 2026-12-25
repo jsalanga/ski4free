@@ -1,34 +1,44 @@
 # Rider characters
 
-Builds the skier and the snowboarder from scratch in Blender 5.2 with the MPFB extension enabled. No other downloads or assets.
+Builds the six riders (kit, juno, moss, rio, sable, pip) from scratch in Blender 5.2 with the MPFB extension enabled. No other downloads or assets.
 
-    blender -b --python tools/character/build.py -- skier
-    blender -b --python tools/character/build.py -- boarder
+    blender -b --python tools/character/build.py -- kit juno            drafts, to shots/char/models (not in git)
+    blender -b --python tools/character/build.py -- kit juno final      to public/models
 
-Run them one after the other: both update `public/models/rig.json`. Each writes `<name>.glb` and `<name>-low.glb` (phones).
-The build uses no random numbers, so the same inputs give the same files.
+Each rider gives `<name>.glb`, `<name>-low.glb` (phones) and an entry in `rig.json` beside them. Never run two builds at once: they share `rig.json`.
+The build uses no random numbers.
 
-Review sheets (written to `shots/char/`):
+Review sheets, written to `shots/char/` (drafts are used unless `final` is given):
 
-    blender -b --python tools/character/poses.py -- skier turn poses
-    blender -b --python tools/character/poses.py -- boarder turn poses test low
+    blender -b --python tools/character/sheets.py -- lineup back colours faces
+    blender -b --python tools/character/sheets.py -- poses r=moss,pip p=tuck+indy view=180/24,38/8 zoom=1.6
 
-`test` = joint range sheet, `low` = use the phone models, `p=indy` = only poses whose name contains "indy", drawn large.
+The game's own poses (24 states, ski and board, from `HeroPose` in `src/render/hero.ts`), after each build:
+
+    node tools/character/game-poses.mjs                                 writes shots/char/models/game-poses.json
+    blender -b --python tools/character/sheets.py -- game r=kit [d=ski]
+
+`low` = phone models, `r=` = only these riders, `p=` = only poses whose name contains one of these words, `view=` = azimuth/elevation (180 = from behind).
 
 ## Files
 
-- `config.py` all measurements: joints, girth, garment sizes, triangle budgets
-- `design.py` colours, colour borders, folds
+- `config.py` measurements per rider, on two base bodies (SLIM, LOOSE): joints, girth, garments, face, hair, headwear, triangle budgets
+- `design.py` folds and colour borders per rider; `palettes.py` the three colourways of each
 - `base.py` MPFB body, reshaped to our proportions, with skin weights
-- `garments.py` jacket and trousers; `parts.py` head, helmet, goggles, gaiter, gloves, boots, hood
+- `head.py` face, hair, helmet, hat, headband, goggles; `garments.py` jacket and trousers; `parts.py` gloves, boots, hood, cords, buckle
 - `geom.py` mesh tools and the GLB writer; `build.py` entry point
-- `poses.py` solver and poses; `cel.py` preview look only
+- `game-poses.mjs` runs the game's pose code on every rider
+- `poses.py` solver and poses; `sheets.py` review sheets; `cel.py` preview look only
 
 ## Model
 
 - glTF space: y up, metres, faces +z, left = +x, soles at y = 0.
 - 21 bones, `pelvis` is the root: spine, chest, neck, head, and per side clavicle, upperArm, foreArm, foreArmTwist, hand, thigh, shin, foot (suffix L/R).
-- Materials: jacket, trousers, gloves, boots, helmet, lens, skin, gaiter, strap. Colour is in COLOR_0 (linear); no textures.
+- Materials: jacket, trousers, skin, face, hair, helmet or hat, goggles, lens, gogglesUp, lensUp, gloves, bootsSki, bootsBoard.
+- `goggles` and `lens` sit over the eyes, `gogglesUp` and `lensUp` on the headwear: show one pair. Show `bootsSki` or `bootsBoard`, to match the equipment.
+- `face` holds eyes, brows and mouth as thin patches. It gets no ink outline, nor do the lenses.
+- Vertices are 28 bytes: POSITION float, NORMAL signed byte, `_PALETTE` unsigned byte, JOINTS_0, WEIGHTS_0. `KHR_mesh_quantization` is required. No textures.
+- `_PALETTE` is an index into `palette.slots`, so all three colourways share one file.
 - Equipment is not included. Skis, poles and board in the sheets are stand-ins.
 
 ## Driving the bones
@@ -41,7 +51,10 @@ Review sheets (written to `shots/char/`):
 
 ## rig.json
 
-Per character: `bones` (parent, head, tail, restMatrix column-major, all world space), `lengths`, `hands` (forward axis, palm direction, grip point), `soleHeight`, `ankleHeight`, `height`.
+Per rider: `bones` (parent, head, tail, restMatrix column-major, all world space), `lengths`, `hands` (forward axis, palm direction, grip point), `soleHeight`, `ankleHeight`, `eyeHeight`, `height`, and:
+
+- `palette`: `slots` (names) and `ways` (three of `name` and `colors`, sRGB hex in slot order).
+- `poseScale`: `ski` and `board`, leg length against the original skier and boarder. Multiply pelvis and hand positions of a pose by it, measured from ankle height; feet stay where they are.
 
 ## Licence
 

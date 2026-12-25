@@ -1,11 +1,9 @@
-"""Pose checks and review sheets.  blender -b --python tools/character/poses.py -- skier|boarder [turn] [poses] [test] [low]
+"""Pose solver, poses and stand-in gear for the review sheets (sheets.py).
 Everything here is in glTF space (y up, +z forward, +x the rider's left); bones are driven by world matrices only, exactly like the game will."""
 import sys, os, json, math; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 import cel
-from cel import aim, label, shot, sheet
-MODELS = os.path.join(HERE, '..', '..', 'public', 'models'); SHOTS = os.path.normpath(os.path.join(HERE, '..', '..', 'shots', 'char'))
 V = lambda *a: np.array(a, float); nrm = lambda v: v / max(np.linalg.norm(v), 1e-9)
 C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)
 def Rx(a): a = math.radians(a); c, s = math.cos(a), math.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
@@ -18,8 +16,8 @@ def swing(a, b, t=1.): a, b = nrm(a), nrm(b); ax = np.cross(a, b); s = np.linalg
 def twist_angle(R, axis): q = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]); w = 1 + np.trace(R); return 2 * math.atan2(q @ nrm(axis), w)
 
 class Rig:
-    def __init__(s, name):
-        d = json.load(open(os.path.join(MODELS, 'rig.json')))[name]; s.d = d; s.b = d['bones']; s.H = {k: V(*x['head']) for k, x in s.b.items()}; s.R0 = {k: np.array(x['restMatrix']).reshape(4, 4).T[:3, :3] for k, x in s.b.items()}; s.L = d['lengths']
+    def __init__(s, d):
+        s.d = d; s.b = d['bones']; s.H = {k: V(*x['head']) for k, x in s.b.items()}; s.R0 = {k: np.array(x['restMatrix']).reshape(4, 4).T[:3, :3] for k, x in s.b.items()}; s.L = d['lengths']
     def ik(s, a, t, l1, l2, pole):
         d = t - a; L = min(max(np.linalg.norm(d), abs(l1 - l2) + 1e-3), (l1 + l2) * .9985); u = nrm(d); x = (l1 * l1 - l2 * l2 + L * L) / (2 * L); p = nrm(pole - u * (pole @ u)); return a + u * x + p * math.sqrt(max(l1 * l1 - x * x, 0)), a + u * L
     def solve(s, p):
@@ -41,7 +39,8 @@ class Rig:
             else: DH = DF @ axang(a0, math.radians(k * A.get('tw', 0))) @ axang(np.cross(a0, p0), math.radians(A.get('fx', 0)))
             q = DF.T @ DH; tw = twist_angle(q, a0); W['foreArmTwist' + S] = (DF @ axang(a0, tw * .6) @ s.R0['foreArmTwist' + S], (E + Wr) / 2); W['hand' + S] = (DH @ s.R0['hand' + S], Wr); W['grip' + S] = (DH, Wr + DH @ V(*h['grip']))
             B = p['foot' + S]; hip = off('thigh' + S, 'pelvis'); an = V(*B['at']); FT = B['R'] if 'R' in B else eul(*B.get('rot', (0, 0, 0))); toe = FT @ V(0, 0, 1); kp = B.get('knee'); kp = V(*kp) if kp is not None else toe * .9 + FT @ V(k * .12, 0, 0) + .25 * (P @ V(0, 0, 1))
-            Kn, An = s.ik(hip, an, s.L['thigh'], s.L['shin'], kp); W['thigh' + S] = (fr(Kn - hip, kp), hip); W['shin' + S] = (fr(An - Kn, kp), Kn); r0 = k * math.radians(0); FT0 = eul(0, 0, 0); W['foot' + S] = (FT @ s.R0['foot' + S], An); W['sole' + S] = (FT, An)
+            Kn, An = s.ik(hip, an, s.L['thigh'], s.L['shin'], kp); u = nrm(An - hip); kf = kp - u * (kp @ u)   # side the knee points to; using kp itself turned the thighs back to front in deep tucks
+            W['thigh' + S] = (fr(Kn - hip, kf), hip); W['shin' + S] = (fr(An - Kn, kf), Kn); r0 = k * math.radians(0); FT0 = eul(0, 0, 0); W['foot' + S] = (FT @ s.R0['foot' + S], An); W['sole' + S] = (FT, An)
             W['err' + S] = (np.linalg.norm(An - an), np.linalg.norm(Wr - T), math.degrees(math.acos(np.clip(nrm(Kn - hip) @ nrm(An - Kn), -1, 1))), math.degrees(math.acos(np.clip(nrm(E - sp_) @ nrm(Wr - E), -1, 1))))
         G = p.get('root')
         if G is not None:
@@ -52,16 +51,15 @@ class Rig:
         else: W['root'] = (np.eye(3), V(0, 0, 0))
         return W
 
+def fit(r, p, disc):
+    """poses are drawn for the first two riders; others scale pelvis and hands about the ankles by poseScale"""
+    k, ah = r.d['poseScale'][disc], r.d['ankleHeight']; f = lambda q: (q[0] * k, ah + (q[1] - ah) * k, q[2] * k); q = dict(p, pelvis=f(p['pelvis']))
+    for S in 'LR': q['hand' + S] = dict(p['hand' + S], at=f(p['hand' + S]['at']))
+    return q
 def rest_pose(r):
     H = r.H; a = {}
     for S, k in (('L', 1), ('R', -1)): a['hand' + S] = dict(at=(k * .30, H['pelvis'][1] - .06, .06), pole=(.35, 0, -1), palm=(-k, -.15, -.25), axis=(.0, -1, .12)); a['foot' + S] = dict(at=tuple(H['foot' + S] - V(k * .03, 0, 0)), rot=(0, 0, 0), knee=(0, 0, 1))
     return dict(pelvis=tuple(H['pelvis'] - V(0, .012, 0)), chest=(0, 2, 0), head=(0, 0, 0), **a)
-
-def apply(arm, r, W):
-    mw = np.array(arm.matrix_world); bl = arm.data.bones
-    for b in ('pelvis', 'spine', 'chest', 'neck', 'head') + tuple(x + S for S in 'LR' for x in ('clavicle', 'upperArm', 'foreArm', 'foreArmTwist', 'hand', 'thigh', 'shin', 'foot')):
-        R, t = W[b]; D = np.eye(4); D[:3, :3] = R @ r.R0[b].T; D[:3, 3] = t - D[:3, :3] @ r.H[b]; Db = C.T @ D @ C      # deformation, Blender space
-        arm.pose.bones[b].matrix = Matrix(np.linalg.inv(mw) @ Db @ mw @ np.array(bl[b].matrix_local)); bpy.context.view_layer.update()
 
 # ------------------------------------------------------------------ stand-ins (preview only)
 def solid(name, v, f, col, line=.004):
@@ -79,7 +77,7 @@ def rod(name, l0, l1, r, col, line=.003):
 def place(o, R, t): M = np.eye(4); M[:3, :3] = R; M[:3, 3] = t; o.matrix_world = Matrix(C.T @ M @ C)
 def gear(name):
     g = {}
-    if name == 'skier':
+    if name == 'ski':
         for S in 'LR':
             pr = [(-.80, .030), (-.78, .044), (-.4, .040), (0, .036), (.45, .042), (.78, .052), (.90, .044), (.97, .022)]; up = ((-.80, .02), (-.70, 0), (.62, 0), (.80, .025), (.97, .12)); g['ski' + S] = [plank('ski', 0, pr, .014, '#ffcb1f', up), plank('skib', 0, [(-.17, .040), (.22, .040)], .034, '#1c2350', ((0, .022), (.1, .022)))]
             g['pole' + S] = [rod('pole', -.98, .10, .0075, '#ff3d5a'), rod('grip', -.035, .115, .0135, '#1c2350'), rod('basket', -.93, -.915, .035, '#1c2350')]
@@ -88,7 +86,7 @@ def gear(name):
     return g
 def pose_gear(name, g, W, p, r):
     ah = r.d['ankleHeight']
-    if name == 'skier':
+    if name == 'ski':
         for S in 'LR':
             R, a = W['sole' + S]
             for o in g['ski' + S]: place(o, R, a + R @ V(0, -ah - .034, .045))
@@ -141,35 +139,3 @@ def test_poses(r, name):
     f = r.L['foreArm']; o['Elbows 120'] = dict(q, handL=dict(at=(w + .10, hy - .10, .26), pole=(.15, -.9, -.1), palm=(-1, 0, 0), axis=(0, 1, .3)), handR=dict(at=(-w - .10, hy - .10, .26), pole=(.15, -.9, -.1), palm=(1, 0, 0), axis=(0, 1, .3)))
     o['Knees 120'] = dict(q, pelvis=(0, r.d['ankleHeight'] + .43, -.12), rot=(0, 45, 0), spine=(0, 10, 0), handL=dict(at=(.3, .55, .4), pole=(.5, -.5, -.5)), handR=dict(at=(-.3, .55, .4), pole=(.5, -.5, -.5)), footL=dict(at=(.15, r.d['ankleHeight'], 0), rot=(0, 0, 0)), footR=dict(at=(-.15, r.d['ankleHeight'], 0), rot=(0, 0, 0)))
     return o
-
-def main(name, modes):
-    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    sfx = '-low' if 'low' in modes else ''; cam = cel.setup(); bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, name + sfx + '.glb'))
-    arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
-    for o in list(bpy.data.objects):
-        if o.type == 'MESH' and o.vertex_groups: cel.dress(o)
-        elif o.type == 'MESH': bpy.data.objects.remove(o)
-    r = Rig(name); G = gear(name); allg = [o for x in G.values() for o in x]; res = (480, 480); tmp = os.path.join(SHOTS, '_%s.png' % name); os.makedirs(SHOTS, exist_ok=True); b = lambda v: tuple(C[:3, :3].T @ V(*v))
-    def view(az, el, c, dist=5.2, lens=70): a, e = math.radians(az), math.radians(el); aim(cam, b(V(*c) + dist * V(math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e))), b(c), lens)
-    def do(p, gear_on=True):
-        W = r.solve(p); apply(arm, r, W); [setattr(o, 'hide_render', not gear_on) for o in allg]
-        if gear_on: pose_gear(name, G, W, p, r)
-        return W
-    if 'turn' in modes:
-        H = r.d['height']; do(rest_pose(r), False); T = []; rs = (480, 860)
-        for i in range(8): view(i * 45, 4, (0, H / 2 - .01, 0), 7, 128); label(cam, ['Front', 'Front left', 'Left', 'Back left', 'Back', 'Back right', 'Right', 'Front right'][i], rs); T.append(shot(tmp, rs))
-        sheet(T, 4, os.path.join(SHOTS, name + '-turn%s.png' % sfx))
-    for mode, table, out in (('poses', skier_poses if name == 'skier' else boarder_poses, 'poses'), ('test', lambda r: test_poses(r, name), 'test')):
-        if mode not in modes: continue
-        T = []; only = [m[2:] for m in modes if m.startswith('p=')]; res = (960, 960) if only else res; big = 2.0 if only else 1.
-        for k, p in table(r).items():
-            if only and not any(x.lower() in k.lower() for x in only): continue
-            W = do(p, mode == 'poses'); print(k, {s: [round(float(x), 3) for x in W['err' + s]] for s in 'LR'}); c = (W['pelvis'][1] + W['chest'][1] + W['soleL'][1] * .5 + W['soleR'][1] * .5) / 3 if mode == 'poses' else V(0, r.d['height'] / 2, 0)
-            views = ((p.get('az', -42 if name == 'boarder' else 38), p.get('el', 8)), (180, 24)) if mode == 'poses' else ((25, 5), (160, 15))
-            if 'side' in modes: views = views + ((-90, 5), (90, 10))
-            for az, el in views: view(az, el, c, 5.0, big ** .5 * p.get('lens', 76 if name == 'skier' else 82) if mode == 'poses' else 72); label(cam, k + ('' if az != 180 else ' - chase camera'), res); T.append(shot(tmp, res))
-        if mode == 'poses' and not only: view_tests = test_poses(r, name); do(view_tests['Arms raised'], False); view(25, 5, (0, r.d['height'] / 2 + .12, 0), 5, 66); label(cam, 'Range check - arms raised', res); T.append(shot(tmp, res)); do(view_tests['Arms across'], False); view(25, 5, (0, r.d['height'] / 2 + .05, 0), 5, 72); label(cam, 'Range check - arms across', res); T.append(shot(tmp, res))
-        sheet(T, 2 if only else 4, os.path.join(SHOTS, ('_zoom-' if only else '') + name + '-%s%s.png' % (out, sfx)))
-    os.path.exists(tmp) and os.remove(tmp)
-if __name__ == '__main__':
-    a = sys.argv[sys.argv.index('--') + 1:]; main(a[0], a[1:] or ['turn', 'poses'])

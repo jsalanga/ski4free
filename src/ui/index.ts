@@ -1,5 +1,6 @@
 import './ui.css';
 import type { CourseInfo, CreateUI, Medal, RunResult, Screen, Settings, Mode, ClassicResult } from '../core/contracts';
+import { RIDERS, type Look } from '../core/riders';
 import type { Discipline } from '../core/types';
 import { ICON, MEDAL_NAME, RATINGS, drawMap, medalIcon, profileSvg, ratingIcon } from './art';
 import { Hud, fmtInt, fmtTime } from './hud';
@@ -34,7 +35,7 @@ export const createUI: CreateUI = (root, host) => {
   let sheet: Sheet | null = null;
   let sheetFrom: HTMLElement | null = null;
   let courseId = '';
-  let discipline: Discipline = host.last?.discipline === 'board' ? 'board' : 'ski';
+  let discipline: Discipline = host.look.disc;
   let mode: Mode = host.last?.mode ?? 'score';
   let loadF = 0, loadLabel = 'Loading';
   let result: RunResult | null = null;
@@ -175,10 +176,20 @@ export const createUI: CreateUI = (root, host) => {
 
   const gearHtml = () => `<section class="scr gear" aria-label="Choose your gear">
   <header>${backBtn()}<div><h2>Choose your gear</h2><p>${esc(mode === 'classic' ? MODES.classic[0] : course()?.name ?? '')}</p></div></header>
-  <div class="choices">
-    <button type="button" class="choice" data-act="ride-ski" ${discipline === 'ski' ? 'data-first' : ''}>${ICON.ski}<span><b>Skis</b><small>Turn quicker and stay steadier.</small></span></button>
-    <button type="button" class="choice alt" data-act="ride-board" ${discipline === 'board' ? 'data-first' : ''}>${ICON.board}<span><b>Snowboard</b><small>Carves deeper and spins faster.</small></span></button>
-  </div>${mode === 'classic' ? `<div class="card code"><label for="mcode">Got a mountain code?</label><input id="mcode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">${btn('use-code', 'Use it')}<output>${host.bestDistance ? `Your furthest: ${metric() ? `${fmtInt(host.bestDistance)} m` : `${fmtInt(host.bestDistance * 3.28084)} ft`}` : 'A new mountain every time.'}</output></div>` : ''}</section>`;
+  <div class="wear"><div class="who"></div>${btn('ride', `<span>Ride</span>${ICON.next}`, 'primary', 'data-first')}</div>${mode === 'classic' ? `<div class="card code"><label for="mcode">Got a mountain code?</label><input id="mcode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">${btn('use-code', 'Use it')}<output>${host.bestDistance ? `Your furthest: ${metric() ? `${fmtInt(host.bestDistance)} m` : `${fmtInt(host.bestDistance * 3.28084)} ft`}` : 'A new mountain every time.'}</output></div>` : ''}</section>`;
+
+  /** Name, colours and gear. Redrawn on its own so the button under the thumb never moves. */
+  const whoHtml = () => { const l = host.look, r = RIDERS.find(q => q.id === l.rider)!; return `<div class="name"><button type="button" class="arrow" data-act="rider-prev" aria-label="Previous rider">${ICON.back}</button><p aria-live="polite"><b>${esc(r.name)}</b><small>${esc(r.line)}</small></p><button type="button" class="arrow" data-act="rider-next" aria-label="Next rider">${ICON.next}</button></div>
+    <div class="ways" role="group" aria-label="Outfit color">${r.ways.map((w, i) => `<button type="button" data-act="way-${i}" aria-pressed="${i === l.colour}" aria-label="${esc(w.name)}"><i style="background:linear-gradient(115deg,${w.a} 52%,${w.b} 52%)"></i></button>`).join('')}<span>${esc(r.ways[l.colour].name)}</span></div>
+    <div class="planks" role="group" aria-label="Skis or snowboard"><button type="button" data-act="pick-ski" aria-pressed="${l.disc === 'ski'}">${ICON.ski}<span><b>Skis</b><small>Quicker turns, steadier</small></span></button><button type="button" data-act="pick-board" aria-pressed="${l.disc === 'board'}">${ICON.board}<span><b>Snowboard</b><small>Deeper carves, faster spins</small></span></button></div>`; };
+  function paintWho() { const w = view.querySelector('.who'); if (!w) return; const a = (document.activeElement as HTMLElement | null)?.dataset?.act, had = !!a && w.contains(document.activeElement); w.innerHTML = whoHtml(); if (had) w.querySelector<HTMLElement>(`[data-act="${a}"]`)?.focus(); }
+  /** What was last asked for, while it loads. */
+  let aim: Look | null = null, dressing: Promise<void> | null = null;
+  function wear(l: Partial<Look>) {
+    const want = aim = { ...(aim ?? host.look), ...l }, box = view.querySelector('.wear'), slow = setTimeout(() => box?.classList.add('busy'), 120);
+    dressing = host.dress(want).then(ok => { clearTimeout(slow); if (aim !== want) return; aim = null; dressing = null; box?.classList.remove('busy'); discipline = host.look.disc; paintWho(); if (!ok) { const p = view.querySelector('.who .name small'); if (p) p.textContent = 'That rider could not load. Check your connection.'; } });
+  }
+  function step(k: number) { const i = RIDERS.findIndex(r => r.id === (aim ?? host.look).rider), r = RIDERS[(i + k + RIDERS.length) % RIDERS.length]; wear({ rider: r.id, colour: 0 }); }
 
   const pausedHtml = () => `<section class="scr paused" aria-label="Paused">
   <div class="slab"><h2>Paused</h2><p class="kicker">${esc(mode === 'classic' ? MODES.classic[0] : course()?.name ?? '')}</p>
@@ -257,6 +268,7 @@ export const createUI: CreateUI = (root, host) => {
     if (s === 'course') { const has = (id = '') => host.mountain.courses.some(c => c.id === id); if (!has(courseId)) courseId = has(host.last.course) ? host.last.course! : host.mountain.courses[0]?.id ?? ''; if (courseId) host.previewCourse(courseId); }
     view.innerHTML = s === 'loading' ? loadingHtml() : s === 'title' ? titleHtml() : s === 'mode' ? modeHtml() : s === 'bottom' ? bottomHtml() : s === 'mountain' ? mountainHtml() : s === 'course' ? courseHtml()
       : s === 'results' && mode === 'classic' && caught ? caughtHtml() : s === 'gear' ? gearHtml() : s === 'paused' ? pausedHtml() : s === 'results' ? resultsHtml() : '';
+    if (s === 'gear') { host.stage(true); paintWho(); } else if (was === 'gear') host.stage(false);
     syncLayers();
     (document.activeElement as HTMLElement | null)?.blur?.();
     if (s === 'loading') paintLoading();
@@ -285,7 +297,7 @@ export const createUI: CreateUI = (root, host) => {
     howto: () => openSheet('howto'), settings: () => openSheet('settings'), credits: () => openSheet('credits'),
 
     gear: () => show('gear'),
-    'ride-ski': () => ride('ski'), 'ride-board': () => ride('board'),
+    ride: () => { if (dressing) void dressing.then(() => { if (screen === 'gear' && !dressing) ride(host.look.disc); }); else ride(host.look.disc); }, 'pick-ski': () => wear({ disc: 'ski' }), 'pick-board': () => wear({ disc: 'board' }), 'rider-prev': () => step(-1), 'rider-next': () => step(1), 'way-0': () => wear({ colour: 0 }), 'way-1': () => wear({ colour: 1 }), 'way-2': () => wear({ colour: 2 }),
     resume: () => host.resume(),
     restart: () => host.restart(),
     quit: toMenu, menu: toMenu,

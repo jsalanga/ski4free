@@ -2,6 +2,8 @@
 
 Status: **approved on 24 December 2026,** with the progress bar and watching friends finish added.
 
+**Racing (Phase 3) is paused at the user's request and will be resumed later.** The room rules, connection code and server are written and tested on this PC (`src/net`, `server`), but not used by the game and not on Cloudflare. Do not deploy the server until the user says so. Phases 1, 2 and 4 go ahead without it.
+
 ## Your choices
 | Question | You picked |
 |---|---|

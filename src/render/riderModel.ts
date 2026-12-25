@@ -3,7 +3,8 @@ import type { Discipline } from '../core/types';
 import type { Heightfield } from '../core/heightfield';
 import type { Rider } from '../game/rider';
 import { cel, env, haze } from './env';
-import { HeroPose, type HeroAsset } from './hero';
+import { RIDERS } from '../core/riders';
+import { HeroPose, joinParts, type HeroAsset } from './hero';
 import { settle } from './settle';
 import { N } from './tsl';
 const { attribute, positionLocal, normalLocal, normalWorld, positionWorld, cameraPosition, vec3, mix, smoothstep, step, abs, uniform, normalize, dot, reflect, varying, sin } = N;
@@ -14,11 +15,13 @@ const J: Record<string, [number, number, number]> = { neck: [0, 1.46, 0], haL: [
 const BANK = 0.8;
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 
-export interface Outfit { jacket: string; panel: string; accent: string; pants: string; helmet: string; lens: string; lens2: string; gear: string; gear2: string }
-export const OUTFITS: Record<Discipline, Outfit> = {
-  ski: { jacket: '#ff4b2e', panel: '#fff1dc', accent: '#ffc22e', pants: '#1c2350', helmet: '#fff6ea', lens: '#ff5fb0', lens2: '#37d5ff', gear: '#ffcb1f', gear2: '#ff3d5a' },
-  board: { jacket: '#13b5b1', panel: '#1b2454', accent: '#ff5c8a', pants: '#f3dcb0', helmet: '#232a5c', lens: '#ffb42e', lens2: '#ff4d8d', gear: '#6a3df0', gear2: '#27e0d0' },
-};
+const SLOTS = 48;
+/** Meshes shared by everyone wearing the same rider. */
+const cut = new WeakMap<HeroAsset, Record<string, THREE.BufferGeometry>>();
+function pieces(a: HeroAsset, d: Discipline) {
+  let c = cut.get(a); if (!c) cut.set(a, c = {}); const get = (k: string, names: string[]) => c![k] ??= joinParts(a, names, n => n === 'skin' || n === 'face' ? 0.25 : 0.55), body = ['jacket', 'trousers', 'skin', 'hair', a.parts.some(q => q.name === 'hat') ? 'hat' : 'helmet', 'gloves', d === 'ski' ? 'bootsSki' : 'bootsBoard'];
+  return { body: get('body' + d, body), face: get('face', ['face']), goggles: get('goggles', ['goggles']), gogglesUp: get('gogglesUp', ['gogglesUp']), lens: get('lens', ['lens']), lensUp: get('lensUp', ['lensUp']) };
+}
 type Pose = Record<string, THREE.Vector3>;
 
 export class RiderModel {
@@ -27,12 +30,24 @@ export class RiderModel {
   private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private crouch = 0.3; private land = 0; private lean = 0; private flipQ = new THREE.Quaternion(); private wasSwitch = false; private stanceYaw = 0; private airB = 0; private t = 0; private grabB = 0;
   private scarf: { p: THREE.Vector3[]; o: THREE.Vector3[] } = { p: [], o: [] }; private scarfGeo!: THREE.BufferGeometry; readonly scarfMesh: THREE.Mesh;
   readonly footL = new THREE.Vector3(); readonly footR = new THREE.Vector3();
-  constructor(readonly disc: Discipline, shadowNode: any, hero: HeroAsset, readonly fit: Outfit = OUTFITS[disc]) {
+  private colours = Array.from({ length: SLOTS }, () => new THREE.Vector3(1, 0, 1)); private dye = N.uniformArray(this.colours, 'vec3'); private fit = { gear: uniform(new THREE.Color()), gear2: uniform(new THREE.Color()), accent: uniform(new THREE.Color()), panel: uniform(new THREE.Color()), lens: uniform(new THREE.Color()), lens2: uniform(new THREE.Color()) };
+  private up1: THREE.Object3D[] = []; private down1: THREE.Object3D[] = []; readonly scarfed: boolean; /** Body height against the first rider's. */ readonly size: number;
+  /** Puts on one of the rider's colour choices. */
+  dress(way: number) {
+    const p = this.asset.rig.palette!, c = p.ways[way]?.colors ?? p.ways[0].colors, q = new THREE.Color(); c.forEach((h, i) => { q.set(h); this.colours[i].set(q.r, q.g, q.b); }); const at = (s: string, or: string) => { const i = p.slots.indexOf(s); return i < 0 ? or : c[i]; }, main = at('main', '#ff4b2e'), trim = at('trim', '#ffc22e');
+    this.fit.gear.value.set(trim); this.fit.gear2.value.set(main); this.fit.accent.value.set(trim); this.fit.panel.value.set(at('top', '#fff1dc')); this.fit.lens.value.set(at('lens3', '#ff5fb0')); this.fit.lens2.value.set(at('lens', '#37d5ff'));
+  }
+  /** Goggles on the forehead in menus, over the eyes on the snow. */
+  goggles(up: boolean) { for (const o of this.up1) o.visible = up; for (const o of this.down1) o.visible = !up; }
+  /** Shows or hides the rider with everything that trails behind. */
+  show(on: boolean) { this.root.visible = on; this.scarfMesh.visible = on && this.scarfed; }
+  constructor(readonly rider: string, readonly disc: Discipline, shadowNode: any, private asset: HeroAsset, way = 0) {
+    this.scarfed = !!RIDERS.find(r => r.id === rider)?.scarf; this.ankle = asset.rig.ankleHeight; this.size = (asset.rig.height ?? 1.795) / 1.795; const hero = asset;
     const inkM = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }), camD = positionWorld.sub(cameraPosition).length();
     this.ink = inkM; inkM.positionNode = positionLocal.add(normalLocal.mul(this.outlineW).mul(smoothstep(0, 14, camD).mul(1.6).add(0.55))); inkM.colorNode = haze(vec3(0.028, 0.022, 0.06));
     this.buildHero(hero, shadowNode); this.buildContact();
     for (const k in J) this.smooth[k] = new THREE.Vector3(...J[k]);
-    this.buildGear(shadowNode); this.root.add(this.body); this.scarfMesh = this.buildScarf(shadowNode);
+    this.buildGear(shadowNode); this.root.add(this.body); this.scarfMesh = this.buildScarf(shadowNode); this.dress(way); this.goggles(false); this.show(false);
   }
   private hero!: HeroPose;
   /** Blender-made riders: colours are baked per vertex; shading, outline and gear are the game's own. */
@@ -40,10 +55,10 @@ export class RiderModel {
     this.hero = new HeroPose(a, this.disc); this.outlineW.value = 0.0065; for (let i = 0; i < a.joints.length; i++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.bones.push(b); this.body.add(b); } const skel = new THREE.Skeleton(this.bones, a.inverse);
     // Deep bends stretch the cloth, and its skinned normals lag behind the real surface: rim light only where the two agree
     const eye = normalize(cameraPosition.sub(positionWorld)), face = normalize(N.cross(N.dFdx(positionWorld), N.dFdy(positionWorld))), edge = smoothstep(0.55, 0.9, dot(normalize(normalWorld), face.mul(N.sign(dot(face, eye)))));
-    for (const { name, geometry: g } of a.parts) {
-      let m: THREE.Material; if (name === 'lens') { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()), r = g.getAttribute('position').clone(); for (let i = 0; i < r.count; i++) r.setY(i, r.getY(i) - c.y + 1.64); g.setAttribute('rest', r); m = this.lens(sh); } else { const q = new THREE.MeshBasicNodeMaterial(); q.colorNode = this.shade(varying(attribute('tint', g.getAttribute('tint').itemSize === 4 ? 'vec4' : 'vec3')).xyz, sh, edge.mul(name === 'skin' ? 0.3 : 0.55)); m = q; }
-      const mesh = new THREE.SkinnedMesh(g, m); mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; this.body.add(mesh); if (name !== 'lens' && name !== 'strap') { const o = new THREE.SkinnedMesh(g, this.ink); o.bind(skel, new THREE.Matrix4()); o.frustumCulled = false; this.body.add(o); }
-    }
+    const g = pieces(a, this.disc), tint = varying(this.dye.element(attribute('pal', 'float').add(0.5).toInt())), cloth = new THREE.MeshBasicNodeMaterial(); cloth.colorNode = this.shade(tint, sh, edge.mul(varying(attribute('rim', 'float'))));
+    const put = (q: THREE.BufferGeometry, m: THREE.Material, ink = true) => { const o = [new THREE.SkinnedMesh(q, m), ...(ink ? [new THREE.SkinnedMesh(q, this.ink)] : [])]; o[0].castShadow = true; for (const x of o) { x.bind(skel, new THREE.Matrix4()); x.frustumCulled = false; this.body.add(x); } return o; };
+    const glass = (q: THREE.BufferGeometry) => { if (!q.getAttribute('rest')) { q.computeBoundingBox(); const c = q.boundingBox!.getCenter(new THREE.Vector3()), r = q.getAttribute('position').clone(); for (let i = 0; i < r.count; i++) r.setY(i, r.getY(i) - c.y + 1.64); q.setAttribute('rest', r); } return q; }, lens = this.lens(sh);
+    put(g.body, cloth); put(g.face, cloth, false); this.down1 = [...put(g.goggles, cloth), ...put(glass(g.lens), lens, false)]; this.up1 = [...put(g.gogglesUp, cloth), ...put(glass(g.lensUp), lens, false)];
   }
   /** Middle of the head in the rider's own space, wherever the pose has put it. */
   headAt(out: THREE.Vector3) { this.body.updateMatrix(); const n = this.smooth.neck; out.copy(n); return out.setLength(out.length() + 0.14).applyMatrix4(this.body.matrix); }
@@ -66,15 +81,15 @@ export class RiderModel {
     if (board) { const g = this.gear[0]; g.quaternion.copy(h.board); g.position.copy(h.boardAt).add(new THREE.Vector3(0, -th + 0.002, 0).applyQuaternion(h.board)); }
     else (['L', 'R'] as const).forEach((S, i) => { const g = this.gear[i]; g.quaternion.copy(h.sole[S]); g.position.copy(h.ankle[S]).add(new THREE.Vector3(0, -this.ankle - th + 0.002, 0.045).applyQuaternion(h.sole[S])); const p = this.poles[i]; p.position.copy(h.hand[S]); p.quaternion.setFromUnitVectors(y, h.stick[S].clone().negate()); });
   }
-  private ankle = 0.118;
+  private ankle: number;
   private shade(alb: any, sh: any, rim = 0.55) { const n = normalize(normalWorld); return haze(cel(alb, n, this.vis.mul(sh), rim, 0.03)); }
   private lens(sh: any) {
-    const m = new THREE.MeshBasicNodeMaterial(), o = this.fit, r = varying(attribute('rest', 'vec3')), c = (s: string) => { const q = new THREE.Color(s); return vec3(q.r, q.g, q.b); }, band = (x: any, a: number, b: number) => step(a, x).mul(step(x, b));
+    const m = new THREE.MeshBasicNodeMaterial(), o = this.fit, r = varying(attribute('rest', 'vec3')), c = (s: any) => s, band = (x: any, a: number, b: number) => step(a, x).mul(step(x, b));
     const n = normalize(normalWorld), vw = normalize(positionWorld.sub(cameraPosition)), rf = reflect(vw, n), sk = mix(c(o.lens), c(o.lens2), smoothstep(-0.35, 0.75, rf.y.add(r.x.mul(1.5)))); const gl = step(0.965, dot(rf, env.sunDir)).mul(1.6), streak = band(r.x.add(r.y.sub(1.64).mul(0.7)), 0.018, 0.034).add(band(r.x.add(r.y.sub(1.64).mul(0.7)), 0.042, 0.048)).mul(0.55); m.colorNode = haze(sk.mul(this.vis.mul(0.35).add(0.75)).add(gl).add(streak)); return m;
   }
   private buildGear(sh: any) {
     const plank = (len: number, w: number, waist: number, tip: number, th: number) => { const L = 30, W = 6, p: number[] = [], ix: number[] = []; for (const t of [1, 0]) for (let i = 0; i <= L; i++) for (let j = 0; j <= W; j++) { const u = i / L * 2 - 1, au = Math.abs(u), end = au > 0.86 ? Math.sqrt(Math.max(0, 1 - ((au - 0.86) / 0.14) ** 2)) : 1, hw = (waist + (w - waist) * au * au) * end * 0.5 + 0.002, x = (j / W * 2 - 1) * hw, y = Math.max(0, au - 0.78) ** 2 * tip * 20 + t * th; p.push(x, y, u * len / 2); } const S = (L + 1) * (W + 1); for (let i = 0; i < L; i++) for (let j = 0; j < W; j++) { const a = i * (W + 1) + j, b = a + W + 1; ix.push(a, b, a + 1, a + 1, b, b + 1, S + a, S + a + 1, S + b, S + a + 1, S + b + 1, S + b); } for (let i = 0; i < L; i++) for (const j of [0, W]) { const a = i * (W + 1) + j, b = a + W + 1; if (j) ix.push(a, b, S + a, b, S + b, S + a); else ix.push(a, S + a, b, b, S + a, S + b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-    const c = (s: string) => { const q = new THREE.Color(s); return vec3(q.r, q.g, q.b); }, o = this.fit, P = varying(N.positionGeometry), m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), d = P.z.add(abs(P.x).mul(this.disc === 'ski' ? 2.4 : 0.9));
+    const c = (s: any) => s, o = this.fit, P = varying(N.positionGeometry), m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), d = P.z.add(abs(P.x).mul(this.disc === 'ski' ? 2.4 : 0.9));
     let a = mix(c(o.gear), c(o.gear2), step(0.5, sin(d.mul(this.disc === 'ski' ? 9 : 11)).mul(0.5).add(0.5))); a = mix(a, vec3(0.96, 0.95, 0.92), step(abs(P.z), this.disc === 'ski' ? 0.17 : 0.07)); a = mix(a, vec3(0.05, 0.05, 0.09), step(P.y, 0.004)); m.colorNode = this.shade(a, sh, 0.4);
     const mk = (g: THREE.BufferGeometry) => { const grp = new THREE.Group(), q = new THREE.Mesh(g, m), i = new THREE.Mesh(g, this.ink); q.castShadow = true; q.frustumCulled = i.frustumCulled = false; grp.add(q, i); this.body.add(grp); this.gear.push(grp); return grp; };
     const bind = new THREE.MeshBasicNodeMaterial(); bind.colorNode = this.shade(vec3(0.1, 0.1, 0.17), sh, 0.5); const back = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); back.colorNode = bind.colorNode;
@@ -85,7 +100,7 @@ export class RiderModel {
   private buildScarf(sh: any) {
     const S = 10; for (let i = 0; i < S; i++) { this.scarf.p.push(new THREE.Vector3(0, -999, 0)); this.scarf.o.push(new THREE.Vector3()); }
     const g = this.scarfGeo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 6), 3)); const uv = new Float32Array(S * 4), ix: number[] = []; for (let i = 0; i < S; i++) { uv.set([0, i / (S - 1), 1, i / (S - 1)], i * 4); if (i < S - 1) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(S * 6), 3)); g.setIndex(ix);
-    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), q = (s: string) => { const k = new THREE.Color(s); return vec3(k.r, k.g, k.b); }, u = N.uv(); let a = mix(q(this.fit.accent), q(this.fit.panel), step(0.74, u.y).mul(step(u.y, 0.86))); const e = step(abs(u.x.sub(0.5)), 0.42).mul(step(u.y, 0.97)); a = mix(vec3(0.03, 0.02, 0.06), a, e); const l = smoothstep(-0.1, 0.15, dot(normalize(normalWorld), env.sunDir).abs()); m.colorNode = haze(a.mul(mix(env.shade.mul(0.95), env.sun.mul(1.15), l.mul(this.vis))));
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), q = (s: any) => s, u = N.uv(); let a = mix(q(this.fit.accent), q(this.fit.panel), step(0.74, u.y).mul(step(u.y, 0.86))); const e = step(abs(u.x.sub(0.5)), 0.42).mul(step(u.y, 0.97)); a = mix(vec3(0.03, 0.02, 0.06), a, e); const l = smoothstep(-0.1, 0.15, dot(normalize(normalWorld), env.sunDir).abs()); m.colorNode = haze(a.mul(mix(env.shade.mul(0.95), env.sun.mul(1.15), l.mul(this.vis))));
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = true; return mesh;
   }
   private flipShow = 0;
