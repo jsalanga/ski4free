@@ -39,7 +39,7 @@ const addSegs = (pts, radiusAt) => { for (let s = 0; s + 1 < pts.length; s++) { 
 for (const c of M.courses) addSegs(c.line.map(p => [p[0], p[2]]), i => c.line[i][3] + 3);
 for (const r of M.runs) addSegs(r.points, () => 10);
 for (const l of M.lifts) addSegs(l.points, () => 8);
-let bad = 0, high = 0, order = 0, prevCell = -1, kinds = [0, 0];
+let bad = 0, high = 0, order = 0, prevCell = -1, kinds = [0, 0, 0];
 for (let i = 0; i < t.length; i += 4) {
   const x = t[i] / 10, z = t[i + 1] / 10; kinds[t[i + 3]]++;
   for (const [a, b, ra, rb] of near.get(Math.round(z / 2 + 1024) * 2048 + Math.round(x / 2 + 1024)) ?? []) {
@@ -49,8 +49,9 @@ for (let i = 0; i < t.length; i += 4) {
   if (yAt(x, z) + BASE > CONFIG.trees.ceiling + 2) high++;
   const cell = Math.floor((z + 2048) / 64) * 64 + Math.floor((x + 2048) / 64); if (cell < prevCell) order++; prevCell = cell;
 }
+check('tree kinds known', kinds[0] + kinds[1] + kinds[2] === M.treeCount && (!!CONFIG.trees.aspen || !kinds[2]), kinds.join(' / '));
 check('trees outside course/run/lift corridors', bad === 0, `${bad} inside`);
-check(`no trees above ${CONFIG.trees.ceiling} m, sorted by 64 m cell`, high === 0 && order === 0, `count ${M.treeCount}, tall ${kinds[0]}, whitebark ${kinds[1]}, high ${high}, out of order ${order}`);
+check(`no trees above ${CONFIG.trees.ceiling} m, sorted by 64 m cell`, high === 0 && order === 0, `count ${M.treeCount}, tall ${kinds[0]}, whitebark ${kinds[1]}, aspen ${kinds[2]}, high ${high}, out of order ${order}`);
 
 console.log('\ncourse            length  drop  avg  max   half-width  uphill: longest run / rise   max turn per 5 m');
 let worstUp = 0;
@@ -65,15 +66,29 @@ for (const c of M.courses) {
   const w = c.line.map(p => p[3]);
   console.log(`${c.id.padEnd(17)} ${String(c.length).padStart(6)} ${String(c.drop).padStart(5)} ${String(c.avgDeg).padStart(4)} ${String(c.maxDeg).padStart(4)}   ${Math.min(...w)}-${Math.max(...w)}    ${best.toFixed(0)} m / ${bestRise.toFixed(2)} m (total ${total.toFixed(1)})   ${turnMax.toFixed(0)}deg`);
 }
+// Where a rider could stall: under 4 degrees (measured over 20 m) for more than 60 m.
+console.log('\nflat stretches (under 4 deg for more than 60 m), metres along the course');
+for (const c of M.courses) {
+  const L = c.line, s = [0], found = [];
+  for (let i = 1; i < L.length; i++) s.push(s[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][2] - L[i - 1][2]));
+  let from = -1;
+  for (let i = 0; i <= L.length; i++) {
+    const a = Math.max(0, i - 2), b = Math.min(L.length - 1, i + 2), flat = i < L.length && (L[a][1] - L[b][1]) / (s[b] - s[a]) < Math.tan(4 / 57.29578);
+    if (flat && from < 0) from = i;
+    if (!flat && from >= 0) { const to = i - 1; if (s[to] - s[from] > 60) { const d = L[from][1] - L[to][1]; found.push(`${s[from].toFixed(0)}-${s[to].toFixed(0)} (${(Math.atan(d / (s[to] - s[from])) * 57.29578).toFixed(1)} deg)`); } from = -1; }
+  }
+  console.log(`${c.id.padEnd(17)} ${found.join(', ') || 'none'}`);
+}
 check('course lines monotonic-ish (rise per stretch < 3 m)', worstUp < 3, `worst rise ${worstUp.toFixed(2)} m`);
 const nums = [...M.courses.flatMap(c => c.line.flat()), ...M.runs.flatMap(r => r.points.flat()), ...M.lifts.flatMap(l => l.points.flat()), M.height.min, M.height.max, M.far.min, M.far.max, ...M.summit];
 check('no NaN', nums.every(Number.isFinite) && M.far.max > M.far.min, `far y ${M.far.min.toFixed(0)}..${M.far.max.toFixed(0)}, height y ${M.height.min.toFixed(0)}..${M.height.max.toFixed(0)}`);
 
-// Big Bear: room around every run, and published figures present.
+// Big Bear and Park City: room around every run, and published figures present.
 if (CONFIG.official) {
   let inner = Infinity, who = '';
   for (const c of M.courses) for (const [x, , z] of c.line) { const d = 2048 - Math.max(Math.abs(x), Math.abs(z)); if (d < inner) { inner = d; who = c.id; } }
-  check('courses at least 300 m inside the tile', inner >= 300, `nearest ${inner.toFixed(0)} m (${who})`);
+  const margin = CONFIG.margin ?? 300;
+  check(`courses at least ${margin} m inside the tile`, inner >= margin, `nearest ${inner.toFixed(0)} m (${who})`);
   check('summit, vertical and a rating for every course', M.official?.summitFt === CONFIG.official.summitFt && M.official.verticalFt === CONFIG.official.verticalFt && M.courses.every(c => M.official.ratings[c.id]?.rating), `${M.official?.summitFt} ft, ${M.official?.verticalFt} ft`);
   check('USGS and OpenStreetMap credited', /Geological Survey/.test(M.attribution.join()) && /OpenStreetMap contributors/.test(M.attribution.join()));
 }

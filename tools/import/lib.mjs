@@ -15,9 +15,11 @@ export const PREVIEW = process.env.PREVIEW_DIR ?? CACHE;
 export const OUT = process.env.OUT_DIR ?? path.join(ROOT, 'public/mountains', ID);
 export const OSM = path.join(ROOT, CONFIG.osm);
 
+// UTM zone of the grid: 11 (California) unless a mountain says otherwise (12 for Utah).
+export const ZONE = CONFIG.zone ?? 11;
 export function utm({ lat, lon }) {
-  const a = 6378137, f = 1 / 298.257222101, e = f * (2 - f), k0 = .9996, R = Math.PI / 180;
-  const p = lat * R, l = (lon + 117) * R, ep = e / (1 - e), N = a / Math.sqrt(1 - e * Math.sin(p) ** 2);
+  const a = 6378137, f = 1 / 298.257222101, e = f * (2 - f), k0 = .9996, R = Math.PI / 180, lon0 = ZONE * 6 - 183;
+  const p = lat * R, l = (lon - lon0) * R, ep = e / (1 - e), N = a / Math.sqrt(1 - e * Math.sin(p) ** 2);
   const t = Math.tan(p) ** 2, c = ep * Math.cos(p) ** 2, A = l * Math.cos(p);
   const M = a * ((1 - e / 4 - 3 * e * e / 64 - 5 * e ** 3 / 256) * p - (3 * e / 8 + 3 * e * e / 32 + 45 * e ** 3 / 1024) * Math.sin(2 * p)
     + (15 * e * e / 256 + 45 * e ** 3 / 1024) * Math.sin(4 * p) - 35 * e ** 3 / 3072 * Math.sin(6 * p));

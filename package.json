@@ -13,7 +13,9 @@
     "import:mammoth": "cd tools/import && node download.mjs && node build.mjs && node verify.mjs",
     "import:snow-summit": "cd tools/import && node download.mjs snow-summit && node --max-old-space-size=2500 build.mjs snow-summit && node verify.mjs snow-summit",
     "import:bear-mountain": "cd tools/import && node download.mjs bear-mountain && node --max-old-space-size=2500 build.mjs bear-mountain && node verify.mjs bear-mountain",
-    "verify:mountains": "node tools/import/verify.mjs mammoth && node tools/import/verify.mjs snow-summit && node tools/import/verify.mjs bear-mountain"
+    "import:park-city": "cd tools/import && node download.mjs park-city && node --max-old-space-size=2500 build.mjs park-city && node verify.mjs park-city",
+    "import:canyons": "cd tools/import && node download.mjs canyons && node --max-old-space-size=2500 build.mjs canyons && node verify.mjs canyons",
+    "verify:mountains": "node tools/import/verify.mjs mammoth && node tools/import/verify.mjs snow-summit && node tools/import/verify.mjs bear-mountain && node tools/import/verify.mjs park-city && node tools/import/verify.mjs canyons"
   },
   "dependencies": {
     "three": "0.188.0"

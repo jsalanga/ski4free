@@ -1,13 +1,13 @@
-// Stage 1: fetch USGS elevation and NAIP imagery into data-raw/cache (cached, 4 at once).
+// Stage 1: fetch USGS elevation and NAIP imagery into data-raw/cache (cached, 3 at once).
 import fs from 'node:fs';
 import path from 'node:path';
-import { CACHE, E0, N0, PAD, FT, FS, FARS, FARN, IMG, IT } from './lib.mjs';
+import { CACHE, E0, N0, ZONE, PAD, FT, FS, FARS, FARN, IMG, IT } from './lib.mjs';
 
 const DEM = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage';
 const NAIP = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage';
 fs.mkdirSync(CACHE, { recursive: true });
 const jobs = [];
-const add = (file, base, p) => jobs.push({ file: path.join(CACHE, file), url: base + '?' + new URLSearchParams({ bboxSR: 26911, imageSR: 26911, f: 'image', interpolation: 'RSP_BilinearInterpolation', ...p }) });
+const add = (file, base, p) => jobs.push({ file: path.join(CACHE, file), url: base + '?' + new URLSearchParams({ bboxSR: 26900 + ZONE, imageSR: 26900 + ZONE, f: 'image', interpolation: 'RSP_BilinearInterpolation', ...p }) });
 const dem = { format: 'tiff', pixelType: 'F32' };
 
 // fine tiles: pixel centre of mosaic (0,0) is at x=z=-(1024+PAD)*2
@@ -42,7 +42,7 @@ async function get({ file, url }) {
   }
 }
 const limit = Number(process.env.BUDGET_MS ?? 50000), t0 = Date.now(), queue = [...jobs], errors = [];
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: 3 }, async () => {
   while (queue.length && Date.now() - t0 < limit) await get(queue.shift()).catch(e => errors.push(e.message));
 }));
 const have = jobs.filter(j => have_(j.file)).length;

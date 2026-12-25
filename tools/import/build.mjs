@@ -1,7 +1,7 @@
 // Stage 2: build public/mountains/<id>/ from the cached sources. Usage: node download.mjs <id> && node build.mjs <id> && node verify.mjs <id>
 import fs from 'node:fs';
 import path from 'node:path';
-import { ID, CONFIG, CACHE, PREVIEW, OUT, OSM, E0, N0, BASE, PAD, FN, FARN, toXZ, readTiff, loadFine, bilinear, rawAt, clamp, smooth, gauss, stamp } from './lib.mjs';
+import { ID, CONFIG, CACHE, PREVIEW, OUT, OSM, E0, N0, ZONE, BASE, PAD, FN, FARN, toXZ, readTiff, loadFine, bilinear, rawAt, clamp, smooth, gauss, stamp } from './lib.mjs';
 import { buildCourse, resample, turn } from './courses.mjs';
 import { loadImagery, writePNG } from './imagery.mjs';
 
@@ -43,23 +43,48 @@ for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
 const density = gauss(canopy, C, C, 2.5);
 const cv = (a, x, z) => bilinear(a, C, C, x / 4 + 512, z / 4 + 512);
 
+// Aspens, where the mountain has them: green ground that is brighter than conifer and rough with crowns and their
+// shadows (the grass of a summer ski run is as bright, but smooth).
+let aspens = null, aspenDensity = null;
+if (CONFIG.trees.aspen) {
+  const lum = new Uint8Array(4096 * 4096);
+  for (let p = 0; p < lum.length; p++) lum[p] = (rgb[p * 3] + rgb[p * 3 + 1] + rgb[p * 3 + 2]) / 3;
+  aspens = new Float32Array(C * C);
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
+    const gate = CONFIG.trees.aspen(rawAt(raw, (i - 512) * 4, (j - 512) * 4)); if (!gate) continue;
+    let leaf = 0, s = 0, q = 0, n = 0;
+    for (let y = j * 4 - 4; y < j * 4 + 4; y++) for (let x = i * 4 - 4; x < i * 4 + 4; x++) {
+      const k = clamp(y, 0, 4095) * 4096 + clamp(x, 0, 4095), l = lum[k], r = rgb[k * 3], ir = nir[k * 3];
+      leaf += smooth(0.1, 0.24, (ir - r) / (ir + r + 1)) * smooth(70, 100, l) * (1 - smooth(165, 200, l)); s += l; q += l * l; n++;
+    }
+    aspens[j * C + i] = gate * (leaf / n) * smooth(9, 19, Math.sqrt(Math.max(0, q / n - (s / n) ** 2)));
+  }
+  aspenDensity = gauss(aspens, C, C, 2.5);
+}
+/** How much forest of either kind stands here. */
+const wood = (x, z) => cv(density, x, z) + (aspenDensity ? cv(aspenDensity, x, z) : 0);
+
 // ---------- OSM ----------
 const osm = JSON.parse(fs.readFileSync(OSM)).elements;
 const inside = p => Math.abs(p[0]) < 2046 && Math.abs(p[1]) < 2046;
+// Another resort on the same tile is left out: with an outline configured, a way must lie mostly inside it.
+const area = CONFIG.area?.map(([lat, lon]) => toXZ({ lat, lon }));
+const within = ([x, z]) => area.reduce((odd, [ax, az], i) => { const [bx, bz] = area.at(i - 1); return (az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az) ? !odd : odd; }, false);
+const ours = e => !area || e.geometry.filter(g => within(toXZ(g))).length * 2 >= e.geometry.length;
 const ways = osm.filter(e => e.type === 'way' && e.geometry);
 const downhill = ways.filter(e => e.tags?.['piste:type'] === 'downhill');
-const runs = downhill.map(e => ({
+const runs = downhill.filter(ours).map(e => ({
   osmId: e.id, name: e.tags.name || '', difficulty: e.tags['piste:difficulty'] || 'unknown',
   groomed: e.tags['piste:grooming'] !== 'backcountry', points: e.geometry.map(toXZ).filter(inside),
 })).filter(r => r.points.length > 1);
-const lifts = ways.filter(e => e.tags?.aerialway && e.tags.aerialway !== 'station').map(e => ({
+const lifts = ways.filter(e => e.tags?.aerialway && e.tags.aerialway !== 'station' && ours(e)).map(e => ({
   name: e.tags.name || '', type: e.tags.aerialway, points: e.geometry.map(toXZ).filter(inside),
 })).filter(l => l.points.length > 1);
 
 // ---------- courses: centre lines ----------
 const EDGE = 1955;
 const rawH = (x, z) => bilinear(h7, FN, FN, x / 2 + 1024 + PAD, z / 2 + 1024 + PAD);
-const obstacle = (x, z) => 3 * cv(density, x, z) + 20 * smooth(TAN(36), TAN(46), rawAt(slope, x, z));
+const obstacle = (x, z) => 3 * wood(x, z) + 20 * smooth(TAN(36), TAN(46), rawAt(slope, x, z));
 const courses = CONFIG.courses.map(([id, ids]) => {
   const segments = ids.map(osmId => {
     const e = downhill.find(e => e.id === osmId); if (!e) throw new Error('missing way ' + osmId);
@@ -117,7 +142,8 @@ log('snowpack done');
 const ROAD = { half: 7.5, reach: 44 };
 for (const c of courses.filter(c => CONFIG.roads[c.id])) {
   // soft: an expert face, only ease its worst side slope. from/to: only that stretch (metres along) is a road.
-  const { soft, from, to } = CONFIG.roads[c.id], along = i => from === undefined ? 1 : smooth(from - 25, from + 25, i * 5) * (1 - smooth(to - 25, to + 25, i * 5));
+  // spans: several such stretches.
+  const { soft, from, to, spans = from === undefined ? null : [[from, to]] } = CONFIG.roads[c.id], along = i => !spans ? 1 : Math.max(...spans.map(([a, b]) => smooth(a - 25, a + 25, i * 5) * (1 - smooth(b - 25, b + 25, i * 5))));
   const P = c.points, n = P.length, at = (a, i) => a[clamp(i, 0, n - 1)], blur = (a, r) => a.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += at(a, i + k); return s / (2 * r + 1); });
   const norm = P.map((_, i) => { const a = at(P, i - 3), b = at(P, i + 3), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
   const y = blur(P.map(p => rawAt(snow, ...p)), 3), cross = blur(P.map((p, i) => { const [nx, nz] = norm[i]; return (rawAt(snow, p[0] + nx * 12, p[1] + nz * 12) - rawAt(snow, p[0] - nx * 12, p[1] - nz * 12)) / 24; }), 3);
@@ -180,7 +206,7 @@ for (const c of courses) {
     const a = nearest(pts, i - 2), b = nearest(pts, i + 2), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
     let sum = 0;
     for (const side of [-1, 1]) {
-      let d = 4; while (d < 34 && cv(density, p[0] + side * nx * d, p[1] + side * nz * d) < 0.3 && rawAt(slope, p[0] + side * nx * d, p[1] + side * nz * d) < TAN(42)) d += 2;
+      let d = 4; while (d < 34 && wood(p[0] + side * nx * d, p[1] + side * nz * d) < 0.3 && rawAt(slope, p[0] + side * nx * d, p[1] + side * nz * d) < TAN(42)) d += 2;
       sum += d;
     }
     const [lo, hi] = CONFIG.widths(c.id);
@@ -251,7 +277,7 @@ for (const c of courses) paintMask(c.points, i => c.line[i][3], c.id === 'hangma
 // ungroomed chutes stay ungroomed even where a course passes; the lower groomed parts are painted by their runs
 const cover = new Uint8Array(C * C * 4);
 for (let k = 0; k < C * C; k++) {
-  cover[k * 4] = Math.round(255 * clamp(density[k] * 1.5, 0, 1));
+  cover[k * 4] = Math.round(255 * clamp(density[k] * 1.5 + (aspenDensity ? aspenDensity[k] * 0.7 : 0), 0, 1));
   cover[k * 4 + 1] = Math.round(255 * clamp(rockSoft[k], 0, 1));
   cover[k * 4 + 2] = Math.round(255 * mask[k]);
   cover[k * 4 + 3] = Math.round(255 * ao[k]);
@@ -277,17 +303,18 @@ const STEP = 5.5, cand = [], TREES = CONFIG.trees;
 for (let gz = -2040; gz < 2040; gz += STEP) for (let gx = -2040; gx < 2040; gx += STEP) {
   const x = gx + (rnd() - 0.5) * STEP * 0.8, z = gz + (rnd() - 0.5) * STEP * 0.8, u = rnd(), hv = rnd(), kv = rnd();
   const y = yAt(x, z), e = y + BASE, can = cv(canopy, x, z), den = cv(density, x, z);
-  if (e >= TREES.ceiling || (can < 0.22 && !(den > 0.3 && can > 0.08))) continue;
+  const leaf = aspenDensity ? cv(aspens, x, z) : 0, grove = aspenDensity ? cv(aspenDensity, x, z) : 0, asp = leaf > 0.2 || (grove > 0.3 && leaf > 0.08);
+  if (e >= TREES.ceiling || (!asp && can < 0.22 && !(den > 0.3 && can > 0.08))) continue;
   if (blocked[Math.round(z / 2 + 1024) * N + Math.round(x / 2 + 1024)]) continue;
   if (rawAt(slope, x, z) > TAN(43)) continue;
-  const p = TREES.density(e) * smooth(0.05, 0.6, Math.max(can, den)) * (0.45 + 0.55 * cv(nearRun, x, z));
-  cand.push({ x, z, e, u, p, hv, kv });
+  const p = TREES.density(e) * smooth(0.05, 0.6, Math.max(can, den, leaf, grove)) * (0.45 + 0.55 * cv(nearRun, x, z));
+  cand.push({ x, z, e, u, p, hv, kv, aspen: leaf / (leaf + can + 1e-6) });
 }
 const TARGET = TREES.target;
 let lo = 0, hi = 10;
 for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; let n = 0; for (const c of cand) if (c.u < c.p * m) n++; if (n > TARGET) hi = m; else lo = m; }
 const trees = cand.filter(c => c.u < c.p * lo).map(c => {
-  const kind = TREES.kind(c.kv, c.e), h = TREES.height(kind, c.hv, c.e);
+  const kind = TREES.kind(c.kv, c.e, c.aspen), h = TREES.height(kind, c.hv, c.e);
   return [Math.round(c.x * 10) / 10, Math.round(c.z * 10) / 10, h, kind];
 });
 const cell = t => Math.floor((t[1] + 2048) / 64) * 64 + Math.floor((t[0] + 2048) / 64);
@@ -308,7 +335,7 @@ function officialFigures() {
 const r1 = p => [+p[0].toFixed(1), +p[1].toFixed(1)];
 fs.writeFileSync(path.join(OUT, 'mountain.json'), JSON.stringify({
   id: ID, name: CONFIG.name, region: CONFIG.region,
-  origin: { utmE: E0, utmN: N0, zone: 11 }, baseElevation: BASE, summitElevation: +(summit[1] + BASE).toFixed(1), summit,
+  origin: { utmE: E0, utmN: N0, zone: ZONE }, baseElevation: BASE, summitElevation: +(summit[1] + BASE).toFixed(1), summit,
   height: { size: N, spacing: 2, min: height.min, max: height.max },
   far: { size: C, spacing: 64, min: far.min, max: far.max },
   cover: { size: C, spacing: 4 }, treeCount: trees.length,
@@ -331,7 +358,7 @@ for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
   img.set([v * (1 - 0.35 * r), v * (1 - 0.5 * r), Math.min(255, v * (1 - 0.6 * r) + 8)], k * 3);
 }
 const dot = (x, z, col) => { const i = Math.round(x / 4 + 512), j = Math.round(z / 4 + 512); if (i >= 0 && j >= 0 && i < P && j < P) img.set(col, (j * P + i) * 3); };
-for (const [x, z, , k] of trees) dot(x, z, k ? [110, 150, 60] : [20, 90, 40]);
+for (const [x, z, , k] of trees) dot(x, z, k === 2 ? [200, 90, 220] : k ? [110, 150, 60] : [20, 90, 40]);
 const draw = (pts, col) => { for (const p of resample(pts, 2)) dot(p[0], p[1], col); };
 for (const r of runs) draw(r.points, [230, 170, 0]);
 for (const l of lifts) draw(l.points, [0, 0, 0]);

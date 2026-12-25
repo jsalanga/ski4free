@@ -1,0 +1,190 @@
+{
+ "checkedOn": "2026-12-24",
+ "source": "Park City Mountain 2025-26 winter trail map, 20251114_PC_winter-trail_map_001.pdf, https://www.parkcitymountain.com/-/aemasset/sitecore/park-city/maps/20251114_PC_winter-trail_map_001.pdf",
+ "method": "Read by eye from enlarged renderings of page 1: each name's label and the symbol beside it (green circle = Easier, blue square = More Difficult, one black diamond = Most Difficult, two = Experts Only). The resort's site refused the automated download, so the copy read is the Internet Archive's of 23 September 2026 of the same address. A course is given the hardest rating along it. Which OpenStreetMap way is which mapped run was matched by name and position.",
+ "legend": [
+  "Easier",
+  "More Difficult",
+  "Most Difficult",
+  "Experts Only"
+ ],
+ "mountains": {
+  "park-city": {
+   "checkedOn": "2026-12-24",
+   "source": "Park City Mountain 2025-26 winter trail map, 20251114_PC_winter-trail_map_001.pdf",
+   "courses": {
+    "homerun": {
+     "rating": "Easier",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Homerun",
+       "rating": "Easier",
+       "mapped": "green",
+       "confidence": "high",
+       "note": "Partly drawn dashed, as an easier way down, with slow zones"
+      }
+     ]
+    },
+    "payday": {
+     "rating": "More Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "PayDay",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      }
+     ]
+    },
+    "parleys-park": {
+     "rating": "More Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Parley's Park",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      }
+     ]
+    },
+    "cbs-run": {
+     "rating": "Most Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "C.B.'s Run",
+       "rating": "Most Difficult",
+       "mapped": "black",
+       "confidence": "high"
+      }
+     ]
+    },
+    "the-hoist": {
+     "rating": "Most Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "The Hoist",
+       "rating": "Most Difficult",
+       "mapped": "black",
+       "confidence": "high"
+      },
+      {
+       "name": "Thaynes Canyon",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      }
+     ]
+    }
+   }
+  },
+  "canyons": {
+   "checkedOn": "2026-12-24",
+   "source": "Park City Mountain 2025-26 winter trail map, 20251114_PC_winter-trail_map_001.pdf",
+   "courses": {
+    "docs-run": {
+     "rating": "More Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Doc's Run",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      }
+     ]
+    },
+    "another-world": {
+     "rating": "More Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Another World",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      }
+     ]
+    },
+    "crowning-glory": {
+     "rating": "More Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Upper Crowning Glory",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      },
+      {
+       "name": "Middle Crowning Glory",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high",
+       "note": "OpenStreetMap counts this as part of Lower Crowning Glory"
+      },
+      {
+       "name": "Lower Crowning Glory",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      }
+     ]
+    },
+    "apex-ridge": {
+     "rating": "More Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Upper Apex Ridge",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      },
+      {
+       "name": "Apex Ridge",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high"
+      },
+      {
+       "name": "Willow Draw",
+       "rating": "More Difficult",
+       "mapped": "blue",
+       "confidence": "high",
+       "note": "Drawn dashed, as an easier way down"
+      }
+     ]
+    },
+    "cloud-9": {
+     "rating": "Most Difficult",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Cloud 9",
+       "rating": "Most Difficult",
+       "mapped": "black",
+       "confidence": "high"
+      }
+     ]
+    },
+    "moraine": {
+     "rating": "Experts Only",
+     "confidence": "high",
+     "segments": [
+      {
+       "name": "Moraine",
+       "rating": "Experts Only",
+       "mapped": "double black",
+       "confidence": "high"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

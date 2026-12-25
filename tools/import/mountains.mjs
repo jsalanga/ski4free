@@ -50,7 +50,59 @@ const bigBear = {
   zoom: [-512, -512],
 };
 
+// Park City, Utah: 2100-3050 m, UTM zone 12. One resort, two mountains. Aspens (bare in winter) among fir and spruce.
+const parkCity = {
+  region: 'Utah, USA', zone: 12, base: 2400, osm: 'data-raw/parkcity/osm.json', attribution: ATTRIBUTION,
+  seam: null, cuts: {}, roads: {}, sigma: () => 10, widths: () => [14, 30],
+  rockBare: 0.4,
+  trees: {
+    target: 80000, ceiling: 3100,
+    density: e => 1 - 0.45 * smooth(2850, 3050, e),
+    // 0 fir or spruce, 2 bare aspen (1 is Mammoth's whitebark). `aspen` is the broadleaf share the photo shows here.
+    kind: (kv, e, aspen) => kv < aspen ? 2 : 0,
+    height: (kind, hv, e) => { const tall = 1 - smooth(2750, 3000, e); return kind === 2 ? 7 + 3 * tall + hv * (4 + 2 * tall) : 7 + 4 * tall + hv * (6 + 5 * tall); },
+    // Where aspens grow: the photo's bright, rough, leafy ground between these heights
+    aspen: e => smooth(2080, 2200, e) * (1 - smooth(2800, 2950, e)),
+  },
+  zoom: [-512, -512],
+};
+
 export const MOUNTAINS = {
+  'park-city': {
+    ...parkCity, name: 'Park City', cache: 'park-city', centre: { lat: 40.6375, lon: -111.5223 },
+    courses: [
+      ['homerun', [137624990]],
+      ['payday', [137624963]],
+      ['parleys-park', [137624957]],
+      ['cbs-run', [137754929]],
+      ['the-hoist', [137624970, 137624961]],
+    ],
+    // Deer Valley shares this tile and is another resort: only ways mostly inside this outline [lat, lon] are used.
+    area: [[40.66, -111.56], [40.66, -111.495], [40.645, -111.495], [40.638, -111.502], [40.632, -111.5065], [40.626, -111.5105], [40.621, -111.5165], [40.616, -111.521], [40.61, -111.523], [40.61, -111.56]],
+    // The cat tracks, rebuilt as benches: metres along the course
+    roads: { homerun: { spans: [[0, 380], [850, 1450], [3620, 3850]] }, 'the-hoist': { soft: true, from: 1700, to: 3000 } },
+    margin: 190,
+    // Jupiter Peak (10,026 ft) is south of the tile: the summit in the data is the highest ground by the tops of the runs.
+    summit: { elevation: 10026 * 0.3048, within: 200, nearCourses: 250 },
+    official: { summitFt: 10026, verticalFt: 3226 },
+  },
+  canyons: {
+    // 12 m south of the suggested centre, so the runs' north and south ends have the same room
+    ...parkCity, name: 'Canyons Village', cache: 'canyons', centre: { lat: 40.67339, lon: -111.5766 },
+    courses: [
+      ['docs-run', [366237309]],
+      ['another-world', [32217170]],
+      ['crowning-glory', [32216036, 260543203]],
+      ['apex-ridge', [260543213, 260543195, 260543201]],
+      ['cloud-9', [32206070]],
+      ['moraine', [260786239]],
+    ],
+    roads: { 'apex-ridge': { from: 2300, to: 2700 } },
+    // The runs span 3.8 km of the 4 km tile
+    margin: 140,
+    summit: { elevation: 9990 * 0.3048, within: 200, nearCourses: 250 },
+    official: { summitFt: 9990, verticalFt: 3190 },
+  },
   mammoth,
   'snow-summit': {
     ...bigBear, name: 'Snow Summit', cache: 'snow-summit', centre: { lat: 34.2284, lon: -116.8917 },
