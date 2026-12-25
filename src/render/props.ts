@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MountainAssets } from '../core/heightfield';
-import { liftTowers, type BuiltPiece, type CourseBuild } from '../game/courses';
+import { liftLines, type BuiltPiece, type CourseBuild } from '../game/courses';
 import { cel, env, haze } from './env';
 import type { Terrain } from './terrain';
 import { N } from './tsl';
@@ -28,9 +28,9 @@ export class Lifts {
   constructor(a: MountainAssets, mat: THREE.Material) {
     const k = new Kit(), t = new Kit(), f = a.field; t.cyl(0.42, 0.58, 11, 0, 5.2, 0, '#4d5876', 10); t.box(5.4, 0.42, 0.5, 0, 10.7, 0, '#39435f'); t.box(0.35, 0.3, 2.6, 2.45, 10.95, 0, '#d8483c'); t.box(0.35, 0.3, 2.6, -2.45, 10.95, 0, '#d8483c'); t.cyl(0.95, 1.05, 0.9, 0, 0.1, 0, '#8d94a8', 10); t.box(0.5, 1, 0.08, 0, 3.2, 0.55, '#ffc22e');
     const tw: THREE.Matrix4[] = []; let chairN = 0, cabN = 0;
-    for (const l of a.json.lifts) { if (!/chair|gondola/.test(l.type) || /village/i.test(l.name ?? '')) continue; const pts = l.points.filter(p => Math.abs(p[0]) < 2010 && Math.abs(p[1]) < 2010); if (pts.length < 2) continue; const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const tot = c[c.length - 1], n = Math.max(2, Math.round(tot / 110)), gond = /gondola/.test(l.type), line: THREE.Vector3[] = [];
-      for (let j = 0; j <= n; j++) { const d = tot * j / n; let i = 0; while (i < c.length - 2 && c[i + 1] < d) i++; const e = (d - c[i]) / (c[i + 1] - c[i] || 1), x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * e, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * e, y = f.base(x, z), yaw = Math.atan2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); tw.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(this.up, yaw), this.one)); line.push(new THREE.Vector3(x, y + 11.15, z)); }
-      const sag: THREE.Vector3[] = []; for (let j = 0; j < line.length - 1; j++) for (let s = 0; s < 6; s++) { const e = s / 6, v = line[j].clone().lerp(line[j + 1], e); v.y -= Math.sin(e * Math.PI) * 2.2; v.y = Math.max(v.y, f.base(v.x, v.z) + (l.type === "gondola" ? 12 : 9.5)); sag.push(v); } sag.push(line[line.length - 1]);
+    for (const l of liftLines(a)) { const gond = l.gondola, line: THREE.Vector3[] = [];
+      for (const { x, z, yaw, tower } of l.at) { const y = f.base(x, z); if (tower) tw.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(this.up, yaw), this.one)); line.push(new THREE.Vector3(x, y + 11.15, z)); }
+      const sag: THREE.Vector3[] = []; for (let j = 0; j < line.length - 1; j++) for (let s = 0; s < 6; s++) { const e = s / 6, v = line[j].clone().lerp(line[j + 1], e); v.y -= Math.sin(e * Math.PI) * 2.2; v.y = Math.max(v.y, f.base(v.x, v.z) + (gond ? 12 : 9.5)); sag.push(v); } sag.push(line[line.length - 1]);
       for (const side of [-2.45, 2.45]) { const off = sag.map((v, i) => { const w = sag[Math.min(i + 1, sag.length - 1)], u = sag[Math.max(i - 1, 0)], dx = w.x - u.x, dz = w.z - u.z, q = Math.hypot(dx, dz) || 1; return new THREE.Vector3(v.x + dz / q * side, v.y, v.z - dx / q * side); }); for (let i = 0; i < off.length - 1; i++) k.tube(off[i], off[i + 1], 0.035, '#20263c', 3); }
       const cum = [0]; for (let i = 1; i < sag.length; i++) cum.push(cum[i - 1] + sag[i].distanceTo(sag[i - 1])); const len = cum[cum.length - 1], cnt = Math.round(len / (gond ? 46 : 22)) * 2; this.lines.push({ pts: sag, cum, len, n: cnt, gond, start: gond ? cabN : chairN }); if (gond) cabN += cnt; else chairN += cnt;
       for (const e of [line[0], line[line.length - 1]]) { const g = f.base(e.x, e.z), yaw = Math.atan2(line[line.length - 1].x - line[0].x, line[line.length - 1].z - line[0].z), rot = new THREE.Matrix4().makeRotationY(yaw).setPosition(e.x, g, e.z); const h = new Kit(); h.box(7, 3.4, 9, 0, 9.4, 0, gond ? '#e8e3da' : '#2f416f'); h.box(7.8, 0.5, 10, 0, 11.4, 0, '#eef3ff'); h.cyl(0.6, 0.7, 8, 0, 4, -2.5, '#4d5876'); h.cyl(0.6, 0.7, 8, 0, 4, 2.5, '#4d5876'); h.box(7.1, 0.5, 9.1, 0, 8.3, 0, '#ff5a3c'); for (const p of h.parts) { p.applyMatrix4(rot); k.parts.push(p); } } }
@@ -93,4 +93,4 @@ export function buildCourseProps(a: Pick<MountainAssets, 'field' | 'trees'>, c: 
   if (!k.parts.length) return g;
   const mesh = new THREE.Mesh(k.build(), mat); mesh.castShadow = true; g.add(mesh); return g;
 }
-void liftTowers; void vec3; void float; void step; void fract; void uv;
+void vec3; void float; void step; void fract; void uv;

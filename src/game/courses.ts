@@ -98,14 +98,20 @@ function allObstacles(a: MountainAssets): Obstacle[] {
 function courseObstacles(a: MountainAssets, line: CourseLine): Obstacle[] {
   return allObstacles(a).filter(o => { for (let i = 0; i < line.line.length; i += 3) if (Math.abs(line.line[i][0] - o.x) < 95 && Math.abs(line.line[i][2] - o.z) < 95) return true; return false; });
 }
-let towerCache: { key: unknown; t: Obstacle[] } | null = null;
-/** Lift towers every ~110 m, nudged out of course centre lines. */
-export function liftTowers(a: MountainAssets): Obstacle[] {
-  if (towerCache?.key === a) return towerCache.t; const out: Obstacle[] = [];
-  for (const l of a.json.lifts) { if (!/chair|gondola/.test(l.type)) continue; const pts = l.points; let tot = 0; const c = [0]; for (let i = 1; i < pts.length; i++) c.push(tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const n = Math.max(2, Math.round(tot / 110));
-    for (let k = 0; k <= n; k++) { const d = tot * k / n; let i = 0; while (i < c.length - 2 && c[i + 1] < d) i++; const f = (d - c[i]) / (c[i + 1] - c[i] || 1), x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; if (Math.abs(x) > 2000 || Math.abs(z) > 2000) continue; let near = 1e9; for (const co of a.json.courses) for (const p of co.line) near = Math.min(near, Math.hypot(p[0] - x, p[2] - z)); if (near > 5) out.push({ x, z, r: 0.55 }); } }
-  towerCache = { key: a, t: out }; return out;
+export interface LiftLine { gondola: boolean; /** a support every ~110 m; `tower` is false where one would stand in the middle of a run */ at: { x: number; z: number; yaw: number; tower: boolean }[] }
+let liftCache: { key: unknown; lines: LiftLine[]; t: Obstacle[] } | null = null;
+/** Every lift, as it is drawn and as it is hit: one list, so a tower is solid exactly where you see it. */
+export function liftLines(a: MountainAssets): LiftLine[] {
+  if (liftCache?.key === a) return liftCache.lines; const lines: LiftLine[] = [];
+  for (const l of a.json.lifts) {
+    if (!/chair|gondola/.test(l.type) || /village/i.test(l.name ?? '')) continue; const pts = l.points.filter(p => Math.abs(p[0]) < 2010 && Math.abs(p[1]) < 2010); if (pts.length < 2) continue;
+    const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const tot = c[c.length - 1], n = Math.max(2, Math.round(tot / 110)), at: LiftLine['at'] = [];
+    for (let k = 0; k <= n; k++) { const d = tot * k / n; let i = 0; while (i < c.length - 2 && c[i + 1] < d) i++; const f = (d - c[i]) / (c[i + 1] - c[i] || 1), dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1], x = pts[i][0] + dx * f, z = pts[i][1] + dz * f; let near = 1e9; for (const co of a.json.courses) for (const p of co.line) near = Math.min(near, Math.hypot(p[0] - x, p[2] - z)); at.push({ x, z, yaw: Math.atan2(dx, dz), tower: near > 9 }); }
+    lines.push({ gondola: /gondola/.test(l.type), at });
+  }
+  liftCache = { key: a, lines, t: lines.flatMap(l => l.at.filter(p => p.tower).map(p => ({ x: p.x, z: p.z, r: 0.55 }))) }; return lines;
 }
+export function liftTowers(a: MountainAssets): Obstacle[] { liftLines(a); return liftCache!.t; }
 export function mountainInfo(a: MountainAssets): MountainInfo {
   const m = MOUNTAINS.find(q => q.id === a.json.id) ?? MOUNTAINS[0], courses: CourseInfo[] = m.order.filter(id => a.json.courses.some(c => c.id === id)).map(id => { const c = a.json.courses.find(k => k.id === id)!, d = m.defs[id]; return { id, name: d.name, tagline: d.tagline, rating: d.rating, ratingNote: d.ratingNote, conditions: d.conditions, length: c.length, drop: c.drop, avgDeg: c.avgDeg, maxDeg: c.maxDeg, line: c.line, medals: { bronze: d.medals[0], silver: d.medals[1], gold: d.medals[2] } }; });
   return { id: m.id, name: m.name, region: m.region, summitFt: m.summitFt, verticalFt: m.verticalFt, attribution: a.json.attribution, courses };
