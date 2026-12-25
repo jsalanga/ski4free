@@ -10,3 +10,4 @@ public/mountains/mock/
 tools/check/ed.py
 __pycache__/
 .claude/worktrees/
+.wrangler/
