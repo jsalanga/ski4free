@@ -207,7 +207,7 @@ def hair(c, H, J, D, JH, hi, lo):
         ms = [lock([at(H, a, e + .062, .004), at(H, a + b * .35, e + .048, .014), at(H, a + b, e + z, .006)], w, .0048, V(np.sin(np.radians(a)), -np.cos(np.radians(a)), .2), 7) for a, b, z, w in k['fringe']]; put(hi, lo, 'hair', join(ms), 90, 'hair')
     if k.get('beard'):
         B = k['beard']; mz = H.mz
-        m = curtain(H, -80, 80, ramp((0, mz - .0145), (11, mz - .0125), (20, mz + .004), (34, mz + .012), (56, e - .034), (80, e + .010)), ramp((0, ch - B), (30, ch - B * .78), (55, ch - .012), (80, e - .050)), 9, .016, off=.004, bulge=.008, nv=9, per=6, keep=.985, flare=.010, thick=.014, taper=.016, rmin=.07); put(hi, lo, 'hair', m, 330, 'beard')
+        m = curtain(H, -80, 80, ramp((0, mz - .0145), (11, mz - .0125), (20, mz + .004), (34, mz + .012), (56, e - .034), (80, e + .010)), ramp((0, ch - B), (30, ch - B * .78), (55, ch - .012), (80, e - .050)), 9, .016, off=.004, bulge=.008, nv=9, per=6, keep=.985, flare=.040, thick=.016, taper=.010, rmin=.082); put(hi, lo, 'hair', m, 330, 'beard')
         ms = [lock([V(s * .001, 0, 0) + at(H, s * 1, mz + .0150, .003), at(H, s * 9, mz + .0165, .013), at(H, s * 19, mz + .004, .012), at(H, s * 27, mz - .010, .010)], .0082, .0065, V(s * .3, -1, .2), 9, base=.7) for s in (1, -1)]; put(hi, lo, 'hair', join(ms), 80, 'beard2')
 
 # ------------------------------------------------------------------ headwear

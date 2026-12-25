@@ -104,7 +104,10 @@ def main(args):
         only(up=False); standing(180); T = tags(); ortho(cam, (0, .93, 0), max(w, 2.52), 10); rows = [shot(tmp, R(400 * w, 1008))]; drop(T); W = rows[0].shape[1]
         # the size a rider has on screen in the game (about 150 px tall) and as a friend further down (about 60 px)
         for m in names: A[m].pose(poses.fit(A[m].r, poses.skier_poses(A[m].r)['Relaxed carve'], 'ski'))
-        for px in (150, 60): k = px / 1.8; w1 = w + .5; rr = (min(W, int(k * w1) // 2 * 2), int(k * 2.1) // 2 * 2); ortho(cam, (0, .86, 0), w1, 12); t = shot(tmp, rr); P = np.empty((rr[1] + 24, W, 4), 'f4'); P[:] = t[0, 0]; x = (W - rr[0]) // 2; P[12:12 + rr[1], x:x + rr[0]] = t; rows.append(P)
+        for px in (150, 60):
+            k = px / 1.8; rr = (W, int(k * 2.2) // 2 * 2)
+            for i, m in enumerate(names): A[m].place(X(i) * W / k / w, 0, 180)
+            ortho(cam, (0, .88, 0), W / k, 12); rows.append(shot(tmp, rr))
         sheet([np.concatenate(rows, 0)], 1, out('lineup-back')); only()
     if 'colours' in args:
         T = []; standing(28)
@@ -135,7 +138,7 @@ def main(args):
                 for d in every: [setattr(o, 'hide_render', d != disc) for o in every[d]]
                 for k in ([x for x in P if any(y in x.lower() for y in pick.split('+'))] if pick else want):
                     p = poses.fit(a.r, P[k], disc); W = a.pose(p, .045 if disc == 'ski' else .065); poses.pose_gear(disc, gs[disc], W, p, a.r); c = (W['pelvis'][1] + W['chest'][1] + W['soleL'][1] * .5 + W['soleR'][1] * .5) / 3; print(m, disc, k, {s: [round(float(x), 3) for x in W['err' + s]] for s in 'LR'})
-                    for az, el in ((-42 if disc == 'board' else 38, 8), (180, 24)): r = R(420, 420); orbit(cam, c, az, el, 5., 92); cel.label(cam, m.capitalize() + ' - ' + k + (' (%s)' % disc if az != 180 else ' - chase camera'), r); T.append(shot(tmp, r))
+                    for az, el in [tuple(map(float, x.split('/'))) for x in opt['view'].split(',')] if 'view' in opt else ((-42 if disc == 'board' else 38, 8), (180, 24)): r = R(420, 420); orbit(cam, c, az, el, 5., 92 * float(opt.get('zoom', 1))); cel.label(cam, m.capitalize() + ' - ' + k + (' (%s)' % disc if az != 180 else ' - chase camera'), r); T.append(shot(tmp, r))
         sheet(T, 8 if not pick else 4, out('poses' + ('-' + pick.replace(' ', '_').replace('+', '_') if pick else '')))
     os.path.exists(tmp) and os.remove(tmp)
 if __name__ == '__main__': main(sys.argv[sys.argv.index('--') + 1:])

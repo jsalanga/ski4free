@@ -10,7 +10,7 @@ LEGS = dict(ski=.8295, board=.7730)      # leg lengths the game's ski and board 
 
 def build(name, out):
     t0 = time.time(); c = CHARS[name]; b = base.build_base(c); J = b['J']; D = DESIGN[name](c, J); hi, lo = [], []
-    jk = garments.jacket(c, b); tr = garments.trousers(c, b); garments.share_weights(jk, tr, J, c['jacket']['share'], c['jacket'].get('span', (.10, .01)), c['jacket'].get('soft', 3)); garments.tuck_under(tr, c, J)
+    jk = garments.jacket(c, b); tr = garments.trousers(c, b); garments.share_weights(jk, tr, J, c['jacket']['share'], c['jacket'].get('span', (.10, .01)), c['jacket'].get('soft', 3), c['jacket'].get('stiff', 0.)); garments.tuck_under(tr, c, J)
     for lst, lv in ((hi, 1), (lo, 0)):
         D.low = lst is lo
         p, H = garments.shell('jacket', jk, J, D.jf, D.jfields, D.jcol, lv, c['tris'][0 if lv else 2]); lst.append(p); JH = H

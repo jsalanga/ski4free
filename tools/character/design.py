@@ -136,7 +136,7 @@ class Pip(Design):
     """hoodie three sizes too big"""
     thin = ('edge', 'tab', 'flap')
     def jf(s, c, m, n):
-        d = sleeve_folds(c, .0120, .018) + torso_folds(c, n, .0115, s.hz, s.zw, .024); fr = sm(0, .4, -n[:, 1]); L = c.La; u = np.clip(c.s - (L - .17), 0, None) * (c.arm > .5); d += .006 * np.sin(u / .034 * 2 * np.pi) * sm(0, .03, u) * sm(L, L - .02, c.s); d += .008 * sm(.006, -.003, s.pkt(c)) * fr; return d * s.flat(m, 1, 2) * (1 - .8 * np.clip(m.t[:, 0], 0, 1))
+        d = sleeve_folds(c, .0120, .018) + torso_folds(c, n, .0115, s.hz, s.zw, .024); fr = sm(0, .4, -n[:, 1]); L = c.La; u = np.clip(c.s - (L - .17), 0, None) * (c.arm > .5); d += .006 * np.sin(u / .034 * 2 * np.pi) * sm(0, .03, u) * sm(L, L - .02, c.s); d += .008 * sm(.006, -.003, s.pkt(c)) * fr; d *= 1 - np.exp(-(c.x / .06) ** 4) * (c.arm < .3) * sm(0, .02, c.y); return d * s.flat(m, 1, 2) * (1 - .8 * np.clip(m.t[:, 0], 0, 1))
     def pkt(s, c): z = c.z - (s.hz + .035); return np.maximum(np.abs(z) - .062, c.x - .125 + .55 * np.clip(z + .01, 0, 1)) + 9 * (c.arm > .3)
     def jfields(s, c, m, n):
         t = c.arm < .3; fr = t & (n[:, 1] < .15); bk = t & (n[:, 1] > -.05); L = c.La; z = c.z - (s.hz + .035); zc = s.c['chest'] + .020; r = lambda x, y, R: only(bk, np.hypot(c.sx - x, c.z - zc - y) - R)

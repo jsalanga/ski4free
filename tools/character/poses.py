@@ -39,7 +39,8 @@ class Rig:
             else: DH = DF @ axang(a0, math.radians(k * A.get('tw', 0))) @ axang(np.cross(a0, p0), math.radians(A.get('fx', 0)))
             q = DF.T @ DH; tw = twist_angle(q, a0); W['foreArmTwist' + S] = (DF @ axang(a0, tw * .6) @ s.R0['foreArmTwist' + S], (E + Wr) / 2); W['hand' + S] = (DH @ s.R0['hand' + S], Wr); W['grip' + S] = (DH, Wr + DH @ V(*h['grip']))
             B = p['foot' + S]; hip = off('thigh' + S, 'pelvis'); an = V(*B['at']); FT = B['R'] if 'R' in B else eul(*B.get('rot', (0, 0, 0))); toe = FT @ V(0, 0, 1); kp = B.get('knee'); kp = V(*kp) if kp is not None else toe * .9 + FT @ V(k * .12, 0, 0) + .25 * (P @ V(0, 0, 1))
-            Kn, An = s.ik(hip, an, s.L['thigh'], s.L['shin'], kp); W['thigh' + S] = (fr(Kn - hip, kp), hip); W['shin' + S] = (fr(An - Kn, kp), Kn); r0 = k * math.radians(0); FT0 = eul(0, 0, 0); W['foot' + S] = (FT @ s.R0['foot' + S], An); W['sole' + S] = (FT, An)
+            Kn, An = s.ik(hip, an, s.L['thigh'], s.L['shin'], kp); u = nrm(An - hip); kf = kp - u * (kp @ u)   # side the knee points to; using kp itself turned the thighs back to front in deep tucks
+            W['thigh' + S] = (fr(Kn - hip, kf), hip); W['shin' + S] = (fr(An - Kn, kf), Kn); r0 = k * math.radians(0); FT0 = eul(0, 0, 0); W['foot' + S] = (FT @ s.R0['foot' + S], An); W['sole' + S] = (FT, An)
             W['err' + S] = (np.linalg.norm(An - an), np.linalg.norm(Wr - T), math.degrees(math.acos(np.clip(nrm(Kn - hip) @ nrm(An - Kn), -1, 1))), math.degrees(math.acos(np.clip(nrm(E - sp_) @ nrm(Wr - E), -1, 1))))
         G = p.get('root')
         if G is not None:

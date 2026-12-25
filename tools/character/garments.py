@@ -125,7 +125,7 @@ def jacket(c, b):
     rings += [e - dn * .010, e - dn * .012 - dirs * .008, e + dn * .01 - dirs * .013, e + dn * .035 - dirs * .012]
     side = np.sin(th); lo = nrm(np.c_[P[:, 0], P[:, 1]]);
     for i, r in enumerate(rings):
-        z = r[:, 2]; dz = np.clip((hz + .06 - z) / .13, 0, 1); th_amt = g['hemThigh'] * dz * (.75 + .25 * np.cos(2 * th)) ; l = sm(-.055, .055, r[:, 0]); w = np.zeros((len(r), len(BONES)))
+        z = r[:, 2]; dz = np.clip((hz + .06 - z) / .13, 0, 1); th_amt = g['hemThigh'] * dz * (.75 + .25 * np.cos(2 * th)) * (1 - g.get('stiff', 0) * back ** 2); l = sm(-.055, .055, r[:, 0]); w = np.zeros((len(r), len(BONES)))
         sp = np.clip((z - hz - .05) / .1, 0, .5); w[:, BI['thighL']] = th_amt * l; w[:, BI['thighR']] = th_amt * (1 - l); w[:, BI['pelvis']] = 1 - th_amt - sp; w[:, BI['spine']] = sp; ws[i:i + 1] = [w]
     m.w[lh] = .5 * m.w[lh] + .5 * ws[0]; extend(m, lh, rings, ws, 0)
     # --- collar
@@ -141,6 +141,8 @@ def jacket(c, b):
         s = np.sign(m.v[l][:, 0].mean()); ax = co.ad * V(s, 1, 1); wr = J['handL'] * V(s, 1, 1); P = m.v[l]; q = P - wr; al = q @ ax; rad = q - np.outer(al, ax); rl = np.linalg.norm(rad, axis=1); rd = rad / rl[:, None]; rg = []
         for a1, k1 in g['cuff']: rg.append(wr + ax * a1 + rd * (k1 if k1 > .02 else rl.mean() + k1))
         S = 'L' if s > 0 else 'R'; w = np.zeros(len(BONES)); w[BI['foreArmTwist' + S]] = 1; extend(m, l, rg, [w] * len(rg), 2)
+    if g.get('hull'): # loose cloth spans the hollow down the middle of the seat
+        zl = hz + g['hem'] - g['tail']; m.smooth(60, .5, np.exp(-(m.v[:, 0] / .075) ** 4) * sm(.03, .07, m.v[:, 1]) * sm(zl + .015, zl + .05, m.v[:, 2]) * (1 - sm(hz + .16, hz + .24, m.v[:, 2])))
     # weights: soften shoulder/waist, keep limb joints local
     m.smooth_w(3)
     return m
@@ -149,10 +151,11 @@ def tuck_under(tr, c, J):
     """trousers thinned where the jacket hides them, so they stay inside it in deep bends"""
     g = c['jacket']; h = J['thighL'][2] + g['hem'] - g['tail'] * (1 + np.clip(tr.v[:, 1] / .11, -1, 1)) / 2; tr.v = tr.v - tr.normals() * (g.get('under', .020) * sm(h + .004, h + .055, tr.v[:, 2]))[:, None]; tr.smooth(2, .5, sm(h, h + .05, tr.v[:, 2]))
 
-def share_weights(jk, tr, J, k, span=(.10, .01), soft=3):
-    """the skirt of the jacket rides on the trousers below it, so deep hip bends do not push the legs through"""
+def share_weights(jk, tr, J, k, span=(.10, .01), soft=3, stiff=0.):
+    """the skirt of the jacket rides on the trousers below it, so deep hip bends do not push the legs through;
+    `stiff` keeps the tail with the pelvis, so it covers the seat instead of folding under it"""
     from mathutils.kdtree import KDTree
-    t = subdiv(tr, 1); kd = KDTree(len(t.v)); [kd.insert(Vector(x), i) for i, x in enumerate(t.v)]; kd.balance(); hz = J['thighL'][2]; q = k * sm(hz + span[0], hz + span[1], jk.v[:, 2]) * (jk.w[:, ARM('L') + ARM('R')].sum(1) < .1); W = jk.w.copy()
+    t = subdiv(tr, 1); kd = KDTree(len(t.v)); [kd.insert(Vector(x), i) for i, x in enumerate(t.v)]; kd.balance(); hz = J['thighL'][2]; q = k * sm(hz + span[0], hz + span[1], jk.v[:, 2]) * (jk.w[:, ARM('L') + ARM('R')].sum(1) < .1) * (1 - stiff * sm(.0, .09, jk.v[:, 1])); W = jk.w.copy()
     for i in np.nonzero(q > 0)[0]:
         n = kd.find_n(Vector(jk.v[i]), 6); W[i] = np.mean([t.w[j] for _, j, _ in n], 0)
     jk.w = jk.w * (1 - q[:, None]) + W * q[:, None]; jk.smooth_w(soft, q)
