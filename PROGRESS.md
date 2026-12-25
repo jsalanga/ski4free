@@ -4,7 +4,7 @@
 | Part | State |
 |---|---|
 | Riders | Done and live (e6f9560): six riders, each on skis or snowboard, with three outfits |
-| Park City | Two mountains, `park-city` (5 runs) and `canyons` (6 runs). Routes from OpenStreetMap, ground from the USGS survey, ratings from the official 2025-26 trail map (`data-raw/parkcity/ratings.json`). The test rider finishes all 11 on both gears. 1440p Ultra on a quiet PC: 219 to 336 fps average, lowest 1% 112 (Cloud 9), measured before the last look changes. Two screenshot reviews and one code review done. Left: distant hills look soft next to the modelled forest, and coloured lines of neighbouring jumps can overlap. Not tested on a real phone. Three Canyons photo tiles came from the same 2021 NAIP photo on Microsoft's Planetary Computer (`tools/import/naip.mjs`), as the USGS server kept timing out |
+| Park City | Two mountains, `park-city` (5 runs) and `canyons` (6 runs). Routes from OpenStreetMap, ground from the USGS survey, ratings from the official 2025-26 trail map (`data-raw/parkcity/ratings.json`). The test rider finishes all 11 on both gears. 1440p Ultra on a quiet PC: 222 to 342 fps average, lowest 1% 116 (Cloud 9). Two screenshot reviews and one code review done. Left: distant hills look soft next to the modelled forest, and coloured lines of neighbouring jumps can overlap. Not tested on a real phone. Three Canyons photo tiles came from the same 2021 NAIP photo on Microsoft's Planetary Computer (`tools/import/naip.mjs`), as the USGS server kept timing out |
 | Racing | **Paused by the user.** Nothing on Cloudflare; `server/` and `src/net/` are tested but not used by the game |
 
 ## Plan 3 (started 24 Dec 2026)
