@@ -17,12 +17,12 @@ export const PARK_CITY: MountainDef = {
 export const CANYONS: MountainDef = {
   id: 'canyons', name: 'Canyons Village', region: 'Park City, Utah', summitFt: 9990, verticalFt: 3190, preset: 'powder', view: { course: 'crowning-glory', at: 0.06 }, order: ['docs-run', 'another-world', 'crowning-glory', 'apex-ridge', 'cloud-9', 'moraine'],
   defs: {
-    'docs-run': { name: "Doc's Run", tagline: 'Smooth, sunny and just steep enough to grin.', rating: 'more-difficult', conditions: 'Bluebird powder', preset: 'wasatch', medals: [6000, 20000, 50000], startSpeed: 7 },
-    'another-world': { name: 'Another World', tagline: 'Out on its own, with a new view around every bend.', rating: 'more-difficult', conditions: 'Light snow', preset: 'powder', medals: [8000, 27000, 67000], startSpeed: 7 },
-    'crowning-glory': { name: 'Crowning Glory', tagline: 'Upper, middle and lower, all in one go.', rating: 'more-difficult', conditions: 'Aspen gold', preset: 'aspen', medals: [8000, 27000, 67000], startSpeed: 7 },
-    'apex-ridge': { name: 'Apex Ridge', tagline: 'Ride the ridge, then swoop home down Willow Draw.', rating: 'more-difficult', ratingNote: 'Finishes on Willow Draw', conditions: 'High sun', preset: 'noon', medals: [9000, 31000, 78000], startSpeed: 7 },
-    'cloud-9': { name: 'Cloud 9', tagline: 'Three quarters of a mile that feels like falling.', rating: 'most-difficult', conditions: 'Evening light', preset: 'alpenglow', medals: [4000, 14000, 35000], startSpeed: 5 },
-    'moraine': { name: 'Moraine', tagline: 'Two black diamonds. Pick your line and mean it.', rating: 'expert', ratingNote: 'Experts Only on the trail map', conditions: 'Storm clearing', preset: 'storm', medals: [7000, 24000, 60000], startSpeed: 4 },
+    'docs-run': { name: "Doc's Run", tagline: 'Smooth, sunny and just steep enough to grin.', rating: 'more-difficult', conditions: 'Bluebird powder', preset: 'wasatch', medals: [7000, 22000, 57000], startSpeed: 7 },
+    'another-world': { name: 'Another World', tagline: 'Out on its own, with a new view around every bend.', rating: 'more-difficult', conditions: 'Light snow', preset: 'powder', medals: [9000, 31000, 80000], startSpeed: 7 },
+    'crowning-glory': { name: 'Crowning Glory', tagline: 'Upper, middle and lower, all in one go.', rating: 'more-difficult', conditions: 'Aspen gold', preset: 'aspen', medals: [6000, 19000, 49000], startSpeed: 7 },
+    'apex-ridge': { name: 'Apex Ridge', tagline: 'Ride the ridge, then swoop home down Willow Draw.', rating: 'more-difficult', ratingNote: 'Finishes on Willow Draw', conditions: 'High sun', preset: 'noon', medals: [11000, 37000, 95000], startSpeed: 7 },
+    'cloud-9': { name: 'Cloud 9', tagline: 'Three quarters of a mile that feels like falling.', rating: 'most-difficult', conditions: 'Evening light', preset: 'alpenglow', medals: [3000, 11000, 27000], startSpeed: 5 },
+    'moraine': { name: 'Moraine', tagline: 'Two black diamonds. Pick your line and mean it.', rating: 'expert', ratingNote: 'Experts Only on the trail map', conditions: 'Storm clearing', preset: 'storm', medals: [8000, 27000, 68000], startSpeed: 4 },
   },
 };
 export const PARK_CITY_LAYOUTS: Record<string, Section[]> = {
@@ -31,10 +31,10 @@ export const PARK_CITY_LAYOUTS: Record<string, Section[]> = {
   'parleys-park': [{ from: 55, seq: 'rol bend> kM log< kL kL<+kM> rol hip who |' }],
   'the-hoist': [{ from: 45, seq: 'down> hip kL lip step rol who kL<+kM> kM log< |' }],
   'cbs-run': [{ from: 40, seq: 'step long< lip kL hip who kM< down> |' }],
-  'docs-run': [{ from: 55, seq: 'kM who box> | kL<+kM> hip long< | rol kX |' }],
-  'another-world': [{ from: 55, seq: 'rol hip log> kM | kL who kink< | lip kL<+kM> bend> |' }],
-  'crowning-glory': [{ from: 55, seq: 'kL<+kM> hip duo> | rol kM long< | who kL box> |' }],
-  'apex-ridge': [{ from: 55, seq: 'lip kM log< | kL hip who | rol kL<+kM> long> |' }],
-  'cloud-9': [{ from: 40, seq: 'step kL hip< down> | lip kM log< |' }],
-  'moraine': [{ from: 40, seq: 'rock lip> kL log< | step hip kM who< down> |' }],
+  'docs-run': [{ from: 55, seq: 'long< rol kX hip who kM kL<+kM> box> kM |' }],
+  'another-world': [{ from: 55, seq: 'rol hip log> kM kL who kink< lip kL<+kM> bend> |' }],
+  'crowning-glory': [{ from: 55, seq: 'kL<+kM> kM long< box> kL rol rol duo> hip who |' }],
+  'apex-ridge': [{ from: 55, seq: 'kL<+kM> lip hip kL kM log< who long> rol rol |' }],
+  'cloud-9': [{ from: 40, seq: 'down> lip log< hip< kL kM who step |' }],
+  'moraine': [{ from: 40, seq: 'step lip> hip kM who< kL rock down> kS log< |' }],
 };
