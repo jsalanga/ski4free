@@ -5,7 +5,7 @@ import type { Section } from './layouts';
  * The jumps and rails are ours: the resort rebuilds its parks through the season. Most of them are on the runs it marks as freestyle.
  */
 export const SNOW_SUMMIT: MountainDef = {
-  id: 'snow-summit', name: 'Snow Summit', region: 'Big Bear Lake, California', summitFt: 8200, verticalFt: 1200, preset: 'lake', order: ['summit-run', 'miracle-mile', 'westridge', 'log-chute', 'the-wall'],
+  id: 'snow-summit', name: 'Snow Summit', region: 'Big Bear Lake, California', summitFt: 8200, verticalFt: 1200, preset: 'lake', view: { course: 'summit-run', at: 0.12 }, order: ['summit-run', 'miracle-mile', 'westridge', 'log-chute', 'the-wall'],
   defs: {
     'summit-run': { name: 'Summit Run', tagline: 'Top to bottom, with Big Bear Lake shining beyond the trees.', rating: 'easier', conditions: 'Lake morning', preset: 'lake', medals: [5000, 16000, 40000], startSpeed: 6 },
     'miracle-mile': { name: 'Miracle Mile', tagline: 'A mile of rolling blue corduroy between the pines.', rating: 'more-difficult', conditions: 'Fresh groomers', preset: 'pines', medals: [6000, 20000, 50000], startSpeed: 7 },
@@ -15,7 +15,7 @@ export const SNOW_SUMMIT: MountainDef = {
   },
 };
 export const BEAR_MOUNTAIN: MountainDef = {
-  id: 'bear-mountain', name: 'Bear Mountain', region: 'Big Bear Lake, California', summitFt: 8805, verticalFt: 1665, preset: 'socal', order: ['easy-street', 'park-run', 'exhibition', 'showtime', 'geronimo'],
+  id: 'bear-mountain', name: 'Bear Mountain', region: 'Big Bear Lake, California', summitFt: 8805, verticalFt: 1665, preset: 'socal', view: { course: 'geronimo', at: 0.05 }, order: ['easy-street', 'park-run', 'exhibition', 'showtime', 'geronimo'],
   defs: {
     'easy-street': { name: 'Easy Street', tagline: 'Wide, mellow and full of small things to play on.', rating: 'easier', ratingNote: 'Freestyle terrain on the trail map', conditions: 'Sunny side', preset: 'socal', medals: [3500, 11000, 28000], startSpeed: 6 },
     'park-run': { name: 'Park Run', tagline: 'Bear is a park with a mountain attached. Start here.', rating: 'more-difficult', ratingNote: 'The lower part is Easier', conditions: 'Park day', preset: 'lake', medals: [9000, 31000, 78000], startSpeed: 7 },

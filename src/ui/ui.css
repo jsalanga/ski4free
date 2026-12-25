@@ -64,6 +64,11 @@
 .fl .mtns{display:flex;flex-direction:column;gap:.7em;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px 4px 4px 0}
 .fl .mtns .mtn{flex-shrink:0;width:calc(100% - .5em)}
 .fl .mtns:has(.mtn+.mtn) .peak{display:none}
+.fl .mtns .mtn{padding:.7em 1.2em}
+.fl .mtns .mtn-name{font-size:1.8em}
+.fl .mtns .mtn-stats{margin-top:.35em;gap:1.1em;white-space:nowrap}
+.fl .mtns .mtn-stats span{flex-direction:row;align-items:baseline;gap:.35em}
+.fl .mtns .mtn-stats b{font-size:1.35em}
 .fl .oops:empty{display:none}
 .fl .oops{min-height:1.4em;color:var(--sun);font-weight:600}
 .fl .peak{width:9em;height:4.5em;margin-bottom:.4em}
@@ -331,12 +336,12 @@
   .fl .paused h2{font-size:2.4em}
   .fl .mountain header,.fl .rail header{flex-direction:row;align-items:center}
   .fl .mountain h2,.fl .rail h2{font-size:1.6em}
-  .fl .mtn{padding:.5em 1.1em}
+  .fl .mtns .mtn{padding:.35em 1.1em}
   .fl .mtns,.fl .modes{gap:.4em}
-  .fl .mtn-name{font-size:1.75em}
-  .fl .mtn-stats{margin-top:.25em;gap:.8em;font-size:.76em;white-space:nowrap}
+  .fl .mtns .mtn-name{font-size:1.45em}
+  .fl .mtns .mtn-stats{margin-top:.25em;gap:.8em;font-size:.76em;white-space:nowrap}
   .fl .mtn-stats span{flex-direction:row;align-items:baseline;gap:.3em}
-  .fl .mtn-stats b{font-size:1.25em}
+  .fl .mtns .mtn-stats b{font-size:1.25em}
   .fl .modes button{padding:.45em 1.2em .5em}
   .fl .modes b{font-size:1.6em}
   .fl .modes small{font-size:.95em;display:block;line-height:1.25}

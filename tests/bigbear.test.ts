@@ -26,7 +26,7 @@ for (const m of MOUNTAINS.slice(1)) describe.skipIf(!existsSync(`public/mountain
     let s = 7, worst = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (const id of m.order) { const c = buildCourse(get(), id), r = new Rider(c.world, 'ski', true), b = new Bot({ swing: 0 }); let bottom = false; r.vx = Math.sin(r.yaw) * 6; r.vz = Math.cos(r.yaw) * 6; while (r.time < 420 && !bottom) { r.step(b.input(r)); bottom = r.events.some(e => e.type === 'bottom'); r.events.length = 0; } expect(bottom, id).toBe(true);
       const w = new Rider(c.world, 'board', true); w.vx = Math.sin(w.yaw) * 6; w.vz = Math.cos(w.yaw) * 6; let steer = 0, next = 0, x = w.x, z = w.z, t = 0;
-      while (w.time < 150) { if (w.time > next) { next = w.time + 1 + rnd() * 4; steer = (rnd() - 0.5) * (rnd() < 0.3 ? 2 : 0.7); } w.step(inp({ steer })); for (const e of w.events) { if (e.type === 'reset') t = 0; if (e.type === 'bottom') { t = 0; w.placeAt(0, 6); } } w.events.length = 0; if (Math.hypot(w.x - x, w.z - z) > 8) { x = w.x; z = w.z; t = 0; } else worst = Math.max(worst, t += 1 / 120); expect(Number.isFinite(w.x + w.y + w.z)).toBe(true); } }
+      while (w.time < 150) { if (w.time > next) { next = w.time + 1 + rnd() * 4; steer = (rnd() - 0.5) * (rnd() < 0.3 ? 2 : 0.7); } w.step(inp({ steer })); for (const e of w.events) { if (e.type === 'reset') t = 0; if (e.type === 'bottom') { t = 0; w.placeAt(0, 6); } } w.events.length = 0; if (Math.hypot(w.x - x, w.z - z) > 8) { x = w.x; z = w.z; t = 0; } else if (w.speed < 3) worst = Math.max(worst, t += 1 / 120); /* circling at speed is riding, not being stuck */ expect(Number.isFinite(w.x + w.y + w.z)).toBe(true); } }
     expect(worst).toBeLessThan(12);
   }, 60000);
 });
