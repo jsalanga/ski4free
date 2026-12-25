@@ -58,13 +58,17 @@ def pick(*rules):
     return out
 
 class Design:
+    thin = ()                  # details too small to keep on the phone model
+    low = False
     """base for the newer outfits: named colour fields, so rules can say q('belt') instead of counting columns"""
     A, W = .006, .013          # depth and width of the folds
     def __init__(s, c, J): s.c, s.J = c, J; s.hz = J['thighL'][2]; s.zw = c['waist'] - .015; s.arm = .5
     def lay(s, *named):
         """(name, list of columns) pairs -> columns; a name is true where all its columns are negative"""
         s.ix, cs = {}, []
-        for n, k in named: s.ix[n] = list(range(len(cs), len(cs) + len(k))); cs += k
+        for n, k in named:
+            if s.low and n in s.thin: k = [0 * x + 1. for x in k]
+            s.ix[n] = list(range(len(cs), len(cs) + len(k))); cs += k
         return cols(cs)
     def q(s, S): return lambda n: neg(S, *s.ix[n])
     def hemz(s, c): j = s.c['jacket']; return c.z - (s.hz + j['hem'] - j['tail'] * (1 + np.clip(c.y / .11, -1, 1)) / 2)
@@ -77,6 +81,7 @@ only = lambda on, x: np.where(on, x, .06)      # keep a border off everything ou
 
 class Moss(Design):
     """long, heavy parka over broad shoulders"""
+    thin = ('waist', 'pk2', 'flap2', 'line')
     def jf(s, c, m, n):
         d = sleeve_folds(c, .0100, .017) + .8 * torso_folds(c, n, .0085, s.hz, s.zw, .023); fr = sm(0, .4, -n[:, 1]); z = c.z - s.zw - .004; d -= .008 * g(z, .013) * (1 - sm(.2, .5, c.arm)); d += .004 * sm(-.004, .004, s.yoke(c)); d -= .005 * g(c.sx, .007) * fr
         for p in s.pk(c): d += .007 * sm(.006, -.003, p) * fr
@@ -85,7 +90,7 @@ class Moss(Design):
     def pk(s, c): return [rect(c.x - .118, c.z - (s.hz - .055), .058, .062) + 9 * (c.arm > .3), rect(c.x - .095, c.z - (s.c['chest'] + .035), .040, .040) + 9 * (c.arm > .3)]
     def jfields(s, c, m, n):
         t = c.arm < .3; on = (n[:, 1] < .2) & t; z0, z1 = s.hz - .055, s.c['chest'] + .035; L = c.La
-        return s.lay(('yoke', [-s.yoke(c)]), ('zip', band(c.sx, .0075)), ('pk', strips(c.x - .118, c.z - z0, .058, .062, on)), ('flap', strips(c.x - .118, c.z - (z0 + .046), .062, .018, on)), ('pk2', strips(c.x - .095, c.z - z1, .040, .040, on)), ('flap2', strips(c.x - .095, c.z - (z1 + .030), .044, .013, on)), ('waist', band(only(t, c.z - s.zw - .004), .006)), ('hem', [only(t, s.hemz(c) - .034)]), ('cuff', [only(c.arm > .4, L - .030 - c.s)]))
+        return s.lay(('yoke', [-s.yoke(c)]), ('zip', band(c.sx, .0075)), ('pk', strips(c.x - .118, c.z - z0, .058, .062, on)), ('flap', strips(c.x - .118, c.z - (z0 + .046), .062, .018, on)), ('pk2', strips(c.x - .095, c.z - z1, .040, .040, on)), ('flap2', strips(c.x - .095, c.z - (z1 + .030), .044, .013, on)), ('waist', [only(t, x) for x in band(c.z - s.zw - .004, .006)]), ('hem', [only(t, s.hemz(c) - .034)]), ('cuff', [only(c.arm > .4, L - .030 - c.s)]))
     def jcol(s, S, p, n):
         q = s.q(S); fr = p[:, 1] < 0; return pick((q('zip') & fr & (p[:, 2] < s.c['neck'] + .06), 'trim'), (q('flap') | q('flap2'), 'main2'), (q('pk') | q('pk2'), 'main3'), (q('cuff'), 'main2'), (q('waist'), 'main2'), (q('hem'), 'main2'), (q('yoke'), 'main2'), (S[:, 0] < 9, 'main'))
     def tf(s, c, m, n): return leg_folds(c, .0085, .016, 1.2) * s.flat(m, 0)
@@ -97,6 +102,7 @@ class Moss(Design):
 
 class Rio(Design):
     """belted 80s one-piece with big chevrons"""
+    thin = ('b2', 'side2', 'cuff2')
     def v(s, c): return np.minimum(c.z - (s.c['chest'] + .030 + .62 * c.x), 9), c.s
     def jf(s, c, m, n): fr = sm(0, .4, -n[:, 1]); return (sleeve_folds(c, .0075, .012) + torso_folds(c, n, .0065, s.hz, s.zw, .015) - .004 * g(c.sx, .005) * fr) * s.flat(m, 1, 2) * (1 - .8 * np.clip(m.t[:, 0], 0, 1))
     def jfields(s, c, m, n):
@@ -111,11 +117,12 @@ class Rio(Design):
 
 class Sable(Design):
     """second-skin race suit: speed lines instead of folds"""
-    def ln(s, c): return (c.x - (.012 + .50 * np.clip(c.z - s.zw + .02, 0, 1))) * .90
+    thin = ('s2', 'a2', 'knee')
+    def ln(s, c): return (c.x - (.010 + .31 * np.clip(c.z - s.zw + .05, 0, 1))) * .955
     def jf(s, c, m, n): fr = sm(0, .4, -n[:, 1]); return (sleeve_folds(c, .0032, .008) + .7 * torso_folds(c, n, .0032, s.hz, s.zw, .012) - .003 * g(c.sx, .0045) * fr) * s.flat(m, 1, 2) * (1 - .8 * np.clip(m.t[:, 0], 0, 1))
     def jfields(s, c, m, n):
-        t = c.arm < .5; l = np.where(t, s.ln(c), .06); u = (c.ath - np.pi / 2) * .055; arm = only(~t & (np.abs(u) < .07), np.abs(u)); L = c.La
-        return s.lay(('s1', [only(t, -l), only(t, l - .036)]), ('s2', [only(t, .046 - l), only(t, l - .056)]), ('a1', [arm - .013]), ('a2', band(arm - .021, .003)), ('zip', band(c.sx, .0038)), ('cuff', [only(~t, L - .028 - c.s)]), ('side', [only(t, .112 - c.x)]))
+        t = c.arm < .5; l = np.where(t, s.ln(c), .06); u = (c.ath - np.pi / 2) * .055; arm = only(~t & (np.abs(u) < .07), np.abs(u)); L = c.La; end = s.J['upperArmL'][2] - .085 - .25 * (.14 - c.x)
+        return s.lay(('s1', [only(t, -l), only(t, l - .036), only(t, c.z - end)]), ('s2', [only(t, .046 - l), only(t, l - .056), only(t, c.z - end)]), ('a1', [arm - .013]), ('a2', band(arm - .021, .003)), ('zip', band(c.sx, .0038)), ('cuff', [only(~t, L - .028 - c.s)]))
     def jcol(s, S, p, n): q = s.q(S); return pick((q('zip') & (p[:, 1] < 0) & (p[:, 2] < s.c['neck'] + .06), 'trim'), (q('cuff'), 'silver'), (q('s1'), 'silver'), (q('s2'), 'trim'), (q('a1'), 'silver'), (q('a2'), 'trim'), (S[:, 0] < 9, 'main'))
     def tf(s, c, m, n): return leg_folds(c, .0030, .009, .5) * s.flat(m, 0)
     def tfields(s, c, m, n):
@@ -127,12 +134,13 @@ class Sable(Design):
 
 class Pip(Design):
     """hoodie three sizes too big"""
+    thin = ('edge', 'tab', 'flap')
     def jf(s, c, m, n):
         d = sleeve_folds(c, .0120, .018) + torso_folds(c, n, .0115, s.hz, s.zw, .024); fr = sm(0, .4, -n[:, 1]); L = c.La; u = np.clip(c.s - (L - .17), 0, None) * (c.arm > .5); d += .006 * np.sin(u / .034 * 2 * np.pi) * sm(0, .03, u) * sm(L, L - .02, c.s); d += .008 * sm(.006, -.003, s.pkt(c)) * fr; return d * s.flat(m, 1, 2) * (1 - .8 * np.clip(m.t[:, 0], 0, 1))
     def pkt(s, c): z = c.z - (s.hz + .035); return np.maximum(np.abs(z) - .062, c.x - .125 + .55 * np.clip(z + .01, 0, 1)) + 9 * (c.arm > .3)
     def jfields(s, c, m, n):
         t = c.arm < .3; fr = t & (n[:, 1] < .15); bk = t & (n[:, 1] > -.05); L = c.La; z = c.z - (s.hz + .035); zc = s.c['chest'] + .020; r = lambda x, y, R: only(bk, np.hypot(c.sx - x, c.z - zc - y) - R)
-        return s.lay(('hem', [only(t, s.hemz(c) - .046)]), ('cuff', [only(c.arm > .4, L - .048 - c.s)]), ('pkt', [only(fr, x) for x in (z - .062, -z - .062, c.x - .125 + .55 * np.clip(z + .01, 0, 1))]), ('edge', [only(fr, x) for x in (z - .062, -z - .062, c.x - .125 + .55 * np.clip(z + .01, 0, 1), .110 - c.x - .55 * np.clip(z + .01, 0, 1))]), ('moon', [r(0, 0, .086)]), ('bite', [r(.040, .030, .070)]), ('st1', band(only(c.arm > .5, c.s - .205), .014)), ('st2', band(only(c.arm > .5, c.s - .245), .014)))
+        return s.lay(('hem', [only(t, s.hemz(c) - .046)]), ('cuff', [only(c.arm > .4, L - .048 - c.s)]), ('pkt', [only(fr, x) for x in (z - .062, -z - .062, c.x - .125 + .55 * np.clip(z + .01, 0, 1))]), ('edge', [only(fr, x) for x in (z - .062, -z - .062, c.x - .125 + .55 * np.clip(z + .01, 0, 1), .110 - c.x - .55 * np.clip(z + .01, 0, 1))]), ('moon', [r(0, 0, .086)]), ('bite', [r(.040, .030, .070)]), ('st1', [only(c.arm > .5, x) for x in band(c.s - .205, .014)]), ('st2', [only(c.arm > .5, x) for x in band(c.s - .250, .014)]))
     def jcol(s, S, p, n): q = s.q(S); return pick((q('hem') | q('cuff'), 'main2'), (q('edge'), 'main2'), (q('pkt'), 'main3'), (q('moon') & ~q('bite'), 'trim'), (q('st1') | q('st2'), 'trim'), (S[:, 0] < 9, 'main'))
     def tpk(s, c): return rect((c.lth - np.pi / 2) * .10, c.lz - .255, .062, .075)
     def tf(s, c, m, n): return (leg_folds(c, .0105, .017, 1.6) + .009 * sm(.006, -.002, s.tpk(c))) * s.flat(m, 0)

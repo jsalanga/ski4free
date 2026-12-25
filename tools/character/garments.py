@@ -109,8 +109,14 @@ def jacket(c, b):
     def ringsm(r, it=3):
         for _ in range(it): r = .5 * r + .25 * (np.roll(r, 1) + np.roll(r, -1))
         return r
+    def hull(r):
+        """cloth hangs straight across hollows"""
+        p = dirs[:, :2] * r[:, None]; o = r.copy(); a, b = p[:, None], p[None]; e = b - a
+        for k, d in enumerate(dirs[:, :2]):
+            den = d[0] * e[..., 1] - d[1] * e[..., 0]; den = np.where(np.abs(den) < 1e-9, 1e-9, den); t = (a[..., 0] * e[..., 1] - a[..., 1] * e[..., 0]) / den; w = (a[..., 0] * d[1] - a[..., 1] * d[0]) / den; o[k] = max(o[k], np.where((w > 0) & (w < 1) & (t > 0), t, 0).max())
+        return o
     for i in range(1, nr + 1):
-        u = i / nr; z = zs + (zt - zs) * u; r = np.maximum(np.maximum(ray(z), ray(np.minimum(z + .03, zs))), prev * g['hemKeep']); r = np.maximum(ringsm(r), ray(z)); prev = r; rings.append(cx + dirs * (r + g['flare'] * u ** 2)[:, None] + np.outer(z, V(0, 0, 1)) - cx * V(0, 0, 1))
+        u = i / nr; z = zs + (zt - zs) * u; r = np.maximum(np.maximum(ray(z), ray(np.minimum(z + .03, zs))), prev * g['hemKeep']); r = np.maximum(ringsm(r), ray(z)); r = np.maximum(r, hull(r) * g.get('hull', 0)); prev = r; rings.append(cx + dirs * (r + g['flare'] * u ** 2)[:, None] + np.outer(z, V(0, 0, 1)) - cx * V(0, 0, 1))
         ws.append(None)
     R1 = rings[-1]
     if g.get('band'): # elastic hem band
@@ -139,13 +145,17 @@ def jacket(c, b):
     m.smooth_w(3)
     return m
 
-def share_weights(jk, tr, J, k):
+def tuck_under(tr, c, J):
+    """trousers thinned where the jacket hides them, so they stay inside it in deep bends"""
+    g = c['jacket']; h = J['thighL'][2] + g['hem'] - g['tail'] * (1 + np.clip(tr.v[:, 1] / .11, -1, 1)) / 2; tr.v = tr.v - tr.normals() * (g.get('under', .020) * sm(h + .004, h + .055, tr.v[:, 2]))[:, None]; tr.smooth(2, .5, sm(h, h + .05, tr.v[:, 2]))
+
+def share_weights(jk, tr, J, k, span=(.10, .01), soft=3):
     """the skirt of the jacket rides on the trousers below it, so deep hip bends do not push the legs through"""
     from mathutils.kdtree import KDTree
-    t = subdiv(tr, 1); kd = KDTree(len(t.v)); [kd.insert(Vector(x), i) for i, x in enumerate(t.v)]; kd.balance(); hz = J['thighL'][2]; q = k * sm(hz + .10, hz + .01, jk.v[:, 2]) * (jk.w[:, ARM('L') + ARM('R')].sum(1) < .1); W = jk.w.copy()
+    t = subdiv(tr, 1); kd = KDTree(len(t.v)); [kd.insert(Vector(x), i) for i, x in enumerate(t.v)]; kd.balance(); hz = J['thighL'][2]; q = k * sm(hz + span[0], hz + span[1], jk.v[:, 2]) * (jk.w[:, ARM('L') + ARM('R')].sum(1) < .1); W = jk.w.copy()
     for i in np.nonzero(q > 0)[0]:
         n = kd.find_n(Vector(jk.v[i]), 6); W[i] = np.mean([t.w[j] for _, j, _ in n], 0)
-    jk.w = jk.w * (1 - q[:, None]) + W * q[:, None]; jk.smooth_w(3, q)
+    jk.w = jk.w * (1 - q[:, None]) + W * q[:, None]; jk.smooth_w(soft, q)
 
 def trousers(c, b):
     J, g = b['J'], c['trousers']; T = tights(b); hz, kz, az = J['thighL'][2], J['shinL'][2], J['footL'][2]

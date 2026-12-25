@@ -10,11 +10,12 @@ LEGS = dict(ski=.8295, board=.7730)      # leg lengths the game's ski and board 
 
 def build(name, out):
     t0 = time.time(); c = CHARS[name]; b = base.build_base(c); J = b['J']; D = DESIGN[name](c, J); hi, lo = [], []
-    jk = garments.jacket(c, b); tr = garments.trousers(c, b); garments.share_weights(jk, tr, J, c['jacket']['share'])
+    jk = garments.jacket(c, b); tr = garments.trousers(c, b); garments.share_weights(jk, tr, J, c['jacket']['share'], c['jacket'].get('span', (.10, .01)), c['jacket'].get('soft', 3)); garments.tuck_under(tr, c, J)
     for lst, lv in ((hi, 1), (lo, 0)):
+        D.low = lst is lo
         p, H = garments.shell('jacket', jk, J, D.jf, D.jfields, D.jcol, lv, c['tris'][0 if lv else 2]); lst.append(p); JH = H
         p, H = garments.shell('trousers', tr, J, D.tf, D.tfields, D.tcol, lv, c['tris'][1 if lv else 3]); lst.append(p); TH = H
-    HD = head.add(c, b, D, JH, hi, lo); parts.add(c, b, D, JH, TH, hi, lo); slots, ways = palettes.table(name)
+    D.low = False; HD = head.add(c, b, D, JH, hi, lo); parts.add(c, b, D, JH, TH, hi, lo); slots, ways = palettes.table(name)
     R = geom.rest_frames(J, base.tails(), base.PARENT); os.makedirs(out, exist_ok=True)
     for lst, sfx in ((hi, ''), (lo, '-low')):
         path = os.path.join(out, name + sfx + '.glb'); st = geom.write_glb(path, name + sfx, lst, R, base.PARENT, slots); print(name + sfx, 'tris', sum(st.values()), st, 'bytes', os.path.getsize(path))

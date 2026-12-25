@@ -67,7 +67,7 @@ def skin(c, H, J, D, hi, lo):
     for lst, n in ((hi, 1100), (lo, 190)):
         q = decimate(L, n, keep=.15 + .85 * np.exp(-(L.v[:, 0] / .02) ** 2 - ((L.v[:, 2] - H.eye[2] + .04) / .035) ** 2) * (L.v[:, 1] < H.cy)); qn = nrm(nearest_normals(M(m.v, m.f), q.v) * .001 + nearN(m.v, N, q.v)); lst.append(Part('skin', q, normals=qn, colour='skin'))
     # neck, with an optional neck warmer round it
-    k = c['neck_']; nz = J['neck'][2]; top = H.chin + .045; zs = np.linspace(nz + .002, top, 9); az = np.linspace(0, 2 * np.pi, 20, endpoint=False); rows, ws = [], []; yb, yt = J['neck'][1] - .008, H.cy + .022
+    k = c['neck_']; nz = J['neck'][2]; top = H.chin + .045; zs = np.linspace(nz + .026, top, 9); az = np.linspace(0, 2 * np.pi, 20, endpoint=False); rows, ws = [], []; yb, yt = J['neck'][1] - .031, H.cy + .008
     for z in zs:
         u = (z - zs[0]) / (top - zs[0]); r = k['r'] * (1 + .04 * (1 - u) ** 2); g = k.get('warm') is not None and z < H.chin + k['warm']; r += .008 * (z < H.chin + k.get('warm', -9)) ; rows.append(np.stack([np.sin(az) * r, -np.cos(az) * r * 1.05 + yb + (yt - yb) * u, 0 * az + z], 1)); w = np.zeros(len(BI)); q = sm(.35, .95, u); w[BI['head']] = q; w[BI['chest']] = .55 * (1 - sm(0, .4, u)); w[BI['neck']] = 1 - w.sum(); ws.append(w)
     m = outward(loft(rows, w=ws), V(0, yb, (nz + top) / 2)); f = None if 'warm' not in k else (lambda mm, n: cols([mm.v[:, 2] - H.chin - k['warm'], mm.v[:, 2] - H.chin - k['warm'] + .006]))
@@ -163,7 +163,7 @@ def hair(c, H, J, D, JH, hi, lo):
         if k.get('fringe'):
             ms = [lock([at(H, a, e + .058, .004), at(H, a + b * .5, e + .040, .010), at(H, a + b, e + z, .004)], .0095, .004, V(np.sin(np.radians(a)), -np.cos(np.radians(a)), .2), 6) for a, b, z, _ in k['fringe']]; put(hi, lo, 'hair', join(ms), 60, 'hair')
     if st == 'bob':          # chin-length bob swinging out under the helmet
-        m = curtain(H, 58, 302, ramp((58, e + .030), (180, e + .000)), ramp((58, ch + .006), (80, ch - .014), (120, ch - .008), (180, ch + .004)), 14, .020, off=.009, bulge=.007, nv=8, per=5, flare=.022, keep=1.0, thick=.012, taper=.012, rmin=.078); f = lambda mm, n: cols([mm.v[:, 2] - (ch + .022) - .006 * np.sin(np.arctan2(mm.v[:, 0], mm.v[:, 1]) * 14)]); put(hi, lo, 'hair', m, 330, lambda S, p, n: pick((S[:, 0] < 0, 'hair2'), (S[:, 0] < 9, 'hair')), f)
+        m = curtain(H, 58, 302, ramp((58, e + .030), (180, e + .000)), ramp((58, ch - .002), (80, ch - .024), (120, ch - .020), (180, ch - .006)), 10, .036, off=.009, bulge=.010, nv=8, per=6, flare=.026, keep=1.0, thick=.012, taper=.012, rmin=.078); f = lambda mm, n: cols([mm.v[:, 2] - (ch + .012)]); put(hi, lo, 'hair', m, 330, lambda S, p, n: pick((S[:, 0] < 0, 'hair2'), (S[:, 0] < 9, 'hair')), f)
         ms = [lock([at(H, a, e + .060, .003), at(H, a + b * .4, e + .046, .011), at(H, a + b, e + z, .005)], w, .004, V(np.sin(np.radians(a)), -np.cos(np.radians(a)), .2), 7) for a, b, z, w in k['fringe']]; put(hi, lo, 'hair', join(ms), 90, 'hair')
     if st == 'curls':
         ms, cc = [], V(0, H.C[1] + .030, e + .024); R = k['R']; n = k.get('n', 110); gold = np.pi * (3 - 5 ** .5)
@@ -236,7 +236,9 @@ def beanie(c, H, D, hi, lo):
     n = k['ribs'] * 4
     for lst, m in ((hi, make(n, 11, .0016)), (lo, make(20, 4, 0.))): lst.append(Part('hat', m, fields=lambda mm, n: D.hatf(mm, H, n), colour=D.hatc))
     if k.get('pom'):
-        r = k['pom']; ct = D.hatTop + V(0, 0, r * .72); q = ball(ct, r, 18, 12); d = q.v - ct; i = np.arange(len(q.v)); q.v = ct + d * (1 + .13 * np.where((i // 18 + i % 18) % 2, 1, -1) * (np.abs(d[:, 2]) < r * .95) + .05 * (hash1(i) - .5))[:, None]; put(hi, lo, 'hat', q, 120, 'pom', N=nrm(nrm(d) * .6 + q.normals() * .4))
+        r = k['pom']; ct = D.hatTop + V(0, 0, r * .78); g_ = np.pi * (3 - 5 ** .5); ms = [ball(ct, r * .8, 12, 8)]
+        for i in range(34): z = 1 - 2 * (i + .5) / 34; w = np.sqrt(1 - z * z); ms.append(ball(ct + V(np.cos(i * g_) * w, np.sin(i * g_) * w, z) * r * (.74 + .10 * hash1(i)), r * .36, 7, 4))
+        q = voxel(join(ms), .0058); q.bone(head=1); put(hi, lo, 'hat', q, 90, 'pom', None, 620)
 
 def headband(c, H, D, hi, lo):
     k = c['headband']; e = H.eye[2]; edge = lambda az, q: e + np.interp(wrap(az), np.radians([0, 60, 110, 180]), k[q])
@@ -250,7 +252,7 @@ def goggles(c, H, D, hi, lo):
     def down(u, v, d):
         a = u * A; z = flat(u, v); bend = k['depth']; nx, ny = np.sin(a) * bend / hw, -np.cos(a); l = np.hypot(nx, ny); return np.stack([hw * np.sin(a) + nx / l * d, yF + bend * (1 - np.cos(a)) + ny / l * d + .06 * z, e + z], -1)
     def mid(az): return H.ph_at(az, zu - .012 * (1 - np.cos(az)))
-    def up(u, v, d): a = u * A * .98; pc = mid(a); ph = pc - flat(u, v) * .94 / Rm; return H.surf(a * (np.sin(pc) / np.sin(ph)) ** .75, ph, d * .9 + k['lift'])
+    def up(u, v, d): a = u * A * k.get('upWide', .88); pc = mid(a); ph = pc - flat(u, v) * .88 / Rm; return H.surf(a * (np.sin(pc) / np.sin(ph)) ** .75, ph, d * .9 + k['lift'])
     def ring(pt, s, d, na):
         t = np.linspace(0, 2 * np.pi, na, endpoint=False); f = lambda x: np.sign(x) * np.abs(x) ** (2 / n); u, v = f(np.cos(t)), f(np.sin(t)); ins = 1 - s
         if s < 1e-6: v = v * 0; u = np.round(u, 9)
@@ -259,7 +261,7 @@ def goggles(c, H, D, hi, lo):
         def make(na, low):
             fr = loft([ring(pt, *x, na) for x in (((1.0, -.030), (1.06, -.004), (1.04, .006), (.90, .0085), (.84, .003)) if low else ((.98, -.034), (1.05, -.014), (1.07, -.002), (1.055, .005), (.99, .0085), (.90, .0085), (.855, .006), (.85, .001)))]); outward(fr, ct); fr.bone(head=1)
             ls = loft([ring(pt, *x, na) for x in (((.87, .002), (.50, .011), (0., .0145)) if low else ((.87, .001), (.80, .0055), (.62, .0100), (.40, .0130), (.20, .0145), (0., .0150)))]); ls = weld(ls); outward(ls, ct); ls.bone(head=1); return fr, ls
-        f1, l1 = make(48, False); f0, l0 = make(18, True)
+        f1, l1 = make(40, False); f0, l0 = make(18, True)
         def lf(mm, nn, sfx=sfx):
             q = mm.copy() if hasattr(mm, 'copy') else mm
             if sfx: d = mm.v - H.C; ph = np.arccos(np.clip(d[:, 2] / np.linalg.norm(d, axis=1), -1, 1)); q = M(np.c_[mm.v[:, 0], mm.v[:, 1], e + (mid(np.zeros(len(ph))) - ph) * Rm], [])

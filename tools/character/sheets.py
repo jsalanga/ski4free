@@ -43,7 +43,7 @@ class Actor:
     def __init__(s, name, src, low=False):
         s.name = name; s.d = json.load(open(os.path.join(src, 'rig.json')))[name]; s.r = Rig(s.d); s.joints, parts = read_glb(os.path.join(src, name + ('-low' if low else '') + '.glb')); s.root = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(s.root); s.obs = []
         for p in parts:
-            o = s.mesh(p['mat'], p['v'], p['t'], cel.cel_material(name + p['mat'], gloss=p['mat'] == 'helmet')); k = None if p['mat'] in NOLINE else s.mesh(p['mat'] + '_ink', p['v'], p['t'][:, ::-1], ink()); s.obs.append((p, half_weights(s.joints, p), o, k))
+            o = s.mesh(p['mat'], p['v'], p['t'], cel.cel_material(name + p['mat'], gloss=False)); k = None if p['mat'] in NOLINE else s.mesh(p['mat'] + '_ink', p['v'], p['t'][:, ::-1], ink()); s.obs.append((p, half_weights(s.joints, p), o, k))
         s.way(0); s.show()
     def mesh(s, n, v, t, mat):
         me = bpy.data.meshes.new(n); me.from_pydata((v @ C3).tolist(), [], t.tolist()); me.polygons.foreach_set('use_smooth', np.ones(len(t), bool)); me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); me.materials.append(mat); o = bpy.data.objects.new(n, me); bpy.context.scene.collection.objects.link(o); o.parent = s.root; return o
@@ -74,14 +74,14 @@ def stand(r, name):
     p = poses.rest_pose(r); H = r.H; pv = V(*p['pelvis']); w, hy = H['upperArmL'][0], H['upperArmL'][1]; L = r.L['upperArm'] + r.L['foreArm']
     hip = lambda k: dict(at=(k * (H['thighL'][0] + .095), pv[1] + .06, .055), pole=(1, .05, -.55), palm=(-k, .1, -.35), axis=(-k * .35, -.45, .7))
     hang = lambda k: dict(at=(k * (w + .10), hy - L * .955, .06), pole=(.35, 0, -1), palm=(-k, -.1, -.2), axis=(k * .04, -1, .16))
-    pocket = lambda k: dict(at=(k * .105, H['pelvis'][1] + .06, .185), pole=(1, -.2, -.5), palm=(-k * .2, .1, -1), axis=(-k, -.25, .1))
+    pocket = lambda k: dict(at=(k * .135, H['pelvis'][1] + .035, .125), pole=(1, -.1, -.6), palm=(-k * .3, .1, -1), axis=(-k, -.45, .25))
     p['handL'], p['handR'] = hang(1), hang(-1); p['footL'] = dict(p['footL'], at=tuple(V(*p['footL']['at']) + V(.02, 0, .03)), rot=(14, 0, 0)); p['footR'] = dict(p['footR'], rot=(-10, 0, 0))
-    if name == 'kit': p.update(handR=hip(-1), chest=(4, -2, 2), head=(6, 0, -3))
-    if name == 'juno': p.update(pelvis=(-.02, pv[1] - .008, 0), rot=(0, 0, 3), chest=(0, -1, -5), head=(4, 2, 5), handL=hip(1))
-    if name == 'moss': p.update(handL=dict(at=(w + .20, hy + .13, .20), pole=(.6, -1, -.2), palm=(-.1, .05, 1), axis=(.12, 1, .05)), head=(6, 0, 4), chest=(0, -3, -2))
-    if name == 'rio': p.update(handR=dict(at=(-w - .15, hy + .26, .12), pole=(.9, -.6, -.2), palm=(.5, 0, .8), axis=(.0, 1, .1)), handL=hip(1), pelvis=(.025, pv[1] - .010, 0), rot=(0, 0, -4), chest=(0, -3, 7), head=(4, -2, -6))
-    if name == 'sable': p.update(handR=hip(-1), pelvis=(-.025, pv[1] - .008, 0), rot=(0, 0, 4), chest=(-6, -2, -5), head=(10, 0, 0))
-    if name == 'pip': p.update(handL=pocket(1), handR=pocket(-1), chest=(0, 4, 0), head=(5, 0, 7))
+    if name == 'kit': p.update(handR=hip(-1), chest=(4, -2, 2), head=(-14, 0, -3))
+    if name == 'juno': p.update(pelvis=(-.02, pv[1] - .008, 0), rot=(0, 0, 3), chest=(0, -1, -5), head=(-16, 2, 5), handL=hip(1))
+    if name == 'moss': p.update(handL=dict(at=(-.13, hy - .20, .27), pole=(.7, -.6, .4), palm=(0, 0, -1), axis=(-1, .12, .05)), handR=dict(at=(.13, hy - .30, .25), pole=(.7, -.6, .4), palm=(0, 0, -1), axis=(1, .12, .05)), head=(-14, 0, 3), chest=(0, -3, 0))
+    if name == 'rio': p.update(handR=hip(-1), handL=hip(1), pelvis=(.025, pv[1] - .010, 0), rot=(0, 0, -4), chest=(0, -3, 7), head=(-16, -2, -6))
+    if name == 'sable': p.update(handR=hip(-1), pelvis=(-.025, pv[1] - .008, 0), rot=(0, 0, 4), chest=(-6, -2, -5), head=(-10, 0, 0))
+    if name == 'pip': p.update(handL=pocket(1), handR=pocket(-1), chest=(0, 4, 0), head=(-15, 0, 7))
     return p
 
 def text(s, at, size, align='CENTER'):
@@ -104,7 +104,7 @@ def main(args):
         only(up=False); standing(180); T = tags(); ortho(cam, (0, .93, 0), max(w, 2.52), 10); rows = [shot(tmp, R(400 * w, 1008))]; drop(T); W = rows[0].shape[1]
         # the size a rider has on screen in the game (about 150 px tall) and as a friend further down (about 60 px)
         for m in names: A[m].pose(poses.fit(A[m].r, poses.skier_poses(A[m].r)['Relaxed carve'], 'ski'))
-        for px in (150, 60): k = px / 1.8; rr = (min(W, int(k * w) // 2 * 2), int(k * 2.1) // 2 * 2); ortho(cam, (0, .86, 0), max(w, 2.1), 12); t = shot(tmp, rr); P = np.empty((rr[1] + 24, W, 4), 'f4'); P[:] = t[0, 0]; x = (W - rr[0]) // 2; P[12:12 + rr[1], x:x + rr[0]] = t; rows.append(P)
+        for px in (150, 60): k = px / 1.8; w1 = w + .5; rr = (min(W, int(k * w1) // 2 * 2), int(k * 2.1) // 2 * 2); ortho(cam, (0, .86, 0), w1, 12); t = shot(tmp, rr); P = np.empty((rr[1] + 24, W, 4), 'f4'); P[:] = t[0, 0]; x = (W - rr[0]) // 2; P[12:12 + rr[1], x:x + rr[0]] = t; rows.append(P)
         sheet([np.concatenate(rows, 0)], 1, out('lineup-back')); only()
     if 'colours' in args:
         T = []; standing(28)
@@ -116,9 +116,9 @@ def main(args):
     if 'faces' in args:
         T = []; k = 480
         for m in names:
-            a = A[m]; a.pose(dict(poses.rest_pose(a.r), chest=(0, 0, 0), head=(0, 0, 0))); ey = a.d['eyeHeight'] - .012
-            for up, yaw in ((True, 0), (True, 32), (True, 90), (False, 32)): only(m, up=up); a.place(0, 0, yaw); t = [text(m.capitalize(), (-.255, ey - .25, .5), .036, 'LEFT')] if yaw == 0 else []; ortho(cam, (0, ey - .005, 0), .54, 1.); T.append(shot(tmp, R(k, k))); drop(t)
-        sheet(T, 4 if n < 3 else 8, out('faces')); only()
+            a = A[m]; a.pose(dict(poses.rest_pose(a.r), chest=(0, 0, 0), head=(0, 0, 0))); ey = a.d['eyeHeight'] + .012
+            for up, yaw in ((True, 0), (True, 35), (True, 115), (False, 35)) if 'side' in args else ((True, 0), (True, 35), (False, 35)): only(m, up=up); a.place(0, 0, yaw); t = [text(m.capitalize(), (-.255, ey + .238, .5), .036, 'LEFT')] if yaw == 0 else []; ortho(cam, (0, ey - .005, 0), .55, 1.); T.append(shot(tmp, R(k, k))); drop(t)
+        c = len(T) // n; sheet(T, c if n < 3 else 2 * c, out('faces')); only()
     if 'turn' in args:
         for m in names:
             a = A[m]; only(m); a.pose(stand(a.r, m) if 'stand' in args else poses.rest_pose(a.r)); T = []
