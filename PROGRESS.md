@@ -1,5 +1,19 @@
 # Progress
 
+## Plan 5 (started 28 Dec 2026)
+| Phase | State |
+|---|---|
+| 1 Painted sky everywhere | In progress (Broadway is done and live) |
+| 2 Broadway at full quality | Not started. The user looks at pictures after this one |
+| 3 Light and shadow | Not started |
+| 4 Fog and weather | Not started |
+| 5 Snow | Not started |
+| 6 Trees, rocks, peaks | Not started |
+| 7 Lifts, gates, lodges | Not started |
+| 8 Rider and yeti materials | Not started |
+| 9 Snow Valley | Terrain and routes in progress |
+| 10 Finish | Not started |
+
 ## Plan 4 (started 24 Dec 2026)
 | Part | State |
 |---|---|
