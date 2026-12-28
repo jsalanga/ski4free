@@ -5,7 +5,7 @@ import { LOOK, lit, sunHigh } from './real';
 import { N } from './tsl';
 const { attribute, varying, positionWorld, normalWorld, cameraPosition, vec2, vec3, float, mix, smoothstep, normalize, cross, dot, max, texture, dFdx, dFdy, faceDirection, uniformArray, int, fract, sin, floor, step, screenCoordinate, If, Discard, Fn, sign } = N;
 
-export interface ArtModel { lods: THREE.BufferGeometry[]; radius: number; mid: THREE.Vector3 }
+export interface ArtModel { lods: THREE.BufferGeometry[]; radius: number; mid: THREE.Vector3; /** Repeating pieces of rails and boxes: middle, end and leg. */ parts?: Record<string, ArtModel> }
 interface MatRow { index: number; layer: number; tile: number; metalness: number }
 const models: Record<string, Promise<ArtModel>> = {}; let sheets: { a: THREE.DataArrayTexture; n: THREE.DataArrayTexture; rows: MatRow[] } | null = null;
 
@@ -14,9 +14,10 @@ export function readModel(buf: ArrayBuffer): ArtModel {
   const v = new DataView(buf), len = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, len))), at0 = 28 + len, box = new THREE.Box3(), size: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
   const read = (i: number): Float32Array => { const a = j.accessors[i], b = j.bufferViews[a.bufferView], w = size[a.type], bytes = a.componentType === 5126 ? 4 : a.componentType === 5123 || a.componentType === 5122 ? 2 : a.componentType === 5125 ? 4 : 1, st = b.byteStride ?? w * bytes, o = at0 + (b.byteOffset ?? 0) + (a.byteOffset ?? 0), out = new Float32Array(a.count * w);
     for (let q = 0; q < a.count; q++) for (let k = 0; k < w; k++) { const p = o + q * st + k * bytes, x = a.componentType === 5126 ? v.getFloat32(p, true) : a.componentType === 5125 ? v.getUint32(p, true) : a.componentType === 5123 ? v.getUint16(p, true) : a.componentType === 5122 ? v.getInt16(p, true) : a.componentType === 5120 ? v.getInt8(p) : v.getUint8(p); out[q * w + k] = a.normalized ? Math.max(-1, x / ({ 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 } as Record<number, number>)[a.componentType]) : x; } return out; };
-  const lods = j.nodes.filter((n: any) => n.mesh !== undefined).sort((a: any, b: any) => a.name < b.name ? -1 : 1).map((n: any) => { const p = j.meshes[n.mesh].primitives[0], A = p.attributes, g = new THREE.BufferGeometry(), uv = read(A.TEXCOORD_0), m = read(A._MAT), u = new Float32Array(m.length * 3); for (let i = 0; i < m.length; i++) { u[i * 3] = uv[i * 2]; u[i * 3 + 1] = uv[i * 2 + 1]; u[i * 3 + 2] = m[i]; }
+  const nodes = j.nodes.filter((n: any) => n.mesh !== undefined).sort((a: any, b: any) => a.name < b.name ? -1 : 1), lods: THREE.BufferGeometry[] = nodes.map((n: any) => { const p = j.meshes[n.mesh].primitives[0], A = p.attributes, g = new THREE.BufferGeometry(), uv = read(A.TEXCOORD_0), m = read(A._MAT), u = new Float32Array(m.length * 3); for (let i = 0; i < m.length; i++) { u[i * 3] = uv[i * 2]; u[i * 3 + 1] = uv[i * 2 + 1]; u[i * 3 + 2] = m[i]; }
     g.setAttribute('position', new THREE.BufferAttribute(read(A.POSITION), 3)); g.setAttribute('normal', new THREE.BufferAttribute(read(A.NORMAL), 3)); g.setAttribute('uvm', new THREE.BufferAttribute(u, 3)); g.setAttribute('tint', new THREE.BufferAttribute(read(A.COLOR_0), 4)); const ix = read(p.indices); g.setIndex(new THREE.BufferAttribute(m.length > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1)); g.computeBoundingBox(); box.union(g.boundingBox!); return g; });
-  const s = box.getBoundingSphere(new THREE.Sphere()); return { lods, radius: s.radius, mid: s.center };
+  const s = box.getBoundingSphere(new THREE.Sphere()); const parts: Record<string, ArtModel> = {}; nodes.forEach((n: any, i: number) => { const [k, l] = n.name.split('.'); if (!l) return; const q = parts[k] ??= { lods: [], radius: 0, mid: new THREE.Vector3() }; q.lods.push(lods[i]); const b = lods[i].boundingSphere ?? (lods[i].computeBoundingSphere(), lods[i].boundingSphere!); if (b.radius > q.radius) { q.radius = b.radius; q.mid.copy(b.center); } });
+  return { lods, radius: s.radius, mid: s.center, parts };
 }
 export const model = (name: string): Promise<ArtModel> => models[name] ??= fetch(`./art/${name}.glb`).then(r => { if (!r.ok) throw new Error(`${name} ${r.status}`); return r.arrayBuffer(); }).then(readModel);
 
@@ -55,12 +56,12 @@ export function artMaterial(sun: any, shadowNode: any, key = 'main'): THREE.Mate
 /** Many copies of one model. Each frame, the ones in view are handed to the right level of detail. */
 export class Crowd {
   readonly group = new THREE.Group(); private meshes: THREE.InstancedMesh[]; private n: number[]; private ball = new THREE.Sphere(); static fr = new THREE.Frustum(); static eye = new THREE.Vector3(); private static m = new THREE.Matrix4();
-  constructor(readonly art: ArtModel, mat: THREE.Material, max: number, readonly far: [number, number, number], shadow = true) {
+  constructor(readonly art: ArtModel, mat: THREE.Material, readonly max: number, readonly far: [number, number, number], shadow = true) {
     this.meshes = art.lods.map((g, l) => { const m = new THREE.InstancedMesh(g, mat, Math.max(1, max)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow && l < 2; m.count = 0; this.group.add(m); return m; }); this.n = art.lods.map(() => 0);
   }
   static look(cam: THREE.PerspectiveCamera) { Crowd.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); Crowd.fr.setFromProjectionMatrix(Crowd.m, cam.coordinateSystem); Crowd.eye.copy(cam.position); }
   begin() { this.n.fill(0); }
-  add(m: THREE.Matrix4) { const c = this.ball.center.copy(this.art.mid).applyMatrix4(m), d = c.distanceTo(Crowd.eye); if (d > this.far[2]) return; this.ball.radius = this.art.radius; if (d > 90 && !Crowd.fr.intersectsSphere(this.ball)) return; const l = Math.min(d < this.far[0] ? 0 : d < this.far[1] ? 1 : 2, this.meshes.length - 1); m.toArray(this.meshes[l].instanceMatrix.array as Float32Array, this.n[l]++ * 16); }
+  add(m: THREE.Matrix4) { const c = this.ball.center.copy(this.art.mid).applyMatrix4(m), d = c.distanceTo(Crowd.eye); if (d > this.far[2]) return; this.ball.radius = this.art.radius * m.getMaxScaleOnAxis(); if (d > 90 && !Crowd.fr.intersectsSphere(this.ball)) return; const l = Math.min(d < this.far[0] ? 0 : d < this.far[1] ? 1 : 2, this.meshes.length - 1); if (this.n[l] >= this.max) return; m.toArray(this.meshes[l].instanceMatrix.array as Float32Array, this.n[l]++ * 16); }
   end() { this.meshes.forEach((m, l) => { m.count = this.n[l]; m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; } }); }
   /** Behind the loading screen: one copy of each level, so its shader is ready. */
   warm() { for (const m of this.meshes) { m.count = 1; m.visible = true; } }

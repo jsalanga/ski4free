@@ -23,7 +23,7 @@ export async function loadPics(): Promise<void> {
 export const SHADE = {
   tex: null as THREE.DataTexture | null, on: N.uniform(0), blank: null as THREE.DataTexture | null,
   node: null as any,
-  at(xz: any): any { this.node ??= texture(this.own()); return mix(vec4(-1e4, -1e4, -1e4, 0), this.node.sample(xz.div(4).add(512.5).div(1024)), this.on); },
+  at(xz: any): any { this.node ??= texture(this.own()); return mix(vec4(-1e4, -1e4, -1e4, 0), this.node.sample(xz.div(4).add(512.5).div(1024)), this.on.mul(step(max(abs(xz.x), abs(xz.y)), 2040))); },
   own(): THREE.DataTexture { if (!this.tex) { const t = this.tex = new THREE.DataTexture(new Uint16Array(1024 * 1024 * 4) as any, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; } return this.tex; },
 };
 const lum = (c: any) => dot(c, vec3(0.2126, 0.7152, 0.0722));

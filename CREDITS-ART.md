@@ -18,6 +18,8 @@ The tiling textures are built from the CC0 (public domain) sources below, or gen
 | fabric | https://ambientcg.com/a/Fabric030 | ambientCG | CC0 1.0 |
 | brushed steel | https://ambientcg.com/a/Metal009 | ambientCG | CC0 1.0 |
 | snow | https://ambientcg.com/a/Snow006 | ambientCG | CC0 1.0 |
+| ground snow (`snow-n.webp`) | https://ambientcg.com/a/Snow010A | ambientCG | CC0 1.0 |
+| ground snow (`snow-n.webp`) | https://ambientcg.com/a/Snow008A | ambientCG | CC0 1.0 |
 
 Generated, no source: paint, galvanised, flat, wood-end, aspen bark, and all twigs, needles and snow in the tree atlas.
 

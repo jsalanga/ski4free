@@ -226,7 +226,7 @@ export const createUI: CreateUI = (root, host) => {
       <p>Land lined up with the slope to keep your speed. Chain tricks to build a combo. A crash breaks it.</p>
       <p>In Classic Ski Free, gates, jumps and rails speed you up. That is the way to lose the yeti.</p>`];
     if (s === 'settings') return ['Settings', `
-      <fieldset><legend>Graphics quality</legend>${seg('quality', [['auto', 'Auto'], ['ultra', 'Ultra'], ['medium', 'Medium'], ['mobile', 'Mobile']])}<p class="hint">Changing quality reloads the game.</p></fieldset>
+      <fieldset><legend>Graphics quality</legend>${seg('quality', [['auto', 'Auto'], ...((navigator as any).gpu && !matchMedia('(pointer: coarse)').matches ? [['cinematic', 'Cinematic']] as [string, string][] : []), ['ultra', 'Ultra'], ['medium', 'Medium'], ['mobile', 'Mobile']])}<p class="hint">Changing quality reloads the game. Cinematic is the most realistic look and needs a strong graphics card.</p></fieldset>
       ${slider('music', 'Music')}${slider('sfx', 'Sound effects')}${toggle('muted', 'Mute all sound')}
       <fieldset><legend>Speed units</legend>${seg('units', [['mph', 'mph'], ['kmh', 'km/h']])}</fieldset>
       ${toggle('reduceMotion', 'Reduce motion')}`];

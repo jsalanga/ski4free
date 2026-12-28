@@ -26,19 +26,19 @@ def shade(R, y0=0., cx=lambda y: 0 * y, cz=lambda y: 0 * y, up=.42, k=.34, own=.
     return f
 def fir(sd, Rb, top=.8, n0=26, sweep=0., gappy=0.):
     def build():
-        g = G(); seed(sd); lv = kit.LV; R = lambda y: Rb * np.clip(1 - y, 0, 1) ** top * (.96 + .06 * np.sin(y * 31 + sd)) + .012; nf = shade(R); stem(g, [(0, -.05, 0), (0, .02, 0), (.002, .4, .002), (0, .975, 0)], [.0215, .016, .0105, .0015], lod(9, 5), 'bark-fir', .7)
+        g = G(); seed(sd); lv = kit.LV; R = lambda y: Rb * np.clip(1 - y, 0, 1) ** top * (.96 + .06 * np.sin(y * 31 + sd)) + .020 * np.clip((1.02 - y) / .1, .3, 1); nf = shade(R); stem(g, [(0, -.05, 0), (0, .02, 0), (.002, .4, .002), (0, .975, 0)], [.0215, .016, .0088, .001], lod(9, 5), 'bark-fir', .7)
         # Dark heart, so the crown is never see-through
-        m = lod(9, 6); x0, y0, x1, y1 = C['fill']; ys = np.linspace(.10, .90, lod(6, 3)); q = [];
+        m = lod(9, 6); x0, y0, x1, y1 = C['fill']; ys = np.linspace(.10, .74, lod(6, 3)); q = [];
         for j, y in enumerate(ys): q.append([(math.sin(a) * R(y) * .27 * (1 + .3 * math.sin(a * 3 + j * 2)), y, math.cos(a) * R(y) * .27 * (1 + .3 * math.sin(a * 3 + j * 2))) for a in np.linspace(0, 2 * np.pi, m + 1)])
         v = np.array(q).reshape(-1, 3); uv = np.array([(x0 + (x1 - x0) * (.03 + .94 * abs(1 - 2 * i / m)), y1 - (y1 - y0) * (.02 + .96 * j / (len(ys) - 1))) for j in range(len(ys)) for i in range(m + 1)]); t = [(a, a + 1, a + m + 2) for j in range(len(ys) - 1) for a in range(j * (m + 1), j * (m + 1) + m)] + [(a, a + m + 2, a + m + 1) for j in range(len(ys) - 1) for a in range(j * (m + 1), j * (m + 1) + m)]; nn = nrm(v * [1, 0, 1] + V(0, .01, 0)); g.raw(v, nn, uv, t, LEAF, (.42,) * 3, .3)
         lev = lod(n0, 13); y = .055; k = 0; rr = np.random.default_rng(sd)
         for i in range(lev):
-            f = i / (lev - 1); y = .06 + .885 * (1 - (1 - f) ** 1.12); cnt = int(round(lod(np.interp(f, [0, .6, 1], [17, 14, 8]), np.interp(f, [0, .6, 1], [13, 10, 6])))); a0 = rr.random() * 6.28
+            f = i / (lev - 1); y = .06 + .885 * (1 - (1 - f) ** 1.12); cnt = int(round(lod(np.interp(f, [0, .6, .85, 1], [16, 13, 11, 9]), np.interp(f, [0, .6, 1], [12, 10, 8])))); a0 = rr.random() * 6.28
             for j in range(cnt):
                 a = a0 + (j + rr.uniform(-.28, .28)) / cnt * 6.2832; yy = y + rr.uniform(-.022, .022) * lod(1, 1.2); L = R(yy) * (rr.uniform(.86, 1.18) if j % 3 else rr.uniform(.5, .85)) * lod(1, 1.13)
                 if rr.random() < gappy: L *= .6
-                el = math.radians(np.interp(yy, [0, .35, .8, 1], [-30, -20, 0, 40]) + rr.uniform(-12, 10)); d = V(math.sin(a) * math.cos(el), math.sin(el), math.cos(a) * math.cos(el)); b = V(math.sin(a), 0, math.cos(a)) * .006 + V(0, yy, 0); dr = np.interp(yy, [0, .7, 1], [.34, .26, .06]) * rr.uniform(.6, 1.4); c = 'ab'[rr.integers(2)]; w = max(L * rr.uniform(.68, .92) * lod(1, 1.4), .034); L *= 1.06; ti = rr.uniform(.82, 1.)
-                card(g, 'fir-top-' + c, b, d, (0, 1, 0), L, w, lod(2, 1), .42, dr, nf=nf, sh=(1, .84), span=.86, tint=ti); card(g, 'fir-side-' + c, b, d, (0, 1, 0), L, max(L * .62, .04) * lod(1, 1.25), lod(2, 1), 0, dr, True, nf, (.62, 1), .74, ti, mid=False)
+                el = math.radians(np.interp(yy, [0, .35, .8, 1], [-30, -20, 0, 40]) + rr.uniform(-12, 10)); d = V(math.sin(a) * math.cos(el), math.sin(el), math.cos(a) * math.cos(el)); b = V(math.sin(a), 0, math.cos(a)) * .006 + V(0, yy, 0); dr = np.interp(yy, [0, .7, 1], [.34, .26, .06]) * rr.uniform(.6, 1.4); c = 'ab'[rr.integers(2)]; w = max(L * rr.uniform(.68, .92) * lod(1, 1.4), .052); L *= 1.06; ti = rr.uniform(.82, 1.)
+                card(g, 'fir-top-' + c, b, d, (0, 1, 0), L, w, lod(2, 1), .42, dr, nf=nf, sh=(1, .84), span=.86, tint=ti); card(g, 'fir-side-' + c, b, d, (0, 1, 0), L, max(L * .62, .056) * lod(1, 1.25), lod(2, 1), 0, dr, True, nf, (.62, 1), .74, ti, mid=False)
         for r in (0, 90): card(g, 'fir-side-a', (0, .885, 0), (0, 1, 0), rotm('y', r) @ V(1, 0, 0), .118, .05, 1, side=True, nf=nf, span=.8, mid=False)
         return g
     return build

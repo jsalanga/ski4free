@@ -53,10 +53,12 @@ export class Cinema {
       const j = this.grain(3), T = float(1).toVar(), L = vec3(0).toVar(), t0 = float(0).toVar();
       Loop(S, ({ i }: any) => {
         const f = float(i).add(j).div(S), t1 = f.mul(f).mul(end), dt = float(i).add(1).div(S).mul(float(i).add(1).div(S)).sub(float(i).div(S).mul(float(i).div(S))).mul(end), p = this.cam.add(dir.mul(t1)).toVar(); void t0;
-        const s = SHADE.at(p.xz).toVar(), up = p.y.sub(s.x), n = noise(p.xz.mul(0.0031).add(vec2(env.time.mul(env.wind.mul(0.004).add(0.0012)), p.y.mul(0.0042)))).z, n2 = noise(p.xz.mul(0.017).add(vec2(env.time.mul(env.wind.mul(0.02).add(0.004)), p.y.mul(0.02)))).z;
+        // Nothing is known past the edge of the detailed map: plain sunlit air there
+        const s = SHADE.at(p.xz).toVar(), out = smoothstep(1750, 2000, max(abs(p.x), abs(p.z))).toVar(), up = p.y.sub(s.x).add(out.mul(400)), n = noise(p.xz.mul(0.0031).add(vec2(env.time.mul(env.wind.mul(0.004).add(0.0012)), p.y.mul(0.0042)))).z, n2 = noise(p.xz.mul(0.017).add(vec2(env.time.mul(env.wind.mul(0.02).add(0.004)), p.y.mul(0.02)))).z;
         const wisp = smoothstep(0.4, 0.68, n.mul(0.72).add(n2.mul(0.28))), low = exp(max(p.y.sub(env.valleyY), 0).mul(-0.006)), ground = exp(max(up, 0).div(-14)), den = env.air.mul(float(0.00008).add(low.mul(env.valley.mul(0.8).add(0.2)).mul(0.0008).mul(wisp.mul(1.1).add(0.25))).add(ground.mul(env.mist).mul(0.0052).mul(wisp.add(0.1)))).toVar();
         // Lit only above the shadow that the ridge or the trees throw
-        const vis = smoothstep(-1.5, 3, p.y.sub(max(s.y, s.z))), a = float(1).sub(exp(den.mul(dt).negate()));
+        // Single trees only matter close by: far off, their thin shadows would show as streaks
+        const wide = t1.mul(0.03).add(3), vis = smoothstep(wide.negate().mul(0.5), wide, p.y.sub(s.y)).mul(mix(smoothstep(-1.5, 3, p.y.sub(s.z)), 0.85, smoothstep(120, 330, t1))).max(out), a = float(1).sub(exp(den.mul(dt).negate()));
         L.addAssign(sun.mul(vis).add(sky).mul(a).mul(T)); T.mulAssign(float(1).sub(a));
       });
       return vec4(L, T);
@@ -80,7 +82,8 @@ export class Cinema {
           If(gap.greaterThan(D.mul(0.0014).add(0.006)).and(gap.lessThan(reach.mul(0.32).add(0.05))), () => { hit.assign(float(1).sub(t.mul(0.55))); Break(); });
         }); });
         const shade = hit.mul(this.on.contact).mul(smoothstep(160, 90, D)).mul(smoothstep(0.12, 0.5, l)); c.assign(mix(c, c.mul(mix(vec3(0.42, 0.5, 0.68), vec3(1), 0)), shade));
-        const ao = mix(float(1), li.a, this.on.light.mul(dark.mul(0.5).add(0.42))); c.mulAssign(mix(vec3(ao), pow(vec3(ao), vec3(1.12, 1.03, 0.9)), 0.8)); c.addAssign(li.rgb.mul(mix(vec3(0.5), clamp(c.div(max(l, 0.04)), 0, 1.6).mul(0.5), 0.6)).mul(dark.mul(0.35).add(0.1)).mul(this.on.light));
+        // Kilometres away the depth picture is too coarse to shade nooks, and shows as streaks
+        const close = smoothstep(900, 300, D).toVar(); const ao = mix(float(1), li.a, close.mul(this.on.light).mul(dark.mul(0.5).add(0.42))); c.mulAssign(mix(vec3(ao), pow(vec3(ao), vec3(1.12, 1.03, 0.9)), 0.8)); c.addAssign(li.rgb.mul(mix(vec3(0.5), clamp(c.div(max(l, 0.04)), 0, 1.6).mul(0.5), 0.6)).mul(dark.mul(0.35).add(0.1)).mul(this.on.light).mul(close));
       });
       const open = step(0.999999, z); c.assign(mix(c, c.mul(fogged.a).add(fogged.rgb), this.on.fog.mul(mix(float(1), env.painted.mul(-0.85).add(1), open)))); // the painted sky already has its own haze
       return vec4(c, src.a);
