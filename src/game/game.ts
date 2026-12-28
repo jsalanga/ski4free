@@ -14,7 +14,7 @@ import { loadHero, type HeroAsset } from '../render/hero';
 import { RiderModel } from '../render/riderModel';
 import { buildRocks } from '../render/rocks';
 import { rockField } from './rocks';
-import { buildSky } from '../render/sky';
+import { buildSky, PaintedClouds } from '../render/sky';
 import { Terrain } from '../render/terrain';
 import { Forest } from '../render/trees';
 import { createUI } from '../ui';
@@ -37,7 +37,7 @@ export function detectTier(): QualityTier { return isTouch() && Math.min(screen.
 
 export class Game {
   engine!: Engine; assets!: MountainAssets; terrain!: Terrain; forest!: Forest; aspens: Forest | null = null; lifts!: Lifts; ui!: GameUI; audio: GameAudio; input = new Input(); chase: ChaseCamera; course: CourseBuild | null = null; rider: Rider | null = null; score: ScoreKeeper | null = null; bot: Bot | null = null;
-  private models = new Map<string, RiderModel>(); private heroes = new Map<string, HeroAsset>(); private look: Look; private stage!: Stage; private staged = false; private asked = 0; model: RiderModel | null = null; private fx: RideEffects | null = null; private fxs = new Map<Discipline, RideEffects>(); private powder!: Powder; private flakes!: ReturnType<typeof buildFlakes>; private props: THREE.Group | null = null; private propMat!: THREE.Material; private sky!: THREE.Mesh;
+  private models = new Map<string, RiderModel>(); private heroes = new Map<string, HeroAsset>(); private look: Look; private stage!: Stage; private staged = false; private asked = 0; model: RiderModel | null = null; private fx: RideEffects | null = null; private fxs = new Map<Discipline, RideEffects>(); private powder!: Powder; private flakes!: ReturnType<typeof buildFlakes>; private props: THREE.Group | null = null; private propMat!: THREE.Material; private sky!: THREE.Mesh; private clouds!: PaintedClouds;
   state: 'boot' | 'menu' | 'count' | 'ride' | 'paused' | 'done' | 'bottom' = 'boot'; private acc = 0; private last = 0; private countT = 0; private doneT = 0; private lastCount = 9; private prev = { x: 0, y: 0, z: 0, yaw: 0 }; private pos = new THREE.Vector3(); private save: Save; private menuT = 0; private preview: string | null = null; private menuPos = new THREE.Vector3(0, 1500, 0); private menuLook = new THREE.Vector3(); private menuInit = false; private saved = false; private bakedPreset = ''; private hud: HudState; frames = 0; stats = { trees: [0, 0, 0], patches: 0, cpu: 0 }; private vis = 1;
   onFatal: (message: string) => void = () => {}; timeScale = 1; manual = false; /** Debug view for screenshots: orbit angle (rad), distance, height. */ orbit: [number, number, number] | null = null; private vel = new THREE.Vector3();
   constructor(readonly canvas: HTMLCanvasElement, readonly uiRoot: HTMLElement) {
@@ -55,7 +55,7 @@ export class Game {
     host.mountains = MOUNTAINS.map(m => ({ id: m.id, name: m.name, region: m.region, summitFt: m.summitFt, verticalFt: m.verticalFt, courses: m.order.length })); host.openMountain = id => this.openMountain(id); Object.defineProperty(host, 'mountain', { get: () => this.info ?? { id: 'mammoth', name: 'Mammoth Mountain', region: 'California', summitFt: 11053, verticalFt: 3100, attribution: [], courses: [] } });
     this.ui = createUI(this.uiRoot, host); this.ui.show('loading'); this.ui.setLoading(0, 'Loading the mountain');
     this.engine = new Engine(this.canvas, tier, q.has('webgl') || tier === 'mobile'); this.engine.onLost = () => { this.pause(); this.manual = true; this.onFatal('The graphics driver stopped responding. Your best scores are saved.'); }; const want = q.get('mountain') ?? 'mammoth', [a] = await Promise.all([loadMountain(want, f => this.ui.setLoading(f * 0.6, 'Loading the mountain')), this.engine.init(this.chase.cam)]);
-    const e = this.engine, S = e.scene; this.sky = buildSky(); S.add(this.sky); this.flakes = buildFlakes(e.cfg.flakes); S.add(this.flakes.mesh); applyPreset(PRESETS.morning); await this.raise(a);
+    const e = this.engine, S = e.scene; this.sky = buildSky(); S.add(this.sky); this.clouds = new PaintedClouds(tier !== 'ultra'); S.add(this.clouds.mesh); this.flakes = buildFlakes(e.cfg.flakes); S.add(this.flakes.mesh); applyPreset(PRESETS.morning); await this.raise(a);
     this.ui.setLoading(0.85, 'Waxing the boards'); await tick();
     await this.fetchRider(this.look.rider).catch(e => { console.warn(e); this.look = realLook({ disc: this.look.disc }); return this.fetchRider(this.look.rider); }); /* offline, with a rider this browser never kept: use one it did */ this.ownModel('ski'); await tick(); this.ownModel('board'); await tick(); const mound = new THREE.Mesh(moundGeometry(), snowMaterial(e.shadowNode)); mound.receiveShadow = true; S.add(mound); this.stage = new Stage(mound);
     this.ui.setLoading(0.93, 'Watching the sunrise'); await tick(); this.applySettings(); addEventListener('resize', () => this.resize()); addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touched) { touched = true; this.ui.setTouchVisible(true); } }, true); addEventListener('keydown', () => { if (touched && !matchMedia('(pointer: coarse)').matches) { touched = false; this.ui.setTouchVisible(false); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && (this.state === 'ride' || this.state === 'count')) this.pause(); });
@@ -171,7 +171,7 @@ export class Game {
     this.frames++; const paused = this.state === 'paused', g = paused ? 0 : dt * this.timeScale, cam = this.chase.cam; env.time.value += g; const inp = this.input.read(dt);
     if (this.rider && this.state !== 'menu') this.updateRide(g, inp); else this.updateMenu(dt);
     const r = this.state === 'menu' ? null : this.rider; if (r) { env.rider.value.copy(this.pos); this.vel.set(r.vx, r.vy, r.vz); } else { env.rider.value.copy(this.menuLook); this.vel.set(0, 0, 0); }
-    this.engine.focus(env.rider.value as THREE.Vector3); if (this.wild?.active) { this.wild.world.update(); const v = this.wild.view.update(cam, this.wild.rider); this.stats.patches = v.patches; this.stats.trees = v.trees; } else { this.stats.patches = this.terrain.update(cam); this.stats.trees = this.forest.update(cam); this.aspens?.update(cam); this.lifts.update(env.time.value, cam.position); } this.flakes.update(cam, this.vel); this.dust.update(g, cam); this.sky.position.copy(cam.position); this.engine.render(cam, dt);
+    this.clouds.update(cam); this.engine.focus(env.rider.value as THREE.Vector3); if (this.wild?.active) { this.wild.world.update(); const v = this.wild.view.update(cam, this.wild.rider); this.stats.patches = v.patches; this.stats.trees = v.trees; } else { this.stats.patches = this.terrain.update(cam); this.stats.trees = this.forest.update(cam); this.aspens?.update(cam); this.lifts.update(env.time.value, cam.position); } this.flakes.update(cam, this.vel); this.dust.update(g, cam); this.sky.position.copy(cam.position); this.engine.render(cam, dt);
   }
   private updateRide(dt: number, human: import('../core/types').RideInput) {
     const r = this.rider!, s = this.score!, f = this.snow, w = this.wild?.active ? this.wild : null;

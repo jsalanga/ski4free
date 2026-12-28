@@ -12,7 +12,7 @@ export interface CourseDef { name: string; tagline: string; rating: Rating; rati
 
 export const MAMMOTH: Record<string, CourseDef> = {
   'easy-rider': { name: 'Easy Rider', tagline: 'Gentle turns through the pines. The place to find your edges.', rating: 'easiest', conditions: 'Fresh groomers', preset: 'morning', medals: [4000, 12000, 30000], startSpeed: 5 },
-  'broadway': { name: 'Broadway', tagline: 'Wide open, freshly combed and very fast. Straight to Main Lodge.', rating: 'slightly-difficult', conditions: 'First chair', preset: 'dawn', medals: [9000, 32000, 80000], startSpeed: 7 },
+  'broadway': { name: 'Broadway', tagline: 'Wide open, freshly combed and very fast. Straight to Main Lodge.', rating: 'slightly-difficult', conditions: 'Painted sky', preset: 'summer', medals: [9000, 32000, 80000], startSpeed: 7 },
   'saddle-main-park': { name: 'Saddle Bowl to Main Park', tagline: 'An open bowl, then the big jumps, rails and the pipe.', rating: 'difficult', ratingNote: 'Main Park is a terrain park and has no official trail rating', conditions: 'Park day', preset: 'noon', medals: [10000, 35000, 85000], startSpeed: 7 },
   'road-runner': { name: 'Road Runner', tagline: 'Three miles from the summit, around the back, all the way home.', rating: 'difficult', ratingNote: 'Lower section is rated Easiest to Slightly Difficult', conditions: 'Golden hour', preset: 'golden', medals: [11000, 38000, 95000], startSpeed: 6 },
   'cornice': { name: 'Cornice Bowl', tagline: 'Drop the lip, let it run, link World Cup into Terry\'s.', rating: 'very-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Wind buff', preset: 'wind', medals: [13000, 45000, 115000], startSpeed: 6 },

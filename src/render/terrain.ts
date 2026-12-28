@@ -158,12 +158,14 @@ export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees:
   col = col.mul(mix(vec3(1), vec3(0.83, 0.885, 0.965), away.mul(vis).mul(0.85))); // ground tilting away from the sun is a shade bluer, so rolls read at noon
   // Warm bleed along shadow edges, the painted-light trick
   const edge = smoothstep(0.02, 0.35, vis).mul(smoothstep(0.98, 0.6, vis)); col = col.add(env.hazeSun.mul(vec3(1, 0.55, 0.42)).mul(edge).mul(0.07));
+  // Painted skies: soft cloud shadows drift over the open slopes, and sunlit snow picks up a little colour
+  const cl = noise(p.xz.mul(0.0019).add(vec2(env.time.mul(0.0011), env.time.mul(0.0006)))).z.add(n1.z.sub(0.5).mul(0.12)), cs = smoothstep(0.53, 0.6, cl).mul(env.painted); col = mix(col, shadeC.mul(1.02), cs.mul(vis).mul(0.42)); col = mix(col, col.mul(mix(vec3(0.86, 0.93, 1.03), vec3(1.02, 0.995, 0.95), smoothstep(0.35, 0.65, nBig.x.mul(0.6).add(n1.x.mul(0.4))))), env.painted.mul(vis).mul(0.7));
   // Sun glaze and grooming lines
   const h = normalize(view.add(env.sunDir)), gl = pow(max(dot(N1, h), 0), 42).mul(0.16).mul(vis); col = col.add(sunC.mul(gl)); col = col.mul(float(1).sub(pass_.mul(0.1)));
   // Sky reflection at grazing angles keeps distant slopes from washing out
   const fres = pow(float(1).sub(max(dot(N1, view), 0)), 4); col = mix(col, env.skyMid.mul(1.05), fres.mul(0.3));
   // Sparkle
-  const sp = p.xz.mul(1.7), spk = noise(sp).w, view2 = noise(sp.add(view.xz.mul(1.3))).w; col = col.add(sunC.mul(step(0.93, spk).mul(step(0.8, view2)).mul(near).mul(vis).mul(smoothstep(0, 0.3, l)).mul(1.5)));
+  const sp = p.xz.mul(1.7), spk = noise(sp).w, view2 = noise(sp.add(view.xz.mul(1.3))).w; col = col.add(sunC.mul(step(0.93, spk).mul(step(0.8, view2)).mul(near).mul(vis).mul(smoothstep(0, 0.3, l)).mul(env.painted.mul(1.4).add(1.5))));
   // Rock on steep faces, with snow caught on ledges
   const sq = p.xz.add(vec2(p.y.mul(0.9), p.y.mul(-0.7))), rg0 = noise(sq.mul(0.33)), strata = noise(vec2(p.x.add(p.z).mul(0.035), p.y.mul(0.11))), rn = noise(p.xz.mul(0.07)), rockAmt = smoothstep(0.38, 0.6, cover.y.add(rn.z.sub(0.5).mul(0.75)).add(strata.z.sub(0.5).mul(0.4)).add(rg0.z.sub(0.5).mul(0.5).mul(near)).sub(run.mul(0.6)));
   const rcc = mix(mix(vec3(0.13, 0.115, 0.135), vec3(0.4, 0.315, 0.275), strata.x), vec3(0.32, 0.31, 0.38), rn.y.mul(0.7)), rf = noise(vec2(p.x.add(p.z).mul(0.31), p.y.mul(0.62))), rg = noise(sq.mul(0.47)), rl = dot(normalize(macro.add(vec3(rn.x.sub(0.5), strata.y.sub(0.5).mul(0.6), rn.y.sub(0.5)).mul(1.5)).add(vec3(rf.x.sub(0.5), rf.z.sub(0.5), rg.y.sub(0.5)).mul(near.mul(1.3).add(0.3)))), env.sunDir).mul(1.25);

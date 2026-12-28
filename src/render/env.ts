@@ -6,10 +6,12 @@ export interface EnvPreset {
   name: string; sunAz: number; sunEl: number;       // degrees, azimuth clockwise from north
   sun: string; sunPower: number; skyTop: string; skyMid: string; skyLow: string; shade: string; bounce: string;
   haze: string; hazeSun: string; hazeDensity: number; valley: number; cloud: number; cloudTint: string; snowfall: number; exposure: number; wind: number; glow: number;
+  /** 0 = the usual sky, 1 = the painted one: cloud towers, wisps, a star on the sun and deeper colours. */ painted?: number;
 }
 export const PRESETS: Record<string, EnvPreset> = {
   morning: { name: 'Bluebird morning', sunAz: 38, sunEl: 25, sun: '#fff0d2', sunPower: 1.12, skyTop: '#1c57b8', skyMid: '#4c96e2', skyLow: '#bfe2f7', shade: '#6f93dc', bounce: '#a9c8f4', haze: '#a9cdf0', hazeSun: '#ffe9c4', hazeDensity: 0.00016, valley: 0.5, cloud: 0.42, cloudTint: '#ffffff', snowfall: 0, exposure: 1, wind: 0.3, glow: 0.5 },
   dawn: { name: 'First chair', sunAz: 58, sunEl: 14, sun: '#ffe8d0', sunPower: 1.12, skyTop: '#2b4f9e', skyMid: '#7f9bd8', skyLow: '#ffd9b8', shade: '#6a86d4', bounce: '#adbdf0', haze: '#b9b9e4', hazeSun: '#ffbf85', hazeDensity: 0.00016, valley: 0.9, cloud: 0.5, cloudTint: '#ffd9c0', snowfall: 0, exposure: 1, wind: 0.25, glow: 0.9 },
+  summer: { name: 'Painted sky', sunAz: 8, sunEl: 21, sun: '#fff2d6', sunPower: 1.15, skyTop: '#06308f', skyMid: '#1a62d2', skyLow: '#8ccdf6', shade: '#4a74e0', bounce: '#8fbcfb', haze: '#86bdf2', hazeSun: '#fff0cc', hazeDensity: 0.00012, valley: 0.4, cloud: 0.3, cloudTint: '#ffffff', snowfall: 0, exposure: 1, wind: 0.3, glow: 0.12, painted: 1 },
   noon: { name: 'High sun', sunAz: 82, sunEl: 33, sun: '#fff6e2', sunPower: 1.12, skyTop: '#114fae', skyMid: '#3d8ee6', skyLow: '#b2dcf8', shade: '#6590e2', bounce: '#a5c9f6', haze: '#9fc8f0', hazeSun: '#fff0d5', hazeDensity: 0.00013, valley: 0.35, cloud: 0.55, cloudTint: '#ffffff', snowfall: 0, exposure: 1, wind: 0.35, glow: 0.4 },
   summit: { name: 'Summit wind', sunAz: 35, sunEl: 20, sun: '#fff0d8', sunPower: 1.12, skyTop: '#10439a', skyMid: '#4a8fdc', skyLow: '#d6e6f2', shade: '#6288da', bounce: '#a6c6f4', haze: '#aecbee', hazeSun: '#ffe9c8', hazeDensity: 0.00017, valley: 0.8, cloud: 0.62, cloudTint: '#ffffff', snowfall: 0.3, exposure: 1, wind: 1, glow: 0.8 },
   endless: { name: 'Endless', sunAz: 128, sunEl: 31, sun: '#fff3dc', sunPower: 1.12, skyTop: '#114fae', skyMid: '#3d8ee6', skyLow: '#b2dcf8', shade: '#6590e2', bounce: '#a5c9f6', haze: '#9fc8f0', hazeSun: '#fff0d5', hazeDensity: 0.00013, valley: 0.35, cloud: 0.55, cloudTint: '#ffffff', snowfall: 0, exposure: 1, wind: 0.35, glow: 0.4 },
@@ -33,7 +35,7 @@ const col = (c: string) => uniform(new THREE.Color(c));
 export const env = {
   sunDir: uniform(new THREE.Vector3(0.4, 0.5, -0.6).normalize()),
   sun: col('#ffffff'), sunPower: uniform(1), skyTop: col('#1c57b8'), skyMid: col('#4c96e2'), skyLow: col('#bfe2f7'), shade: col('#6f93dc'), bounce: col('#a9c8f4'),
-  haze: col('#a9cdf0'), hazeSun: col('#ffe9c4'), hazeDensity: uniform(0.0001), valley: uniform(0.5), cloud: uniform(0.4), cloudTint: col('#ffffff'),
+  haze: col('#a9cdf0'), hazeSun: col('#ffe9c4'), hazeDensity: uniform(0.0001), valley: uniform(0.5), cloud: uniform(0.4), painted: uniform(0), cloudTint: col('#ffffff'),
   time: uniform(0), wind: uniform(0.3), glow: uniform(0.5), rider: uniform(new THREE.Vector3()), snowfall: uniform(0),
   /** Height the valley haze thickens below. The rest keep patterns still when the endless mountain moves its origin: ripple phase, offset of the broad noise, metres for the clouds. */
   valleyY: uniform(250), ripple: uniform(0), broad: uniform(new THREE.Vector2()), sky: uniform(new THREE.Vector2()),
@@ -43,7 +45,7 @@ export function applyPreset(p: EnvPreset) {
   preset = p; const az = p.sunAz * Math.PI / 180, el = p.sunEl * Math.PI / 180;
   env.sunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   for (const k of ['sun', 'skyTop', 'skyMid', 'skyLow', 'shade', 'bounce', 'haze', 'hazeSun', 'cloudTint'] as const) env[k].value.set(p[k]);
-  env.sunPower.value = p.sunPower; env.hazeDensity.value = p.hazeDensity; env.valley.value = p.valley; env.cloud.value = p.cloud; env.wind.value = p.wind; env.glow.value = p.glow; env.snowfall.value = p.snowfall;
+  env.sunPower.value = p.sunPower; env.hazeDensity.value = p.hazeDensity; env.valley.value = p.valley; env.cloud.value = p.cloud; env.painted.value = p.painted ?? 0; env.wind.value = p.wind; env.glow.value = p.glow; env.snowfall.value = p.snowfall;
 }
 
 /** Tiling noise: R,G = smooth value noise (two seeds), B = fbm, A = white noise. */
