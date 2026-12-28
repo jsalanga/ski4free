@@ -45,20 +45,16 @@ export class Track {
   }
   private write(x: number, z: number, rx: number, rz: number, a: number, w: number, up = 0.03) { const C = this.C; for (let c = 0; c < C; c++) { const u = c / (C - 1) * 2 - 1, px = x + rx * u * w, pz = z + rz * u * w, i = this.head * C + c; this.pos.setXYZ(i, px, this.field.height(px, pz) + up, pz); this.dat.setXYZW(i, u, a, rx, rz); } this.mark(); }
   private mark() { this.pos.addUpdateRange(this.head * this.C * 3, this.C * 3); this.dat.addUpdateRange(this.head * this.C * 4, this.C * 4); this.pos.needsUpdate = this.dat.needsUpdate = true; }
-  /** Dents not pressed yet: the last metre and a half waits, so a track can run out softly where the skis leave the snow. */
-  private wait: number[][] = [];
-  private flush(end: boolean) {
-    let left = 0; for (const q of this.wait) left += Math.hypot(q[2] - q[0], q[3] - q[1]); const all = Math.max(left, 0.01);
-    while (this.wait.length && (end || left > 1.5)) { const q = this.wait.shift()!, k = end ? Math.min(1, left / Math.max(all, 1.5)) : 1; left -= Math.hypot(q[2] - q[0], q[3] - q[1]); Grooves.now?.stamp(q[0], q[1], q[2], q[3], q[4] * (0.5 + 0.5 * k), q[5] * k * k, q[6] * k * k); }
-  }
+  private air = 0;
   push(p: THREE.Vector3, contact: boolean, depth: number, wide = 1) {
-    if (!contact) { this.flush(true); if (this.on) { this.next(); this.write(this.last.x, this.last.z, this.dirZ, -this.dirX, 0, this.width); this.on = false; } return; }
-    const dx = p.x - this.last.x, dz = p.z - this.last.z, d = Math.hypot(dx, dz); if (this.on && d < 0.32) return; if (this.on && d > 6) { this.on = false; this.flush(true); } const l = d || 1; if (d < 6 && d > 0.01) { this.dirX = dx / l; this.dirZ = dz / l; }
-    this.run = this.on ? this.run + d : 0; const ease = Math.min(1, 0.12 + this.run / 1.8); const w = this.width * wide * (0.6 + 0.4 * ease); if (Grooves.now) { const s = Math.max(0, (depth - 0.55) / 0.45), near = this.on; this.wait.push([near ? this.last.x : p.x, near ? this.last.z : p.z, p.x, p.z, Math.max(0.045, w * 0.8), (0.022 + s * 0.1) * ease, ease * (0.012 + s * 0.05) * (0.6 + Math.random() * 0.5) * Math.min(1.6, 0.6 + wide * 0.35)]); this.flush(false); } this.next(); if (!this.on) { this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.next(); this.on = true; } this.write(p.x, p.z, this.dirZ, -this.dirX, depth, w); this.last.copy(p); const h = this.head; this.next(); this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.next(); this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.head = h;
+    if (!contact) { if (++this.air === 10 && this.last.y > -1e4) Grooves.now?.lift(this.last.x, this.last.z); if (this.on) { this.next(); this.write(this.last.x, this.last.z, this.dirZ, -this.dirX, 0, this.width); this.on = false; } return; }
+    this.air = 0;
+    const dx = p.x - this.last.x, dz = p.z - this.last.z, d = Math.hypot(dx, dz); if (this.on && d < 0.32) return; if (this.on && d > 6) this.on = false; const l = d || 1; if (d < 6 && d > 0.01) { this.dirX = dx / l; this.dirZ = dz / l; }
+    this.run = this.on ? this.run + d : 0; const ease = Math.min(1, 0.12 + this.run / 1.8); const w = this.width * wide * (0.6 + 0.4 * ease); if (Grooves.now) { const s = Math.max(0, (depth - 0.55) / 0.45), near = this.on; Grooves.now.stamp(near ? this.last.x : p.x, near ? this.last.z : p.z, p.x, p.z, Math.max(0.045, w * 0.8), (0.022 + s * 0.1) * ease, ease * (0.012 + s * 0.05) * (0.6 + Math.random() * 0.5) * Math.min(1.6, 0.6 + wide * 0.35)); } this.next(); if (!this.on) { this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.next(); this.on = true; } this.write(p.x, p.z, this.dirZ, -this.dirX, depth, w); this.last.copy(p); const h = this.head; this.next(); this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.next(); this.write(p.x, p.z, this.dirZ, -this.dirX, 0, w); this.head = h;
   }
-  shift(s: { dx: number; dy: number; dz: number }) { const a = this.pos.array as Float32Array; for (let i = 0; i < a.length; i += 3) { a[i] += s.dx; a[i + 1] += s.dy; a[i + 2] += s.dz; } for (const q of this.wait) { q[0] += s.dx; q[2] += s.dx; q[1] += s.dz; q[3] += s.dz; } this.last.x += s.dx; this.last.y += s.dy; this.last.z += s.dz; this.pos.clearUpdateRanges(); this.pos.needsUpdate = true; }
+  shift(s: { dx: number; dy: number; dz: number }) { const a = this.pos.array as Float32Array; for (let i = 0; i < a.length; i += 3) { a[i] += s.dx; a[i + 1] += s.dy; a[i + 2] += s.dz; } this.last.x += s.dx; this.last.y += s.dy; this.last.z += s.dz; this.pos.clearUpdateRanges(); this.pos.needsUpdate = true; }
   private next() { this.head = (this.head + 1) % this.n; }
-  clear() { this.wait.length = 0; (this.dat.array as Float32Array).fill(0); this.dat.clearUpdateRanges(); this.pos.clearUpdateRanges(); this.dat.needsUpdate = true; this.on = false; this.last.set(0, -1e5, 0); }
+  clear() { this.air = 99; (this.dat.array as Float32Array).fill(0); this.dat.clearUpdateRanges(); this.pos.clearUpdateRanges(); this.dat.needsUpdate = true; this.on = false; this.last.set(0, -1e5, 0); }
 }
 /** Flakes that wrap around the camera, so the near layer streaks past while the far layer drifts. */
 export function buildFlakes(n: number) {
