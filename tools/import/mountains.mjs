@@ -132,4 +132,23 @@ export const MOUNTAINS = {
     summit: { elevation: 8805 * 0.3048, within: 40, nearCourses: 250 },
     official: { summitFt: 8805, verticalFt: 1665 },
   },
+  // Snow Valley, Running Springs: 2070-2390 m, the same pine and fir forest as Big Bear.
+  'snow-valley': {
+    ...bigBear, name: 'Snow Valley', region: 'California, USA', cache: 'snow-valley', base: 2200, osm: 'data-raw/snowvalley/osm.json', centre: { lat: 34.2155, lon: -117.0365 },
+    courses: [
+      ['mambo-alley', [661883708, 661883707, 661883694, 661883710, 330951562]],
+      // The Edge ends part way down the hill: East Bowl and Thunder Mountain bring it home
+      ['the-edge', [104596004, 661883697, 330951562]],
+      ['big-bowl', [661883708, 661883703, 661883701, 661883710, 330951562]],
+      // 661883705 is the level traverse from Upper Wine Rocks to the top of Race Peak
+      ['race-peak', [661883708, 661883705, 104596015, 661883700, 661883710, 330951562]],
+      ['slide-peak', [122553674, 104595996, 661883694, 661883710, 330951562]],
+    ],
+    // East Bowl stops short of the top of Thunder Mountain: cross the open snow and join it lower, without a zigzag
+    trace: { 661883697: [[208, -359], [193, -430], [144, -479], [110, -518], [97, -565], [95, -626]] },
+    // The long cat track off the back side, rebuilt as a bench: metres along the course
+    roads: { 'slide-peak': { from: 580, to: 1800 } },
+    summit: { elevation: 7841 * 0.3048, within: 40, nearCourses: 250 },
+    official: { summitFt: 7841, verticalFt: 1041 },
+  },
 };

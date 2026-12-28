@@ -1,0 +1,69 @@
+{
+ "checkedOn": "2026-12-28",
+ "source": "Snow Valley trail map (painted by James Niehues), the copy OnTheSnow shows at https://www.onthesnow.com/california/snow-valley/trailmap, which that page says was last updated in October 2023",
+ "method": "Read by eye from the map image: each name's symbol (green circle = Easier, blue square = More Difficult, one black diamond = Most Difficult, two = Expert; orange oval = Freestyle Terrain). A course is given the hardest rating along it. Which OpenStreetMap way is which mapped run was matched by name and position. Summit 7,841 ft and base 6,800 ft are printed on the map.",
+ "legend": [
+  "Easier",
+  "More Difficult",
+  "Most Difficult",
+  "Expert"
+ ],
+ "unverified": [
+  "The resort's own site was not used: it refused an automated fetch earlier. The map may be older than this season.",
+  "Unnamed OpenStreetMap ways 661883710 (link below Mambo Alley), 661883705 (traverse to Race Peak) and 661883700 (below Race Peak) have no name on the map; their ratings are OpenStreetMap's or judged from position, and they are not the hardest part of any course.",
+  "The long cat track (104595996) is the map's dashed Cat Track line, which carries no rating.",
+  "Chairs 4 and 10 are in OpenStreetMap but not drawn on this map. An unnamed OpenStreetMap chair lift (777214258), also not on the map, was left out."
+ ],
+ "mountains": {
+  "snow-valley": {
+   "checkedOn": "2026-12-28",
+   "source": "Snow Valley trail map via https://www.onthesnow.com/california/snow-valley/trailmap",
+   "courses": {
+    "mambo-alley": {
+     "rating": "More Difficult",
+     "segments": [
+      { "name": "Upper Wine Rock", "rating": "More Difficult" },
+      { "name": "Lower Wine Rock", "rating": "More Difficult" },
+      { "name": "Mambo Alley", "rating": "More Difficult" },
+      { "name": "Thunder Mountain", "rating": "Easier" }
+     ]
+    },
+    "the-edge": {
+     "rating": "More Difficult",
+     "freestyle": true,
+     "segments": [
+      { "name": "The Edge", "rating": "More Difficult", "note": "Freestyle Terrain on the map. OpenStreetMap has it as a snow park and zrankings.com calls it double black." },
+      { "name": "East Bowl", "rating": "More Difficult" },
+      { "name": "Thunder Mountain", "rating": "Easier" }
+     ]
+    },
+    "big-bowl": {
+     "rating": "Most Difficult",
+     "segments": [
+      { "name": "Upper Wine Rock", "rating": "More Difficult" },
+      { "name": "The Chute", "rating": "More Difficult" },
+      { "name": "Big Bowl", "rating": "Most Difficult" },
+      { "name": "Thunder Mountain", "rating": "Easier" }
+     ]
+    },
+    "race-peak": {
+     "rating": "Most Difficult",
+     "segments": [
+      { "name": "Upper Wine Rock", "rating": "More Difficult" },
+      { "name": "Race Peak", "rating": "Most Difficult" },
+      { "name": "Thunder Mountain", "rating": "Easier" }
+     ]
+    },
+    "slide-peak": {
+     "rating": "More Difficult",
+     "segments": [
+      { "name": "West Slide", "rating": "More Difficult" },
+      { "name": "Cat Track", "rating": "More Difficult", "note": "Unrated on the map" },
+      { "name": "Mambo Alley", "rating": "More Difficult" },
+      { "name": "Thunder Mountain", "rating": "Easier" }
+     ]
+    }
+   }
+  }
+ }
+}
