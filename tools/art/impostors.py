@@ -8,9 +8,9 @@ CW, CH, VIEWS = 128, 256, 8
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True); names = list(DEFS); Wd, H = CW * VIEWS, CH * len(names); S = bpy.context.scene; vs, uv, cs, ns, ts, mt, o = [], [], [], [], [], [], 0
     for r, nm in enumerate(names):
-        q = read(f'{OUT}/{nm}.glb')['lod0']; hw = HALF[nm]
+        q = read(f'{OUT}/{nm}.glb')['lod0']; P = q['POSITION']; top = float(P[:, 1].max()) + .015; hw = max(HALF[nm], float(np.quantile(np.hypot(P[:, 0], P[:, 2]), .9995)) + .01); print('FRAME', nm, 'half', round(hw, 3), 'top', round(top, 3))
         for k in range(VIEWS):
-            R = rotm('y', -k * 360 / VIEWS); v = q['POSITION'] @ R.T; n = nrm(q['NORMAL'].astype(float)) @ R.T; vs.append(np.c_[(k + .5) * CW + np.clip(v[:, 0] / hw, -.99, .99) * CW / 2, H - (r + 1) * CH + np.clip((v[:, 1] + .02) / 1.07, 0, .995) * CH, v[:, 2] * 200]); ns.append(n); uv.append(q['TEXCOORD_0'] * [1, -1]); cs.append(q['COLOR_0'] / 255); mt.append(q['_MAT'][:, 0][q['idx'][:, 0]]); ts.append(q['idx'].astype(int) + o); o += len(v)
+            R = rotm('y', -k * 360 / VIEWS); v = q['POSITION'] @ R.T; n = nrm(q['NORMAL'].astype(float)) @ R.T; vs.append(np.c_[(k + .5) * CW + np.clip(v[:, 0] / hw, -.99, .99) * CW / 2, H - (r + 1) * CH + np.clip((v[:, 1] + .02) / (top + .02), 0, .999) * CH, v[:, 2] * 200]); ns.append(n); uv.append(q['TEXCOORD_0'] * [1, -1]); cs.append(q['COLOR_0'] / 255); mt.append(q['_MAT'][:, 0][q['idx'][:, 0]]); ts.append(q['idx'].astype(int) + o); o += len(v)
     v, t, u, c, n, m = map(np.concatenate, (vs, ts, uv, cs, ns, mt)); me = bpy.data.meshes.new('a'); me.vertices.add(len(v)); me.vertices.foreach_set('co', v.astype('f4').ravel()); me.loops.add(len(t) * 3); me.loops.foreach_set('vertex_index', t.astype('i4').ravel()); me.polygons.add(len(t)); me.polygons.foreach_set('loop_start', np.arange(len(t), dtype='i4') * 3); me.update(calc_edges=True); me.uv_layers.new(name='UVMap').data.foreach_set('uv', u[t.ravel()].astype('f4').ravel())
     f = n[:, 2] < 0; n[f] = nrm(n[f] * [1, 1, .2] + V(0, 0, .15))   # seen from behind: lean the soft normal towards the viewer
     for nm, a in (('Col', c[:, :3]), ('Nrm', n * .5 + .5), ('Occ', np.repeat(c[:, 3:], 3, 1))): me.color_attributes.new(nm, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[a, np.ones(len(a))].astype('f4').ravel())

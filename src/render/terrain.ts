@@ -11,11 +11,11 @@ export class Terrain {
   readonly surfTex: THREE.DataTexture; readonly heightTex: THREE.DataTexture; readonly coverTex: THREE.DataTexture;
   private mesh: THREE.Mesh; private inst: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
   private camU = uniform(new THREE.Vector3()); private minmax: Float32Array[] = []; private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private m4 = new THREE.Matrix4();
-  private surf: Uint16Array; private groomTex: THREE.DataTexture; private groom = new Uint16Array(1024 * 1024 * 2);
+  private surf: Uint16Array; private groomTex: THREE.DataTexture; private groom = new Uint16Array(1024 * 1024 * 4);
   lodScale = 2.7;
   /** Fraction 0..1 of sunlight reaching a world position; shared with trees and props. */
   sunBaked: (wp: any, withTrees?: boolean) => any;
-  dispose() { for (const t of [this.heightTex, this.surfTex, this.coverTex, this.groomTex]) t.dispose(); }
+  dispose() { for (const t of [this.heightTex, this.surfTex, this.coverTex, this.groomTex, this.farMap]) t?.dispose(); }
   constructor(readonly a: MountainAssets, shadowNode: any) {
     // Ground trees with soft occlusion in the 4 m cover map
     { const c = a.cover, t = a.trees; for (let i = 0; i < t.count; i++) { const u = t.x[i] / 4 + 512, v = t.z[i] / 4 + 512, iu = Math.floor(u), iv = Math.floor(v); for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = iu + p, y = iv + q; if (x < 0 || y < 0 || x > 1023 || y > 1023) continue; const w = (1 - Math.abs(u - x)) * (1 - Math.abs(v - y)), k = (y * 1024 + x) * 4 + 3; c[k] = Math.max(70, c[k] * (1 - 0.42 * w)); } } }
@@ -26,7 +26,7 @@ export class Terrain {
     this.coverTex = new THREE.DataTexture(a.cover as any, a.json.cover.size, a.json.cover.size, THREE.RGBAFormat); this.coverTex.magFilter = THREE.LinearFilter; this.coverTex.minFilter = THREE.LinearMipmapLinearFilter; this.coverTex.generateMipmaps = true; this.coverTex.needsUpdate = true;
     const uvS = (p: any) => p.xz.div(2).add(n / 2 + 0.5).div(n), uvC = (p: any) => p.xz.div(4).add(512.5).div(1024);
     this.sunBaked = (wp, trees = true) => { const t = texture(this.surfTex, uvS(wp)); return trees ? t.w : t.z; };
-    this.buildMinMax(); this.groomTex = new THREE.DataTexture(this.groom as any, 1024, 1024, THREE.RGFormat, THREE.HalfFloatType); this.groomTex.magFilter = this.groomTex.minFilter = THREE.LinearFilter; this.groomTex.needsUpdate = true;
+    this.buildMinMax(); this.groomTex = new THREE.DataTexture(this.groom as any, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); this.groomTex.magFilter = this.groomTex.minFilter = THREE.LinearFilter; this.groomTex.needsUpdate = true;
 
     // Quadtree patches: one grid, instanced, morphing between detail levels
     const g = new THREE.InstancedBufferGeometry(), v: number[] = [], ix: number[] = [];
@@ -62,16 +62,29 @@ export class Terrain {
     const m = new THREE.MeshBasicNodeMaterial(), n = this.a.field.n, p = positionWorld, uv = p.xz.div(2).add(n / 2 + 0.5).div(n), s = texture(this.surfTex, uv), g = N.normalWorld, uc = p.xz.div(4).add(512.5).div(1024);
     m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, texture(this.groomTex, uc)); return this.featureMat = m;
   }
-  /** Stores metres across the active course so corduroy follows the run. R = lateral distance, G = groomed amount. */
+  /** Stores metres across the active course so corduroy follows the run. R = lateral distance, G = groomed amount, BA = place along the run as a turn of 64 m (for old ski tracks). */
   setCourse(line: [number, number, number, number][]) {
-    const g = this.groom, best = new Float32Array(1024 * 1024).fill(1e9), H = THREE.DataUtils.toHalfFloat; g.fill(0);
+    const g = this.groom, best = new Float32Array(1024 * 1024).fill(1e9), H = THREE.DataUtils.toHalfFloat; g.fill(0); let gone = 0;
     for (let i = 0; i < line.length - 1; i++) { const [ax, , az, hw] = line[i], [bx, , bz] = line[i + 1], dx = bx - ax, dz = bz - az, q = dx * dx + dz * dz || 1, ql = Math.sqrt(q), ci = Math.round(ax / 4 + 512), cj = Math.round(az / 4 + 512);
-      for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) { const u = ci + a, v = cj + b; if (u < 0 || v < 0 || u > 1023 || v > 1023) continue; const x = (u - 512) * 4 - ax, z = (v - 512) * 4 - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / q)), ex = x - dx * t, ez = z - dz * t, d = ex * ex + ez * ez, k = v * 1024 + u; if (d < best[k]) { best[k] = d; const s = (z * dx - x * dz) / ql, e = Math.max(0, Math.min(1, (hw + 3 - Math.sqrt(d)) / 5)); g[k * 2] = H(s); g[k * 2 + 1] = H(e); } } }
+      for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) { const u = ci + a, v = cj + b; if (u < 0 || v < 0 || u > 1023 || v > 1023) continue; const x = (u - 512) * 4 - ax, z = (v - 512) * 4 - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / q)), ex = x - dx * t, ez = z - dz * t, d = ex * ex + ez * ez, k = v * 1024 + u; if (d < best[k]) { best[k] = d; const s = (z * dx - x * dz) / ql, e = Math.max(0, Math.min(1, (hw + 3 - Math.sqrt(d)) / 5)); g[k * 4] = H(s); g[k * 4 + 1] = H(e); const w = (gone + t * ql) / 64 * Math.PI * 2; g[k * 4 + 2] = H(Math.sin(w)); g[k * 4 + 3] = H(Math.cos(w)); } } gone += ql; }
     this.groomTex.needsUpdate = true;
   }
   private bakeNormals() {
     const { data, n, s } = this.a.field, o = this.surf, H = THREE.DataUtils.toHalfFloat, one = H(1);
     for (let j = 0; j < n; j++) { const u = Math.max(j - 1, 0) * n, d = Math.min(j + 1, n - 1) * n, r = j * n; for (let i = 0; i < n; i++) { const dx = (data[r + Math.min(i + 1, n - 1)] - data[r + Math.max(i - 1, 0)]) / (2 * s), dz = (data[d + i] - data[u + i]) / (2 * s), l = 1 / Math.sqrt(dx * dx + dz * dz + 1), k = (r + i) * 4; o[k] = H(-dx * l); o[k + 1] = H(-dz * l); o[k + 2] = one; o[k + 3] = one; } }
+  }
+  /** The mountains around, 64 m apart: slope (x, z), sun past the other ridges, and hollow or crest. */
+  private farMap: THREE.DataTexture | null = null;
+  private farTexture() {
+    if (this.farMap) return this.farMap; const n = this.a.json.far.size, t = this.farMap = new THREE.DataTexture(new Uint16Array(n * n * 4) as any, n, n, THREE.RGBAFormat, THREE.HalfFloatType), o = t.image.data as unknown as Uint16Array, d = this.a.far, s = this.a.json.far.spacing, H = THREE.DataUtils.toHalfFloat, one = H(1);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, l = i ? k - 1 : k, r = i < n - 1 ? k + 1 : k, u = j ? k - n : k, v = j < n - 1 ? k + n : k, L = i > 2 ? k - 3 : k, R = i < n - 3 ? k + 3 : k, U = j > 2 ? k - 3 * n : k, V = j < n - 3 ? k + 3 * n : k; o[k * 4] = H((d[l] - d[r]) / (2 * s)); o[k * 4 + 1] = H((d[u] - d[v]) / (2 * s)); o[k * 4 + 2] = one; o[k * 4 + 3] = H(Math.max(-1, Math.min(1, (d[k] - (d[L] + d[R] + d[U] + d[V]) / 4) / 45))); }
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  }
+  private bakeFarSun(sun: THREE.Vector3) {
+    if (!this.farMap) return; const d = this.a.far, n = this.a.json.far.size, o = this.farMap.image.data as unknown as Uint16Array, H = THREE.DataUtils.toHalfFloat, major = Math.abs(sun.z) >= Math.abs(sun.x), md = major ? sun.z : sun.x, mi = (major ? sun.x : sun.z) / Math.abs(md), up = md > 0, drop = sun.y / Math.hypot(sun.x, sun.z) * this.a.json.far.spacing * Math.hypot(1, mi);
+    let prev = new Float32Array(n).fill(-1e6), cur = new Float32Array(n);
+    for (let a = 0; a < n; a++) { const row = up ? n - 1 - a : a; for (let b = 0; b < n; b++) { const q = Math.max(0, Math.min(n - 1.001, b + mi)), i = q | 0, f = q - i, from = prev[i] * (1 - f) + prev[i + 1] * f - drop, k = major ? row * n + b : b * n + row; o[k * 4 + 2] = H(1 - Math.min(1, Math.max(0, (from - d[k] + 6) / 30))); cur[b] = Math.max(from, d[k]); } [prev, cur] = [cur, prev]; }
+    this.farMap.needsUpdate = true;
   }
   /** Sweeps the sun across the heightfield once per preset: long terrain and tree shadows for free at run time. */
   bakeSun(sun: THREE.Vector3) {
@@ -87,7 +100,7 @@ export class Terrain {
           this.surf[k * 4 + ch] = lut[(lit * 255) | 0]; cur[b] = Math.max(from, src[k]); if (tops) tops[ch - 2][k] = Math.max(from, data[k] - 60); }
         const t = prev; prev = cur; cur = t; }
     };
-    run(data, 2); run(occ, 3); this.surfTex.needsUpdate = true;
+    this.bakeFarSun(sun); run(data, 2); run(occ, 3); this.surfTex.needsUpdate = true;
     if (tops) { const t = SHADE.own(), o = t.image.data as unknown as Uint16Array, m = n / 2;
       // The ridges' shadow is a little uneven from line to line, which fog would show as curtains: smooth it
       let ridge = new Float32Array(m * m), tmp = new Float32Array(m * m); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const k = j * 2 * n + i * 2, T = tops[0]; ridge[j * m + i] = (T[k] + T[k + 1] + T[k + n] + T[k + n + 1]) / 4; }
@@ -125,13 +138,14 @@ export class Terrain {
     }
     for (let r = 0; r < R - 1; r++) for (let a = 0; a < A; a++) { const p = r * A + a, q = r * A + (a + 1) % A, u = p + A, v = q + A; ix.push(p, q, u, q, v, u); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('wet', new THREE.BufferAttribute(wet, 1)); g.setIndex(ix);
-    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), p = positionWorld, nn = normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0011)), rotP = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6))), nf = mix(noise(p.xz.mul(0.0019)), noise(rotP.mul(0.0031)), 0.5);
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), p = positionWorld, real = LOOK.real, fuv0 = p.xz.div(fs).add(fn / 2 + 0.5), fuvF = fract(fuv0.sub(0.5)), fuv = floor(fuv0.sub(0.5)).add(fuvF.mul(fuvF).mul(float(3).sub(fuvF.mul(2)))).add(0.5).div(fn), M = real ? mix(texture(this.farTexture(), fuv), texture(this.farTexture(), fuv0.div(fn)), 0.5) : vec4(0, 0, 1, 0), nn = real ? normalize(vec3(M.x, 1, M.y)) : normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0011)), rotP = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6))), nf = mix(noise(p.xz.mul(0.0019)), noise(rotP.mul(0.0031)), 0.5);
     const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.12, 0.26, steep.add(nf.z.sub(0.5).mul(0.08))), treeLine = smoothstep(820, 420, p.y.add(nz.z.sub(0.5).mul(420))), forest = treeLine.mul(smoothstep(0.06, 0.48, nz.x.mul(0.35).add(nz.z.mul(0.35)).add(nf.z.mul(0.3))).mul(0.8).add(0.2)).mul(mix(float(1), smoothstep(0.25, 0.6, mix(noise(p.xz.mul(0.0057)).z, noise(rotP.mul(0.0087)).z, 0.5)).mul(json.id === 'mammoth' ? 0.45 : 0.2).add(json.id === 'mammoth' ? 0.55 : 0.72), smoothstep(5200, 2200, p.sub(cameraPosition).length()))).mul(float(1).sub(rock.mul(0.75)));
-    const real = LOOK.real, away = p.sub(cameraPosition).length(), b1 = noise(p.xz.mul(0.00037)), b2 = noise(rotP.mul(0.00131)), patch = smoothstep(0.45, 0.55, b1.x.mul(0.55).add(b2.z.mul(0.45))), bn = real ? normalize(nn.mul(vec3(1.7, 1, 1.7)).add(vec3(nf.x.sub(0.5), 0, nf.y.sub(0.5)).mul(smoothstep(9000, 2500, away)).mul(smoothstep(0.012, 0.11, steep).mul(0.62).add(0.05)) /* gullies on slopes; valley floors stay flat */)) : nn, bl = real ? smoothstep(0, 1, dot(bn, env.sunDir).div(max(env.sunDir.y, 0.22)).max(0).mul(0.72)) : l, glow = (k: number) => sunLight().mul(bl).mul(k).add(skyLight(bn));
+    const away = p.sub(cameraPosition).length(), b1 = noise(p.xz.mul(0.00037)), b2 = noise(rotP.mul(0.00131)), patch = smoothstep(0.45, 0.55, b1.x.mul(0.55).add(b2.z.mul(0.45))), gully = (q: any) => { const w = noise(q.mul(0.00031)); return abs(noise(q.mul(0.00083).add(w.xy.mul(0.12))).z.sub(0.5)).mul(150).add(abs(noise(vec2(q.y, q.x).mul(0.0024).add(w.yz.mul(0.2))).x.sub(0.5)).mul(smoothstep(5000, 1800, away).mul(26).add(6))); }, g0 = real ? gully(p.xz) : float(0), cut = real ? vec2(gully(p.xz.add(vec2(22, 0))).sub(g0), gully(p.xz.add(vec2(0, 22))).sub(g0)).div(-22).mul(smoothstep(0.004, 0.07, steep)).mul(smoothstep(16000, 4000, away)) : vec2(0), /* gullies cut into real slopes; valley floors stay flat */
+      bn = real ? normalize(vec3(M.x.mul(1.25).add(cut.x), 1, M.y.mul(1.25).add(cut.y))) : nn, bl = real ? smoothstep(0, 1, dot(bn, env.sunDir).div(max(env.sunDir.y, 0.22)).max(0).mul(0.72)).mul(M.z) : l, glow = (k: number) => sunLight().mul(bl).mul(k).add(skyLight(bn));
     const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), mix(vec3(1), env.sun, 0.62).mul(env.sunPower).mul(0.965), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit));
     // The Wasatch in winter: open snow in the valleys and on sunny sides, forest mostly on the shaded north faces
     const utah = json.id === 'park-city' || json.id === 'canyons', woods = utah ? forest.mul(smoothstep(-300, -60, p.y.add(nz.x.sub(0.5).mul(260)))).mul(smoothstep(0.1, -0.16, nn.z.add(nf.z.sub(0.5).mul(0.22))).mul(0.8).add(0.12)) : forest;
-    const col = real ? mix(mix(vec3(0.9, 0.93, 0.97), vec3(0.17, 0.15, 0.145), rock.mul(utah ? 0.55 : 0.85)), vec3(0.035, 0.062, 0.06).mul(nf.z.add(0.5)), woods.mul(mix(float(0.7), smoothstep(0.3, 0.62, mix(noise(rotP.mul(0.031)).z, noise(p.xz.mul(0.017)).x, 0.5)).mul(0.5).add(0.45), smoothstep(3400, 1500, away)).mul(patch.mul(0.85).add(0.2).min(1)))).mul(glow(0.8)) : mix(mix(sn, rk, rock.mul(utah ? 0.5 : 0.85)), fo, woods.mul(0.92));
+    const col = real ? mix(mix(vec3(0.9, 0.93, 0.97), vec3(0.17, 0.15, 0.145), real ? smoothstep(0.1, 0.24, float(1).sub(bn.y).add(M.w.mul(0.05)).add(nf.z.sub(0.5).mul(0.1))).mul(utah ? 0.55 : 0.85) : rock), vec3(0.035, 0.062, 0.06).mul(nf.z.add(0.5)), woods.mul(mix(float(0.7), smoothstep(0.3, 0.62, mix(noise(rotP.mul(0.031)).z, noise(p.xz.mul(0.017)).x, 0.5)).mul(0.5).add(0.45), smoothstep(3400, 1500, away)).mul(patch.mul(0.85).add(0.2).add(M.w.negate().mul(0.5)).clamp(0, 1)))).mul(glow(0.8)) : mix(mix(sn, rk, rock.mul(utah ? 0.5 : 0.85)), fo, woods.mul(0.92));
     if (wet.some(v => v > 0)) { // open water: dark blue, the sky towards the far shore, and a path of light under the sun
       const near = varying(attribute('wet', 'float')), w = smoothstep(0.44, 0.56, near.add(nf.z.sub(0.5).mul(0.12))), shore = smoothstep(0.12, 0.4, near), v = normalize(cameraPosition.sub(p)), rp = noise(p.xz.mul(0.006)), h = normalize(v.add(env.sunDir).add(vec3(rp.x.sub(0.5).mul(0.09), 0, rp.y.sub(0.5).mul(0.09)))), water = mix(vec3(0.015, 0.075, 0.17).mul(env.bounce.add(0.35)), env.skyMid.mul(0.62), pow(float(1).sub(max(v.y, 0)), 5).mul(0.75)).mul(rp.z.sub(0.5).mul(0.3).add(1.12)).add(env.sun.mul(pow(max(h.y, 0), 260).mul(1.1)));
       m.colorNode = mix(mix(haze(col, p), haze(sn.mul(0.98), p), shore.mul(0.8)), mix(water, haze(water, p), 0.5), w); return this.skyline(g, m);
