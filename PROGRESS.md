@@ -12,7 +12,7 @@
 | 7 Lifts, gates, lodges | Built: lifts, start and finish, nets, signs, snow guns, tower pads, rails, six lodges with chimney smoke. On every setting; phones get lighter copies |
 | 8 Rider and yeti materials | Live: fabric, shine, worn skis, snow on clothes after a fall, fur on the yeti. Hair and cloth movement not changed |
 | 9 Snow Valley | Live (45a9bdb): five runs, test rider finishes all on both gears, live check passed on desktop and phone size. Not tried on a real phone |
-| 10 Finish | Built: Cinematic in the menu and picked automatically on strong graphics cards, steps back if too slow; photo mode in the pause menu; code review done and its nine findings fixed. Picture review, average of 34 runs: 6.6, then 6.9, third round under way (goal 8) |
+| 10 Finish | Built: Cinematic in the menu and picked automatically on strong graphics cards, steps back if too slow; photo mode in the pause menu; code review done and its nine findings fixed. Picture review, average of 34 runs over five rounds: 6.6, 6.9, 7.1, 7.2, 7.3; best 7.9, lowest 6.3. The goal of 8 for every run is NOT met; tuning has levelled off, the rest needs new content (better far trees, sculpted distance, snow with real shape) |
 
 ## Plan 4 (started 24 Dec 2026)
 | Part | State |
