@@ -4,14 +4,14 @@
 | Phase | State |
 |---|---|
 | 1 Painted sky everywhere | Done: eight cloud layouts over 18 moods, all 29 runs, menus and Classic. 1440p Ultra on a quiet PC: 160 (Easy Rider) to 235 fps average, lowest 1% 81. All release checks passed |
-| 2 Broadway at full quality | In progress. The user looks at pictures after this one |
+| 2 Broadway at full quality | Built behind `?quality=cinematic`: physically based snow, traced fog and contact shadows, bounced light, frame-built edges, pressed grooves. 1440p on a quiet PC: Broadway 190 fps average, lowest 1% 100. 5.2 ms a frame, of which bounce 0.3, fog 0.8, contact 0.3, edges 0.35. Before and after pictures sent to the user; waiting for their opinion |
 | 3 Light and shadow | Not started |
 | 4 Fog and weather | Not started |
 | 5 Snow | Not started |
 | 6 Trees, rocks, peaks | Not started |
 | 7 Lifts, gates, lodges | Not started |
 | 8 Rider and yeti materials | Not started |
-| 9 Snow Valley | Terrain and routes in progress |
+| 9 Snow Valley | Live (45a9bdb): five runs, test rider finishes all on both gears, live check passed on desktop and phone size. Not tried on a real phone |
 | 10 Finish | Not started |
 
 ## Plan 4 (started 24 Dec 2026)

@@ -49,12 +49,12 @@ export class Cinema {
   private fogNode() {
     return Fn(() => {
       const z = this.depthAt(screenUV), far = this.world(screenUV, max(min(z, 0.999999), 0)), ray = far.sub(this.cam), D = length(ray), dir = ray.div(D).toVar(), S = this.cfg.fogSteps, end = min(D, 1500).toVar();
-      const g = dot(dir, env.sunDir), hg = (k: number) => float((1 - k * k) / 4).div(pow(max(float(1 + k * k).sub(g.mul(2 * k)), 0.001), 1.5)), phase = hg(0.76).mul(0.62).add(hg(0.2).mul(0.4)), sun = sunLight().mul(mix(vec3(1), env.hazeSun, 0.4)).mul(phase).mul(0.5).toVar(), sky = mix(skyLight(vec3(0, 1, 0)), env.haze, 0.75).mul(0.66).toVar();
+      const g = dot(dir, env.sunDir), hg = (k: number) => float((1 - k * k) / 4).div(pow(max(float(1 + k * k).sub(g.mul(2 * k)), 0.001), 1.5)), phase = hg(0.76).mul(0.62).add(hg(0.2).mul(0.4)), sun = mix(sunLight(), vec3(dot(sunLight(), vec3(0.2126, 0.7152, 0.0722))), 0.45).mul(mix(vec3(1), env.hazeSun, 0.3)).mul(phase).mul(0.5).toVar(), sky = mix(skyLight(vec3(0, 1, 0)), env.haze, 0.75).mul(0.66).toVar();
       const j = this.grain(3), T = float(1).toVar(), L = vec3(0).toVar(), t0 = float(0).toVar();
       Loop(S, ({ i }: any) => {
         const f = float(i).add(j).div(S), t1 = f.mul(f).mul(end), dt = float(i).add(1).div(S).mul(float(i).add(1).div(S)).sub(float(i).div(S).mul(float(i).div(S))).mul(end), p = this.cam.add(dir.mul(t1)).toVar(); void t0;
         const s = SHADE.at(p.xz).toVar(), up = p.y.sub(s.x), n = noise(p.xz.mul(0.0031).add(vec2(env.time.mul(env.wind.mul(0.004).add(0.0012)), p.y.mul(0.0042)))).z, n2 = noise(p.xz.mul(0.017).add(vec2(env.time.mul(env.wind.mul(0.02).add(0.004)), p.y.mul(0.02)))).z;
-        const wisp = smoothstep(0.4, 0.68, n.mul(0.72).add(n2.mul(0.28))), low = exp(max(p.y.sub(env.valleyY), 0).mul(-0.006)), ground = exp(max(up, 0).div(-14)), den = env.air.mul(float(0.00013).add(low.mul(env.valley.mul(0.8).add(0.2)).mul(0.0015).mul(wisp.mul(1.1).add(0.25))).add(ground.mul(env.mist).mul(0.0052).mul(wisp.add(0.1)))).toVar();
+        const wisp = smoothstep(0.4, 0.68, n.mul(0.72).add(n2.mul(0.28))), low = exp(max(p.y.sub(env.valleyY), 0).mul(-0.006)), ground = exp(max(up, 0).div(-14)), den = env.air.mul(float(0.00008).add(low.mul(env.valley.mul(0.8).add(0.2)).mul(0.0008).mul(wisp.mul(1.1).add(0.25))).add(ground.mul(env.mist).mul(0.0052).mul(wisp.add(0.1)))).toVar();
         // Lit only above the shadow that the ridge or the trees throw
         const vis = smoothstep(-1.5, 3, p.y.sub(max(s.y, s.z))), a = float(1).sub(exp(den.mul(dt).negate()));
         L.addAssign(sun.mul(vis).add(sky).mul(a).mul(T)); T.mulAssign(float(1).sub(a));
