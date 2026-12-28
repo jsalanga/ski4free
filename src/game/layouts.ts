@@ -15,9 +15,10 @@
  */
 import { BIG_BEAR_LAYOUTS } from './bigbear';
 import { PARK_CITY_LAYOUTS } from './parkcity';
+import { SNOW_VALLEY_LAYOUTS } from './snowvalley';
 export interface Section { from: number; seq: string }
 export const LAYOUTS: Record<string, Section[]> = {
-  ...BIG_BEAR_LAYOUTS, ...PARK_CITY_LAYOUTS,
+  ...BIG_BEAR_LAYOUTS, ...PARK_CITY_LAYOUTS, ...SNOW_VALLEY_LAYOUTS,
   'easy-rider': [{ from: 57, seq: 'hip who>> box<+kS | kM long<+kS | kM log>+kS< wall<' }],
   'broadway': [{ from: 40, seq: 'kL<+kM> hip | kL step | who long<+kL> kM bend<+hip>' }],
   'saddle-main-park': [{ from: 82, seq: 'kL who> kM | hip wall hip> | rol lip lip' }, { from: 1015, seq: 'duo<+log> kL kX | kink<+box> kX bend<+down>' }, { from: 1481, seq: 'pipe |' }],
