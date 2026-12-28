@@ -8,7 +8,7 @@ const SPAN = 48, HALF = SPAN / 2, PX = 2048, MAX = 192;
 export class Grooves {
   /** The one in use, or null when this look is off. */ static now: Grooves | null = null;
   private rt = new THREE.RenderTarget(PX, PX, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false }); private at0 = uniform(new THREE.Vector2(1e6, 1e6)); private off = uniform(new THREE.Vector2());
-  private press: THREE.Mesh; private wipe: THREE.Mesh; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private cx = 1e6; private cz = 1e6; private n = 0; private w = 0; private node: any;
+  private press: THREE.Mesh; private wipe: THREE.Mesh; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private cx = 1e6; private cz = 1e6; private n = 0; private w = 0; private next = 0; /** Middle of each waiting press. */ private mid = new Float32Array(MAX * 2); private node: any;
   constructor(readonly r: THREE.WebGPURenderer) {
     const t = this.rt.texture; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; this.node = texture(t);
     const make = (n: number) => { const g = new THREE.BufferGeometry(), ix: number[] = []; for (let i = 0; i < n; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); g.setIndex(ix); for (const [k, s] of [['position', 3], ['q', 4], ['s', 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4 * s), s).setUsage(THREE.DynamicDrawUsage) as THREE.BufferAttribute); g.setDrawRange(0, 0); return g; };
@@ -21,7 +21,7 @@ export class Grooves {
   /** Draws a shape in every copy of the tile it touches. */
   private put(kind: 'press' | 'wipe', c: number[], q: number[][], s: number, e = 0) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < 4; k++) { x0 = Math.min(x0, c[k * 2]); x1 = Math.max(x1, c[k * 2]); z0 = Math.min(z0, c[k * 2 + 1]); z1 = Math.max(z1, c[k * 2 + 1]); }
-    for (let tx = Math.floor(x0 / SPAN); tx <= Math.floor(x1 / SPAN); tx++) for (let tz = Math.floor(z0 / SPAN); tz <= Math.floor(z1 / SPAN); tz++) { const l = c.map((v, k) => v - (k % 2 ? tz : tx) * SPAN); if (kind === 'press') { if (this.n < MAX) this.quad(this.press, this.n++, l, q, s, e); } else if (this.w < 32) this.quad(this.wipe, this.w++, l, q, s); }
+    for (let tx = Math.floor(x0 / SPAN); tx <= Math.floor(x1 / SPAN); tx++) for (let tz = Math.floor(z0 / SPAN); tz <= Math.floor(z1 / SPAN); tz++) { const l = c.map((v, k) => v - (k % 2 ? tz : tx) * SPAN); if (kind === 'press') { /* after a long hitch the newest marks matter, not the oldest */ const i = this.next; this.next = (i + 1) % MAX; this.n = Math.min(MAX, this.n + 1); this.mid[i * 2] = (x0 + x1) / 2; this.mid[i * 2 + 1] = (z0 + z1) / 2; this.quad(this.press, i, l, q, s, e); } else if (this.w < 32) this.quad(this.wipe, this.w++, l, q, s); }
   }
   /** Presses a line from a to b: half width, depth and height of the pushed-up edge, in metres. `fade` 1 lets both ends run out. */
   stamp(ax: number, az: number, bx: number, bz: number, w: number, depth: number, berm: number, fade = 0) {
@@ -33,13 +33,15 @@ export class Grooves {
     const o = this.off.value as THREE.Vector2, nx = Math.round(x + o.x), nz = Math.round(z + o.y), box = (x0: number, z0: number, x1: number, z1: number) => { if (x1 > x0 && z1 > z0) this.put('wipe', [x0, z0, x1, z0, x1, z1, x0, z1], [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 0); };
     if (Math.abs(nx - this.cx) >= SPAN || Math.abs(nz - this.cz) >= SPAN) { box(nx - HALF, nz - HALF, nx + HALF, nz + HALF); } else { if (nx > this.cx) box(this.cx + HALF, nz - HALF, nx + HALF, nz + HALF); else box(nx - HALF, nz - HALF, this.cx - HALF, nz + HALF); if (nz > this.cz) box(nx - HALF, this.cz + HALF, nx + HALF, nz + HALF); else box(nx - HALF, nz - HALF, nx + HALF, this.cz - HALF); }
     this.cx = nx; this.cz = nz; (this.at0.value as THREE.Vector2).set(nx - o.x, nz - o.y); if (!this.n && !this.w) return;
-    for (const [m, c] of [[this.press, this.n], [this.wipe, this.w]] as const) { m.visible = c > 0; m.geometry.setDrawRange(0, c * 6); for (const k of ['position', 'q', 's']) m.geometry.getAttribute(k).needsUpdate = true; } this.n = this.w = 0;
+    // Marks from outside the map would land in the wrong place, as it repeats
+    const at = this.press.geometry.getAttribute('position'); for (let i = 0; i < this.n; i++) if (Math.abs(this.mid[i * 2] - nx) > HALF || Math.abs(this.mid[i * 2 + 1] - nz) > HALF) for (let k = 0; k < 4; k++) at.setXYZ(i * 4 + k, 0, 0, 0);
+    for (const [m, c] of [[this.press, this.n], [this.wipe, this.w]] as const) { m.visible = c > 0; m.geometry.setDrawRange(0, c * 6); for (const k of ['position', 'q', 's']) m.geometry.getAttribute(k).needsUpdate = true; } this.n = this.w = this.next = 0;
     const r = this.r as any, was = r.getRenderTarget(), auto = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = false; r.render(this.scene, this.cam); r.autoClear = auto; r.setRenderTarget(was);
   }
   /** Where skis last left the snow: tracks run out softly there. */
   private lifts = [0, 1, 2, 3, 4, 5, 6, 7].map(() => uniform(new THREE.Vector2(1e6, 1e6))); private li = 0;
   lift(x: number, z: number) { (this.lifts[this.li++ % 8].value as THREE.Vector2).set(x, z); }
-  clear() { for (const l of this.lifts) (l.value as THREE.Vector2).set(1e6, 1e6); this.cx = this.cz = 1e6; this.n = this.w = 0; }
+  clear() { for (const l of this.lifts) (l.value as THREE.Vector2).set(1e6, 1e6); this.cx = this.cz = 1e6; this.n = this.w = this.next = 0; }
   /** The endless mountain moved its origin. */
   shift(dx: number, dz: number) { const o = this.off.value as THREE.Vector2; o.x -= dx; o.y -= dz; this.at0.value.x += dx; this.at0.value.y += dz; for (const l of this.lifts) { l.value.x += dx; l.value.y += dz; } }
   /** Depth, pushed-up edge, wall slope and a little shadow at a world position. */

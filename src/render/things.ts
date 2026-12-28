@@ -9,7 +9,7 @@ const KIT: Record<string, [number, number, number, number]> = {
   'tower-pad': [30, 30, 100, 900], 'b-net': [120, 25, 80, 700], 'trail-sign': [12, 40, 130, 900], 'snow-gun': [24, 35, 120, 1100], bench: [12, 25, 80, 500], groomer: [4, 45, 150, 1400], lamp: [16, 25, 80, 900], 'ski-rack': [10, 25, 80, 600], snowmobile: [6, 30, 100, 700],
 };
 /** Boulders in place of the chiselled ones. */
-const STONES: typeof KIT = { 'rock-a': [1800, 22, 110, 1900], 'rock-b': [1800, 22, 110, 1900], 'rock-c': [1800, 22, 110, 1900], 'rock-d': [1800, 22, 110, 1900], 'rock-e': [500, 45, 180, 2600] };
+const STONES: typeof KIT = { 'rock-a': [2400, 22, 110, 1900], 'rock-b': [2400, 22, 110, 1900], 'rock-c': [2400, 22, 110, 1900], 'rock-d': [2400, 22, 110, 1900], 'rock-e': [500, 45, 180, 2600] };
 /** Cloth colours for the flags on jumps. */
 export const CLOTH = { green: '#35c46a', blue: '#2d6bff', orange: '#ff8a1f', red: '#ff3b5c', purple: '#a45cff', yellow: '#ffc22e', teal: '#27c7d8' };
 /** A copy of a model whose white cloth is dyed. */
