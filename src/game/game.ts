@@ -14,7 +14,7 @@ import { loadHero, type HeroAsset } from '../render/hero';
 import { RiderModel } from '../render/riderModel';
 import { buildRocks } from '../render/rocks';
 import { rockField } from './rocks';
-import { buildSky, PaintedClouds } from '../render/sky';
+import { buildSky, PaintedClouds, type Skyline } from '../render/sky';
 import { Terrain } from '../render/terrain';
 import { Forest } from '../render/trees';
 import { createUI } from '../ui';
@@ -104,7 +104,9 @@ export class Game {
   }
   private applySettings() { const s = this.save.settings; this.audio.setVolumes(s.music, s.sfx, s.muted); this.chase.motion = s.reduceMotion ? 0.15 : 1; }
   private resize() { this.chase.cam.aspect = innerWidth / innerHeight; this.chase.cam.updateProjectionMatrix(); this.engine.resize(); this.ui.setTouchVisible(isTouch()); }
-  private usePreset(id: string) { const b = PRESETS[courseDef(id)?.preset ?? (id in PRESETS ? id : 'morning')]; if (this.bakedPreset === b.name) return; this.bakedPreset = b.name; applyPreset(b); this.terrain.bakeSun(env.sunDir.value as THREE.Vector3); }
+  private usePreset(id: string, riding = false) { const b = PRESETS[courseDef(id)?.preset ?? (id in PRESETS ? id : 'morning')]; this.placeClouds(courseDef(id) ? id : this.mountain.view.course, b.skyline ?? 'towers', riding); if (this.bakedPreset === b.name) return; this.bakedPreset = b.name; applyPreset(b); this.terrain.bakeSun(env.sunDir.value as THREE.Vector3); }
+  /** The clouds are arranged around the way a run points. Every other run gets the mirror image, so neighbours differ even in the same weather. The menus look back up the hill. */
+  private placeClouds(id: string, sky: Skyline, riding: boolean) { const l = this.assets.json.courses.find(c => c.id === id)?.line; if (!l) return; const a = l[0], b = l[l.length - 1]; this.clouds.arrange(sky, Math.atan2(b[0] - a[0], a[2] - b[2]) + (riding ? 0 : Math.PI), this.mountain.order.indexOf(id) % 4 > 1); }
   /** Slides the picture sideways to make room for the results panel. three.js overwrites the aspect ratio in setViewOffset, so put it back. */
   private shiftView(x: number, y = 0) { const c = this.chase.cam; if (x || y) c.setViewOffset(1, 1, x, y, 1, 1); else c.clearViewOffset(); c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   toMenu() { this.leaveWild(); this.state = 'menu'; this.shiftView(0); this.input.riding = false; this.menuInit = false; this.hideRider(); this.audio.music('menu'); this.engine.speed.value = 0; this.usePreset(this.mountain.preset); }
@@ -112,7 +114,7 @@ export class Game {
   private hideRider() { this.setStage(false); for (const m of this.models.values()) m.show(false); for (const f of this.fxs.values()) for (const t of f.tracks) t.mesh.visible = false; }
   start(id: string, d: Discipline, bot: boolean | { tricks?: boolean } = false, mode: Mode = 'score') {
     if (!courseDef(id) || !this.assets.json.courses.some(c => c.id === id)) return; this.leaveWild(); this.shiftView(0); if (!this.course || this.course.id !== id) { if (this.props) { this.engine.scene.remove(this.props); this.props.traverse(o => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).geometry.dispose(); (o as any).dispatchEvent({ type: 'dispose' }); } }); /* the event frees the renderer's own per-mesh objects */ } this.course = buildCourse(this.assets, id); this.props = buildCourseProps(this.assets, this.course, this.terrain, this.propMat, this.engine.shadowNode); this.engine.scene.add(this.props); }
-    this.terrain.setCourse(this.course.line.line); this.usePreset(id); this.hideRider(); this.model = this.ownModel(d); this.model.reset(); this.fx = this.fxs.get(d)!; this.fx.clear(); this.model.show(true); for (const t of this.fx.tracks) t.mesh.visible = true;
+    this.terrain.setCourse(this.course.line.line); this.usePreset(id, true); this.hideRider(); this.model = this.ownModel(d); this.model.reset(); this.fx = this.fxs.get(d)!; this.fx.clear(); this.model.show(true); for (const t of this.fx.tracks) t.mesh.visible = true;
     this.mode = mode; this.model.root.scale.setScalar(1); const free = mode === 'free'; this.rider = new Rider(this.course.world, d, free); this.score = new ScoreKeeper(d); if (!free) this.score.onPopup = p => { this.ui.popup(p); if (p.kind !== 'bad') this.audio.ui(p.kind === 'trick' ? 'trick' : 'combo'); }; this.bot = bot ? new Bot(typeof bot === 'object' ? bot : { tricks: true }) : null;
     this.state = 'count'; this.countT = 3; this.lastCount = 9; this.acc = 0; this.saved = false; this.doneT = 0; this.input.riding = true; this.input.swallowJump = true; this.copyPrev(); this.pos.set(this.rider.x, this.rider.y, this.rider.z); this.chase.snap(this.rider, this.pos, this.assets.field); if (free) this.go(); this.hud.mode = mode; this.placeT = 0; this.ui.show('ride'); this.audio.music('ride', 0); this.last = performance.now();
   }
@@ -125,7 +127,7 @@ export class Game {
     if (this.opening) return; this.opening = true; const was = this.manual; this.keepDistance(); this.input.riding = false; this.state = 'menu'; this.ui.show('loading'); this.ui.setLoading(0, 'Making a mountain');
     try {
       this.manual = true; this.shiftView(0); await tick(); const first = !this.wild; if (!this.wild) { const w = this.wild = await Classic.make(this.engine); w.world.on({ shift: s => this.onShift(s) }); } const w = this.wild; this.ui.setLoading(0.2, 'Making a mountain');
-      this.bakedPreset = ''; applyPreset(PRESETS.endless); if (!await w.world.start((code && codeToSeed(code)) ?? randomSeed(), env.sunDir.value as THREE.Vector3, 1500, f => this.ui.setLoading(0.2 + f * 0.6, 'Making a mountain'))) return;
+      this.bakedPreset = ''; applyPreset(PRESETS.endless); this.clouds.arrange('towers', Math.PI); if (!await w.world.start((code && codeToSeed(code)) ?? randomSeed(), env.sunDir.value as THREE.Vector3, 1500, f => this.ui.setLoading(0.2 + f * 0.6, 'Making a mountain'))) return;
       for (const o of this.standing) o.visible = false; if (this.props) this.props.visible = false; this.hideRider(); this.mode = 'classic'; const r = this.rider = w.enter(d); this.score = new ScoreKeeper(d); this.bot = bot ? new LaneBot({ hits: true }) : null;
       this.model = this.ownModel(d); this.model.reset(); this.model.root.scale.setScalar(1); this.fx = w.fx.get(d)!; this.fx.clear(); this.model.show(true); for (const t of this.fx.tracks) t.mesh.visible = true;
       this.countT = 0; this.acc = 0; this.saved = false; this.doneT = 0; this.input.swallowJump = true; r.vx = Math.sin(r.yaw) * 8; r.vz = Math.cos(r.yaw) * 8; this.copyPrev(); this.pos.set(r.x, r.y, r.z); this.chase.turned = 1; this.chase.snap(r, this.pos, w.world.field);

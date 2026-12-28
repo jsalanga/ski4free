@@ -29,7 +29,7 @@ export class Engine {
     const star = Fn(() => { const q = screenUV.sub(this.sunUV).mul(vec2(this.aspect, 1)), r = length(q), an = atan(q.y, q.x), arm = (n: number, o: number, k: number) => pow(max(N.cos(an.mul(n / 2).add(o)).abs(), 0.0001), k); let open: any = float(0); for (const [x, y] of [[0, 0], [0.006, 0.004], [-0.006, 0.005], [0.002, -0.008]]) open = open.add(float(1).sub(src.sample(clamp(this.sunUV.add(vec2(x, y)), 0.001, 0.999)).a).mul(0.25));
       const rays = arm(6, 0.35, 220).mul(exp(r.mul(-7))).add(arm(8, 1.1, 420).mul(exp(r.mul(-11))).mul(0.7)).mul(1.1), core = exp(r.mul(-48)).mul(1.1).add(exp(r.mul(-9)).mul(0.13)); let gh: any = vec3(0);
       for (const [k, s, cr, cg, cb] of [[0.55, 0.028, 0.5, 0.8, 1], [0.8, 0.014, 1, 0.55, 0.75], [1.25, 0.05, 0.45, 0.65, 1], [1.5, 0.02, 0.7, 1, 0.75]]) { const p = mix(this.sunUV, vec2(1).sub(this.sunUV), k), w = length(screenUV.sub(p).mul(vec2(this.aspect, 1))); gh = gh.add(vec3(cr, cg, cb).mul(smoothstep(s, s * 0.8, w).mul(smoothstep(0, s, w).mul(0.7).add(0.3))).mul(0.085)); }
-      return env.hazeSun.mul(rays.add(core)).add(gh).mul(open).mul(this.sunOn).mul(env.painted); })(); col = col.add(star);
+      return env.hazeSun.mul(rays.add(core)).add(gh).mul(open).mul(this.sunOn).mul(env.star); })(); col = col.add(star);
     const g = Fn(() => {
       let c: any = max(col, 0).toVar(); const a = 0.62; c = mix(c, float(a).add(float(1 - a).mul(float(1).sub(exp(c.sub(a).div(1 - a).negate().mul(1.02))))), step(a, c));
       const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, env.painted.mul(0.12).add(1.13)); c = mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), 0.2); c = c.mul(mix(vec3(0.965, 0.985, 1.06), vec3(1.005, 1, 1), smoothstep(0.1, 0.7, l)));

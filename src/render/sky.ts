@@ -16,30 +16,44 @@ export function buildSky(): THREE.Mesh {
     return { a: cov.mul(fade), c: c1.add(env.hazeSun.mul(edge).mul(pow(s, 5)).mul(0.35)) };
   };
   const hi = layer(0.6, 0.16, 0.0008, float(0.66).sub(env.cloud.mul(0.16)), 1, 2.6), lo = layer(0.42, 0.42, 0.0016, float(0.66).sub(env.cloud.mul(0.2)), 2.4, 1);
-  c = mix(c, hi.c, clamp(hi.a.mul(0.26).mul(float(1).sub(env.painted)), 0, 1)); c = mix(c, lo.c, clamp(lo.a.mul(mix(0.95, 1, smoothstep(0.8, 1, env.cloud))).mul(float(1).sub(env.painted)), 0, 1));
+  c = mix(c, hi.c, clamp(hi.a.mul(0.26).mul(env.veil), 0, 1)); c = mix(c, lo.c, clamp(lo.a.mul(mix(0.95, 1, smoothstep(0.8, 1, env.cloud))).mul(env.veil), 0, 1));
   m.outputNode = N.vec4(c, 0); // alpha 0 marks open sky for the light shafts
   const mesh = new THREE.Mesh(g, m); mesh.scale.setScalar(40000); mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.onBeforeRender = () => {}; return mesh;
 }
 
-/** [cell, azimuth from north, height of the base above the horizon, width, mirrored, haze]: all in degrees. Cells: 0-3 towers, 4-5 small, 6-7 wisps. */
-const SKY: [number, number, number, number, number, number][] = [
-  [6, 20, 24, 62, 0, 0], [7, -52, 20, 66, 0, 0], [6, 92, 22, 70, 1, 0], [7, 165, 22, 70, 1, 0], [6, 238, 22, 70, 0, 0],
-  [2, -8, -2.5, 26, 1, 0.62], [1, 58, -2.5, 28, 0, 0.6], [2, 104, -2.5, 30, 0, 0.6], [0, 150, -2.5, 28, 1, 0.6], [2, 200, -2.5, 30, 1, 0.6], [1, 246, -2.5, 28, 1, 0.6], [2, 286, -2.5, 26, 0, 0.6],
-  [0, -36, -2, 44, 0, 0.22], [1, 34, -2, 37, 1, 0.25], [3, 78, -2, 34, 0, 0.25], [0, 126, -2, 44, 1, 0.22], [1, 180, -2, 42, 0, 0.22], [3, 222, -2, 36, 1, 0.25], [0, 268, -2, 44, 1, 0.22],
-  [4, 2, 6, 20, 0, 0.25], [5, 52, 13, 19, 0, 0.08], [4, -68, 15, 22, 1, 0.08], [5, 100, 17, 24, 1, 0.05], [4, 160, 18, 24, 0, 0.05], [5, 206, 16, 22, 0, 0.05], [4, 252, 19, 24, 1, 0.05]];
+/** [cell, azimuth from the way the run points, height of the base above the horizon, width, mirrored, haze]: angles in degrees.
+ *  Cells: 0-3 towers, 4-5 small, 6-7 wisps, 8 anvil, 9 storm wall, 10 twin towers, 11 leaning tower, 12 long bank, 13 wave clouds, 14 puffs, 15 evening bars. */
+type Patch = [number, number, number, number, number, number];
+const LOW: Patch[] = [[2, 3, -2.5, 26, 1, 0.62], [1, 69, -2.5, 28, 0, 0.6], [2, 115, -2.5, 30, 0, 0.6], [0, 161, -2.5, 28, 1, 0.6], [2, 211, -2.5, 30, 1, 0.6], [1, 257, -2.5, 28, 1, 0.6], [2, 297, -2.5, 26, 0, 0.6]];
+const WISPS: Patch[] = [[6, 31, 24, 62, 0, 0], [7, -41, 20, 66, 0, 0], [6, 103, 22, 70, 1, 0], [7, 176, 22, 70, 1, 0], [6, 249, 22, 70, 0, 0]];
+const BACK: Patch[] = [[0, 137, -2, 44, 1, 0.22], [1, 191, -2, 42, 0, 0.22], [3, 233, -2, 36, 1, 0.25], [4, 171, 18, 24, 0, 0.05], [5, 217, 16, 22, 0, 0.05]];
+export type Skyline = 'towers' | 'anvil' | 'wave' | 'fair' | 'evening' | 'storm' | 'puffs' | 'lean';
+const SKIES: Record<Skyline, Patch[]> = {
+  towers: [...WISPS, ...LOW, ...BACK, [0, -25, -2, 44, 0, 0.22], [1, 45, -2, 37, 1, 0.25], [3, 89, -2, 34, 0, 0.25], [0, 279, -2, 44, 1, 0.22], [4, 13, 6, 20, 0, 0.25], [5, 63, 13, 19, 0, 0.08], [4, -57, 15, 22, 1, 0.08], [5, 111, 17, 24, 1, 0.05], [4, 263, 19, 24, 1, 0.05]],
+  anvil: [[7, -30, 26, 60, 1, 0], [6, 60, 24, 62, 0, 0], ...LOW, ...BACK, [8, -20, -2, 42, 0, 0.16], [5, 14, 3, 22, 1, 0.3], [10, 38, -2.5, 30, 0, 0.34], [2, 78, -2, 40, 1, 0.25], [11, -68, -2, 38, 1, 0.25], [4, 24, 17, 15, 0, 0.06], [5, -52, 20, 18, 0, 0.05], [8, 270, -2, 44, 1, 0.22]],
+  wave: [[7, -10, 30, 70, 0, 0], [6, 64, 22, 66, 1, 0], [7, 140, 24, 70, 0, 0], [6, 215, 22, 70, 0, 0], ...LOW, [13, -24, 13, 46, 0, 0.05], [13, 27, 19, 36, 1, 0.03], [13, 70, 10, 44, 0, 0.1], [13, -78, 14, 46, 1, 0.06], [13, 150, 14, 50, 0, 0.06], [13, 230, 12, 50, 1, 0.06], [12, 22, 0, 40, 0, 0.42], [12, -42, 0.5, 42, 1, 0.4], [12, 95, 0, 44, 1, 0.4], [12, 190, 0, 46, 0, 0.4], [3, 52, -3, 22, 1, 0.45]],
+  fair: [[6, -36, 24, 60, 1, 0], [7, 50, 28, 60, 0, 0], ...LOW, [4, -27, 12, 27, 0, 0.05], [5, 9, 19, 23, 1, 0.02], [4, 36, 9, 24, 1, 0.1], [5, -8, 5, 15, 0, 0.26], [4, 21, 5.5, 13, 1, 0.3], [5, 62, 18, 30, 0, 0.04], [5, -62, 20, 32, 1, 0.03], [4, 98, 12, 30, 0, 0.08], [5, 140, 17, 30, 1, 0.05], [4, 186, 12, 32, 0, 0.06], [5, 232, 18, 30, 0, 0.05], [4, 276, 10, 28, 1, 0.08], [12, 74, 1, 40, 0, 0.4], [12, -52, 1, 38, 1, 0.42]],
+  evening: [[6, 0, 30, 74, 0, 0], ...LOW, [15, -22, 12, 58, 0, 0.02], [15, 32, 17, 54, 1, 0.02], [15, 84, 11, 58, 0, 0.04], [15, 140, 15, 60, 1, 0.04], [15, 206, 12, 60, 0, 0.04], [15, 268, 15, 60, 1, 0.04], [12, 12, 4, 44, 0, 0.18], [12, -48, 3, 46, 1, 0.2], [12, 62, 3, 44, 1, 0.22], [12, 160, 3, 50, 0, 0.2], [12, 230, 3, 50, 1, 0.2], [3, -30, -2.5, 25, 0, 0.36], [11, 48, -3, 27, 1, 0.38]],
+  storm: [...LOW, [9, -26, -3, 56, 0, 0.12], [9, 30, -4, 50, 1, 0.2], [2, 3, -2, 34, 0, 0.36], [9, 82, -3, 58, 0, 0.14], [9, 136, -3, 56, 1, 0.14], [9, 192, -3, 60, 0, 0.14], [9, 244, -3, 56, 1, 0.14], [9, 292, -4, 50, 0, 0.18], [8, 56, -2, 40, 1, 0.2], [12, -12, 21, 60, 0, 0], [12, 48, 24, 60, 1, 0], [12, -72, 22, 60, 1, 0], [12, 118, 22, 64, 0, 0], [12, 190, 23, 64, 1, 0], [12, 250, 22, 64, 0, 0]],
+  puffs: [[7, 66, 22, 60, 1, 0], [6, 150, 22, 70, 0, 0], [7, 240, 22, 70, 1, 0], ...LOW, [14, -20, 18, 50, 0, 0.34], [14, 28, 24, 46, 1, 0.34], [14, 84, 17, 52, 0, 0.34], [14, -76, 20, 52, 1, 0.34], [14, 150, 18, 56, 0, 0.34], [14, 215, 20, 56, 1, 0.34], [2, -34, -2.5, 32, 0, 0.3], [10, 34, -3, 25, 1, 0.36], [12, 0, 1, 36, 1, 0.42], [1, 78, -2, 34, 0, 0.3], [2, 190, -2, 38, 1, 0.3], [0, 262, -2, 38, 0, 0.28]],
+  lean: [[7, 16, 27, 64, 0, 0], [6, -56, 22, 64, 1, 0], ...LOW, ...BACK, [11, 26, -2, 45, 0, 0.18], [2, -14, -2.5, 27, 0, 0.36], [10, -46, -2, 36, 1, 0.24], [5, -20, 16, 21, 0, 0.06], [4, 4, 12, 13, 1, 0.14], [3, 72, -2, 34, 1, 0.25], [4, 60, 20, 22, 1, 0.04], [11, 280, -2, 44, 1, 0.22]],
+};
 /** The painted sky: sculpted cloud towers on the horizon, lit by whatever sun is up. */
 export class PaintedClouds {
-  readonly mesh: THREE.Mesh; private asked = false; private tex = new THREE.Texture(); private ready = uniform(0);
-  constructor(readonly small: boolean) {
-    const g = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [], inf: number[] = [], ix: number[] = [], rad = Math.PI / 180, R = 38000;
-    SKY.forEach(([cell, az, el, wide, flip, hz], n) => { const top = cell < 4, aspect = top ? 1280 / 1024 : 768 / 1024, x0 = (cell % 4) / 4, y0 = top ? 0 : 0.625, vh = top ? 0.625 : 0.375, N0 = 8, tall = wide * aspect;
+  readonly mesh: THREE.Mesh; private asked = false; private tex = new THREE.Texture(); private ready = uniform(0); private heading = 0; private shown = '';
+  /** Lays out a sky around the way a run points. Mirrored, the same clouds make a different picture. */
+  arrange(sky: Skyline, heading: number, mirror = false) {
+    this.heading = heading; const key = sky + mirror; if (this.shown === key) return; this.shown = key; const g = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [], inf: number[] = [], ix: number[] = [], rad = Math.PI / 180, R = 38000;
+    SKIES[sky].forEach(([cell, az0, el, wide, flip0, hz], n) => { const az = mirror ? -az0 : az0, flip = mirror ? !flip0 : !!flip0, top = cell % 8 < 4, aspect = top ? 1280 / 1024 : 768 / 1024, x0 = (cell % 4) / 4, y0 = (cell < 8 ? 0 : 0.5) + (top ? 0 : 0.3125), vh = top ? 0.3125 : 0.1875, N0 = 8, tall = wide * aspect, wisp = cell === 6 || cell === 7;
       // Curved patches, so nothing leans or stretches as the camera turns
-      for (let j = 0; j <= N0; j++) for (let i = 0; i <= N0; i++) { const u = i / N0, v = j / N0, e = (el + (1 - v) * tall) * rad, a = az * rad + (u - 0.5) * wide * rad / Math.max(0.35, Math.cos((el + tall * 0.35) * rad)); pos.push(Math.sin(a) * Math.cos(e) * R, Math.sin(e) * R, -Math.cos(a) * Math.cos(e) * R); uv.push(x0 + (0.002 + (flip ? 1 - u : u) * 0.996) / 4, y0 + (0.002 + v * 0.996) * vh); inf.push(flip ? -1 : 1, hz, cell > 5 ? 1 : 0, v); }
+      for (let j = 0; j <= N0; j++) for (let i = 0; i <= N0; i++) { const u = i / N0, v = j / N0, e = (el + (1 - v) * tall) * rad, a = az * rad + (u - 0.5) * wide * rad / Math.max(0.35, Math.cos((el + tall * 0.35) * rad)); pos.push(Math.sin(a) * Math.cos(e) * R, Math.sin(e) * R, -Math.cos(a) * Math.cos(e) * R); uv.push(x0 + (0.002 + (flip ? 1 - u : u) * 0.996) / 4, y0 + (0.002 + v * 0.996) * vh); inf.push(flip ? -1 : 1, hz, wisp ? 1 : 0, top || cell < 8 ? v : 0.35 + v * 0.3); }
       const b = n * 81; for (let j = 0; j < N0; j++) for (let i = 0; i < N0; i++) { const a = b + j * 9 + i; ix.push(a, a + 1, a + 9, a + 1, a + 10, a + 9); } });
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('inf', new THREE.Float32BufferAttribute(inf, 4)); g.setIndex(ix);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('inf', new THREE.Float32BufferAttribute(inf, 4)); g.setIndex(ix); this.mesh.geometry.dispose(); this.mesh.geometry = g;
+  }
+  constructor(readonly small: boolean) {
     const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true; this.tex = blank;
     const m = this.mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.fog = false; this.paint(m);
-    this.mesh = new THREE.Mesh(g, m); this.mesh.scale.setScalar(1); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; this.mesh.visible = false;
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; this.mesh.visible = false; this.arrange('towers', 0);
   }
   private mat: THREE.MeshBasicNodeMaterial;
   private paint(m: THREE.MeshBasicNodeMaterial) {
@@ -57,7 +71,7 @@ export class PaintedClouds {
   }
   /** Fetches the picture the first time a painted sky is wanted, and drifts the clouds slowly. */
   update(cam: THREE.Camera) {
-    this.mesh.visible = env.painted.value > 0; if (!this.mesh.visible) return; this.mesh.position.copy(cam.position); this.mesh.rotation.y = Math.sin(env.time.value * 0.004) * 0.12; if (!this.asked) { this.asked = true; void this.load(); }
+    this.mesh.visible = env.painted.value > 0; if (!this.mesh.visible) return; this.mesh.position.copy(cam.position); this.mesh.rotation.y = Math.sin(env.time.value * 0.004) * 0.12 - this.heading; if (!this.asked) { this.asked = true; void this.load(); }
   }
   async load() {
     this.asked = true; try { const r = await fetch(`./sky/clouds${this.small ? '-s' : ''}.webp`); if (!r.ok) throw new Error(String(r.status)); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
