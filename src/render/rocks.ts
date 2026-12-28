@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { MountainAssets } from '../core/heightfield';
 import type { RockField } from '../game/rocks';
 import { env, haze, noise } from './env';
+import { LOOK, lit as real, rough3 } from './real';
 import { N } from './tsl';
 const { normalWorld, normalize, positionWorld, positionLocal, vec2, vec3, float, mix, smoothstep, dot, max, step, varying } = N;
 export function boulder(seed: number, detail: number) {
@@ -13,6 +14,10 @@ export function rockMaterial(sunBaked: any, shadowNode: any) {
   const m = new THREE.MeshBasicNodeMaterial(), n = normalize(normalWorld), p = positionWorld, sunC = env.sun.mul(env.sunPower), near = smoothstep(95, 70, p.sub(env.rider).length()), vis = mix(sunBaked(p, false), sunBaked(p, false).mul(shadowNode), near);
   const st = noise(vec2(p.x.add(p.z).mul(0.07), p.y.mul(0.32))), nz = noise(p.xz.mul(0.21)), l = dot(n, env.sunDir), lit = smoothstep(0, 0.06, l).mul(0.55).add(smoothstep(0.42, 0.5, l).mul(0.45)).mul(vis);
   const rc = mix(vec3(0.12, 0.105, 0.125), vec3(0.38, 0.3, 0.265), st.x.mul(0.7).add(nz.x.mul(0.3))), rock = rc.mul(mix(env.shade.mul(0.95), sunC.mul(1.5), lit)), snow = mix(env.shade.mul(0.95), mix(vec3(1), env.sun, 0.62).mul(env.sunPower), lit.mul(0.75).add(vis.mul(0.25))), cap = smoothstep(0.62, 0.7, n.y.add(nz.z.sub(0.5).mul(0.45)));
+  if (LOOK.real) {
+    const b = rough3(p, n, 0.55, 1.3), f = rough3(p, b.n, 2.6, 1.0), crack = smoothstep(0.3, 0.46, b.m.z).mul(0.6).add(0.4), al = mix(vec3(0.07, 0.066, 0.068), vec3(0.23, 0.2, 0.18), st.x.mul(0.6).add(f.m.z.mul(0.5))).mul(crack), top = smoothstep(0.5, 0.66, b.n.y.add(nz.z.sub(0.5).mul(0.5)).add(f.m.z.sub(0.5).mul(0.3)));
+    m.colorNode = haze(real(p, { albedo: mix(al, vec3(0.9, 0.93, 0.97), top), n: normalize(mix(f.n, n, top.mul(0.7))), rough: mix(float(0.78), 0.65, top), vis, ao: crack.mul(0.4).add(0.6) }), p); return m;
+  }
   m.colorNode = haze(mix(rock, snow, cap), p); void positionLocal; void float; void max; void step; void varying; return m;
 }
 export function buildRocks(a: MountainAssets, rocks: RockField, sunBaked: any, shadowNode: any, frac: number): THREE.Group {

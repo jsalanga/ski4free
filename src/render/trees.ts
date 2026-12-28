@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { MountainAssets } from '../core/heightfield';
-import { cel, env, haze } from './env';
+import { cel, env, haze, noise } from './env';
+import { LOOK, lit, rough3, sunHigh } from './real';
 import { N } from './tsl';
-const { attribute, positionGeometry, vec3, float, sin, cos, fract, mix, smoothstep, abs, normalize, positionWorld, cameraPosition, varying, clamp, screenCoordinate, floor, step, max, Discard, If, Fn } = N;
+const { attribute, positionGeometry, vec3, float, sin, cos, fract, mix, smoothstep, abs, vec2, normalize, positionWorld, cameraPosition, varying, clamp, screenCoordinate, floor, step, max, Discard, If, Fn } = N;
 
 /** Layered conifer. `snow` attribute marks upward surfaces, `tier` drives wind and tone. */
 function conifer(tiers: number, seg: number, trunk: boolean, seed: number, squat = 0): THREE.BufferGeometry {
@@ -67,10 +68,17 @@ export class Forest {
       if (this.bare) {
         const out = clamp(sn, 0, 1), scar = step(0.8, fract(sin(floor(ty.mul(46)).add(rr.mul(90)).mul(12.9)).mul(4375.5))).mul(step(sn, -0.5)), pale = mix(vec3(0.74, 0.72, 0.62), vec3(0.88, 0.87, 0.78), rr), twig = mix(vec3(0.42, 0.33, 0.28), vec3(0.54, 0.42, 0.33), rr);
         const wood = mix(mix(pale, twig, smoothstep(0.05, 0.6, out)), vec3(0.09, 0.08, 0.09), scar.mul(0.85)), dust = smoothstep(0.35, 0.9, normalize(nn).y).mul(step(-0.5, sn)).mul(0.75), base = mix(wood, vec3(0.1, 0.09, 0.1), smoothstep(0.09, 0.0, ty).mul(0.55));
+        if (LOOK.real) return haze(lit(p, { albedo: mix(base.mul(0.8), vec3(0.9, 0.93, 0.97), dust), n: normalize(nn), rough: 0.8, vis: lod === 2 ? sunHigh(p) : vis, ao: smoothstep(0, 0.25, ty).mul(0.4).add(0.6) }), p);
         return haze(cel(mix(base, vec3(0.93, 0.95, 1), dust), normalize(nn), vis, 0.05, 0.12), p);
       }
       const deep = mix(vec3(0.018, 0.075, 0.085), vec3(0.035, 0.125, 0.085), rr), tip = mix(vec3(0.07, 0.21, 0.13), vec3(0.13, 0.25, 0.1), rr), leaf = mix(deep, tip, smoothstep(-0.2, 0.9, ty).mul(0.6).add(smoothstep(0.35, 0.05, sn).mul(0.4)));
       const bark = vec3(0.15, 0.09, 0.075), alb = mix(leaf, bark, step(sn, -0.7)), cap = smoothstep(lod === 2 ? 0.6 : 0.5, lod === 2 ? 0.86 : 0.62, sn.add(rr.sub(0.5).mul(0.24)).add(small.mul(0.06)));
+      if (LOOK.real) {
+        // Needles are dark and a little see-through; snow lies on them in lumps. The heart of the tree is shaded by its own branches
+        const b = rough3(p, normalize(nn), lod === 0 ? 1.7 : 0.6, lod === 0 ? 1.5 : 0.9), fine = lod === 0 ? noise(vec2(p.x.add(p.z).mul(2.3), p.y.mul(3.1))).z : float(0.5), sc = smoothstep(0.34, 0.5, sn.add(rr.sub(0.5).mul(0.2)).add(b.m.z.sub(0.5).mul(1.1)).add(fine.sub(0.5).mul(0.5)));
+        const leafC = alb.mul(fine.mul(0.9).add(0.45)).mul(vec3(1.15, 1.12, 0.85)), inner = smoothstep(-0.35, 0.3, sn).mul(0.6).add(0.4), full = lod === 2 ? sunHigh(p) : vis.mul(sunHigh(p).max(0.3));
+        return haze(lit(p, { albedo: mix(leafC, vec3(0.88, 0.92, 0.97), sc), n: b.n, rough: mix(float(0.62), 0.75, sc), vis: full, ao: inner.mul(smoothstep(0, 0.3, ty).mul(0.35).add(0.65)), thin: float(1).sub(sc).mul(0.5) }), p);
+      }
       const c = cel(mix(alb, vec3(0.93, 0.95, 1), cap), normalize(nn), vis, lod === 0 ? 0.05 : 0.16, 0.07); const under = smoothstep(-0.35, 0.05, sn).mul(0.45).add(0.55);
       return haze(c.mul(under), p);
     })();

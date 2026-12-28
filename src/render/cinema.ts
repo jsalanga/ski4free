@@ -14,7 +14,8 @@ export class Cinema {
   private scene!: THREE.RenderTarget; private light: THREE.RenderTarget; private fog: THREE.RenderTarget; private lit: THREE.RenderTarget; private hist: THREE.RenderTarget; readonly out: THREE.RenderTarget; private quads: Record<string, THREE.QuadMesh> = {};
   private iVP = uniform(new THREE.Matrix4()); private VP = uniform(new THREE.Matrix4()); private pVP = uniform(new THREE.Matrix4()); private cam = uniform(new THREE.Vector3()); private frame = uniform(0); private size = uniform(new THREE.Vector2(1, 1)); private step3 = uniform(new THREE.Vector3()); private keep = uniform(0); private focal = uniform(1); private jit = uniform(new THREE.Vector2());
   private n = 0; private last = new THREE.Vector3(); private lastCam = new THREE.Vector3(); private m = new THREE.Matrix4(); private pj = new THREE.Matrix4(); private cut = true;
-  /** For tests: 0 finished picture, 1 light pass, 2 fog. */ on = { light: uniform(1), contact: uniform(1), fog: uniform(1) };
+  /** Passes to leave out, for measuring what each costs. */ skip = new Set<string>();
+  on = { light: uniform(1), contact: uniform(1), fog: uniform(1) };
   constructor(readonly r: THREE.WebGPURenderer, readonly cfg: CinemaCfg) {
     const rt = (o: any = {}) => { const t = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o }); t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter; t.texture.generateMipmaps = false; return t; };
     const depth = new THREE.DepthTexture(4, 4, THREE.FloatType); this.scene = rt({ depthBuffer: true, depthTexture: depth }); this.light = rt(); this.fog = rt(); this.lit = rt(); this.hist = rt(); this.out = rt();
@@ -48,12 +49,12 @@ export class Cinema {
   private fogNode() {
     return Fn(() => {
       const z = this.depthAt(screenUV), far = this.world(screenUV, max(min(z, 0.999999), 0)), ray = far.sub(this.cam), D = length(ray), dir = ray.div(D).toVar(), S = this.cfg.fogSteps, end = min(D, 1500).toVar();
-      const g = dot(dir, env.sunDir), hg = (k: number) => float((1 - k * k) / 4).div(pow(max(float(1 + k * k).sub(g.mul(2 * k)), 0.001), 1.5)), phase = hg(0.76).mul(0.62).add(hg(0.2).mul(0.4)), sun = sunLight().mul(mix(vec3(1), env.hazeSun, 0.4)).mul(phase).mul(0.5).toVar(), sky = mix(skyLight(vec3(0, 1, 0)), env.haze, 0.5).mul(0.62).toVar();
+      const g = dot(dir, env.sunDir), hg = (k: number) => float((1 - k * k) / 4).div(pow(max(float(1 + k * k).sub(g.mul(2 * k)), 0.001), 1.5)), phase = hg(0.76).mul(0.62).add(hg(0.2).mul(0.4)), sun = sunLight().mul(mix(vec3(1), env.hazeSun, 0.4)).mul(phase).mul(0.5).toVar(), sky = mix(skyLight(vec3(0, 1, 0)), env.haze, 0.75).mul(0.66).toVar();
       const j = this.grain(3), T = float(1).toVar(), L = vec3(0).toVar(), t0 = float(0).toVar();
       Loop(S, ({ i }: any) => {
         const f = float(i).add(j).div(S), t1 = f.mul(f).mul(end), dt = float(i).add(1).div(S).mul(float(i).add(1).div(S)).sub(float(i).div(S).mul(float(i).div(S))).mul(end), p = this.cam.add(dir.mul(t1)).toVar(); void t0;
         const s = SHADE.at(p.xz).toVar(), up = p.y.sub(s.x), n = noise(p.xz.mul(0.0031).add(vec2(env.time.mul(env.wind.mul(0.004).add(0.0012)), p.y.mul(0.0042)))).z, n2 = noise(p.xz.mul(0.017).add(vec2(env.time.mul(env.wind.mul(0.02).add(0.004)), p.y.mul(0.02)))).z;
-        const wisp = smoothstep(0.4, 0.68, n.mul(0.72).add(n2.mul(0.28))), low = exp(max(p.y.sub(env.valleyY), 0).mul(-0.006)), ground = exp(max(up, 0).div(-14)), den = env.air.mul(float(0.00022).add(low.mul(env.valley).mul(0.0011).mul(wisp.mul(1.1).add(0.25))).add(ground.mul(env.mist).mul(0.0052).mul(wisp.add(0.1)))).toVar();
+        const wisp = smoothstep(0.4, 0.68, n.mul(0.72).add(n2.mul(0.28))), low = exp(max(p.y.sub(env.valleyY), 0).mul(-0.006)), ground = exp(max(up, 0).div(-14)), den = env.air.mul(float(0.00013).add(low.mul(env.valley.mul(0.8).add(0.2)).mul(0.0015).mul(wisp.mul(1.1).add(0.25))).add(ground.mul(env.mist).mul(0.0052).mul(wisp.add(0.1)))).toVar();
         // Lit only above the shadow that the ridge or the trees throw
         const vis = smoothstep(-1.5, 3, p.y.sub(max(s.y, s.z))), a = float(1).sub(exp(den.mul(dt).negate()));
         L.addAssign(sun.mul(vis).add(sky).mul(a).mul(T)); T.mulAssign(float(1).sub(a));
@@ -81,7 +82,8 @@ export class Cinema {
         const shade = hit.mul(this.on.contact).mul(smoothstep(160, 90, D)).mul(smoothstep(0.12, 0.5, l)); c.assign(mix(c, c.mul(mix(vec3(0.42, 0.5, 0.68), vec3(1), 0)), shade));
         const ao = mix(float(1), li.a, this.on.light.mul(dark.mul(0.5).add(0.42))); c.mulAssign(mix(vec3(ao), pow(vec3(ao), vec3(1.12, 1.03, 0.9)), 0.8)); c.addAssign(li.rgb.mul(mix(vec3(0.5), clamp(c.div(max(l, 0.04)), 0, 1.6).mul(0.5), 0.6)).mul(dark.mul(0.35).add(0.1)).mul(this.on.light));
       });
-      c.assign(mix(c, c.mul(fogged.a).add(fogged.rgb), this.on.fog)); return vec4(c, src.a);
+      const open = step(0.999999, z); c.assign(mix(c, c.mul(fogged.a).add(fogged.rgb), this.on.fog.mul(mix(float(1), env.painted.mul(-0.85).add(1), open)))); // the painted sky already has its own haze
+      return vec4(c, src.a);
     })();
   }
   /** Builds each frame on the ones before: many slightly shifted pictures make one with smooth edges. */
@@ -111,7 +113,7 @@ export class Cinema {
     const rp = env.rider.value as THREE.Vector3; if (cam.position.distanceToSquared(this.lastCam) > 900) this.cut = true; this.step3.value.copy(rp).sub(this.last); if (this.step3.value.lengthSq() > 100) this.step3.value.set(0, 0, 0); this.last.copy(rp); this.lastCam.copy(cam.position);
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.pj.copy(cam.projectionMatrix); e[8] += jx * 2 / W; e[9] += jy * 2 / H; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); this.jit.value.set(-jx, jy);
     (this.VP.value as THREE.Matrix4).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (this.iVP.value as THREE.Matrix4).copy(this.VP.value as THREE.Matrix4).invert(); this.cam.value.copy(cam.position); this.frame.value = i % 64; this.focal.value = e[5] * 0.5; this.keep.value = this.cut ? 0 : 1; this.cut = false;
-    const pass = (name: string, t: THREE.RenderTarget) => { r.setRenderTarget(t); this.quads[name].render(r); };
+    const pass = (name: string, t: THREE.RenderTarget) => { if (this.skip.has(name)) return; r.setRenderTarget(t); this.quads[name].render(r); };
     r.setRenderTarget(this.scene); r.render(scene, cam); pass('light', this.light); pass('fog', this.fog); pass('mixed', this.lit); pass('settle', this.out); pass('copy', this.hist); r.setRenderTarget(null);
     cam.projectionMatrix.copy(this.pj); cam.projectionMatrixInverse.copy(this.pj).invert(); (this.pVP.value as THREE.Matrix4).copy(this.m);
   }

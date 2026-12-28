@@ -20,7 +20,7 @@ export class Engine {
   private sunUV = uniform(new THREE.Vector2(0.5, 0.5)); private sunVis = uniform(0); private sunOn = uniform(0); speed = uniform(0); fade = uniform(1); private aspect = uniform(1); private slow = 0; private fast = 0; private ema = 1 / 60; private before = 0; private hold = 0; onLost: () => void = () => {}; dynamic = true; private v = new THREE.Vector3();
   constructor(readonly canvas: HTMLCanvasElement, readonly tier: QualityTier, readonly forceWebGL: boolean) { this.cfg = { ...QUALITY[tier] }; LOOK.real = tier === 'cinematic' && !forceWebGL; }
   async init(cam: THREE.PerspectiveCamera) {
-    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL } as any); await this.renderer.init(); (this.renderer as any).onDeviceLost = (i: unknown) => { console.error('Graphics device lost', i); this.onLost(); }; this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL } as any); await this.renderer.init(); (this.renderer as any).onDeviceLost = (i: unknown) => { console.error('Graphics device lost', i); this.onLost(); }; this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; if (this.backend !== 'WebGPU') LOOK.real = false;
     if (LOOK.real) Grooves.now = new Grooves(this.renderer); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.sunLight, R = this.cfg.shadowRange, c = s.shadow.camera; s.castShadow = true; s.shadow.mapSize.set(this.cfg.shadowSize, this.cfg.shadowSize); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03; this.scene.add(s, s.target); this.shadowNode = (shadow as any)(s);
     this.pipe = new (THREE as any).RenderPipeline(this.renderer); this.setCamera(cam); this.resize();
@@ -44,8 +44,8 @@ export class Engine {
   }
   /** The Cinematic grade: exposed for snow, with a film-like shoulder that keeps bright detail, and gentle blue shadows. */
   private film(c0: any) {
-    const c = c0.mul(0.82).toVar(), l0 = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar(), a = 0.5, peak = max(max(c.r, c.g), c.b).toVar(), roll = mix(peak, float(a).add(float(1 - a).mul(float(1).sub(exp(peak.sub(a).div(1 - a).negate())))), step(a, peak)); c.mulAssign(roll.div(max(peak, 0.0001))); c.assign(mix(c, vec3(roll), smoothstep(1.2, 5, peak).mul(0.8)));
-    const l = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar(); void l0; c.assign(mix(vec3(l), c, 1.2)); c.assign(mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), 0.24)); c.mulAssign(mix(vec3(0.95, 0.985, 1.07), vec3(1.012, 1, 0.985), smoothstep(0.08, 0.7, l)));
+    const c = c0.mul(0.95).toVar(), l0 = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar(), a = 0.64, peak = max(max(c.r, c.g), c.b).toVar(), roll = mix(peak, float(a).add(float(1 - a).mul(float(1).sub(exp(peak.sub(a).div(1 - a).negate())))), step(a, peak)); c.mulAssign(roll.div(max(peak, 0.0001))); c.assign(mix(c, vec3(roll), smoothstep(1.2, 5, peak).mul(0.8)));
+    const l = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar(); void l0; c.assign(mix(vec3(l), c, 1.26)); c.assign(mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), 0.24)); c.mulAssign(mix(vec3(0.95, 0.985, 1.07), vec3(1.012, 1, 0.985), smoothstep(0.08, 0.7, l)));
     const q = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), r = length(q), ang = atan(q.y, q.x), streak = noise(vec2(ang.mul(3.1), env.time.mul(1.9).add(r.mul(0.25)))).x.mul(0.5).add(noise(vec2(ang.mul(9.3), env.time.mul(2.7))).y.mul(0.5)); c.addAssign(vec3(0.95, 0.98, 1).mul(smoothstep(0.66, 0.76, streak)).mul(smoothstep(0.62, 1.15, r)).mul(this.speed).mul(0.16));
     c.mulAssign(float(1).sub(smoothstep(0.5, 1.25, r).mul(0.34))); return mix(vec3(0.012, 0.03, 0.09), c, this.fade);
   }

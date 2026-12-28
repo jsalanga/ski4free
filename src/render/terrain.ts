@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { MountainAssets } from '../core/heightfield';
 import { env, haze, noise } from './env';
-import { LOOK, SHADE, snowReal } from './real';
+import { LOOK, SHADE, skyLight, snowReal, sunLight } from './real';
 import { N } from './tsl';
 const { attribute, positionGeometry, vec2, vec3, vec4, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, max, min, pow, abs, sin, cos, varying, uniform, length, Fn, reflect, step } = N;
 
@@ -123,10 +123,11 @@ export class Terrain {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('wet', new THREE.BufferAttribute(wet, 1)); g.setIndex(ix);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), p = positionWorld, nn = normalize(varying(attribute('normal', 'vec3'))), nz = noise(p.xz.mul(0.0011)), rotP = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6))), nf = mix(noise(p.xz.mul(0.0019)), noise(rotP.mul(0.0031)), 0.5);
     const l = dot(nn, env.sunDir), steep = float(1).sub(nn.y), rock = smoothstep(0.12, 0.26, steep.add(nf.z.sub(0.5).mul(0.08))), treeLine = smoothstep(820, 420, p.y.add(nz.z.sub(0.5).mul(420))), forest = treeLine.mul(smoothstep(0.06, 0.48, nz.x.mul(0.35).add(nz.z.mul(0.35)).add(nf.z.mul(0.3))).mul(0.8).add(0.2)).mul(mix(float(1), smoothstep(0.25, 0.6, mix(noise(p.xz.mul(0.0057)).z, noise(rotP.mul(0.0087)).z, 0.5)).mul(json.id === 'mammoth' ? 0.45 : 0.2).add(json.id === 'mammoth' ? 0.55 : 0.72), smoothstep(5200, 2200, p.sub(cameraPosition).length()))).mul(float(1).sub(rock.mul(0.75)));
+    const real = LOOK.real, bn = real ? normalize(nn.add(vec3(nf.x.sub(0.5), 0, nf.y.sub(0.5)).mul(0.55))) : nn, bl = real ? smoothstep(0, 1, dot(bn, env.sunDir).div(max(env.sunDir.y, 0.22)).max(0).mul(0.72)) : l, glow = (k: number) => sunLight().mul(bl).mul(k).add(skyLight(bn));
     const lit = smoothstep(-0.05, 0.12, l).mul(0.5).add(smoothstep(0.25, 0.4, l).mul(0.5)), sn = mix(env.shade.mul(0.82), mix(vec3(1), env.sun, 0.62).mul(env.sunPower).mul(0.965), lit), rk = vec3(0.16, 0.15, 0.2).mul(mix(env.shade, env.sun.mul(1.7), lit)), fo = vec3(0.045, 0.1, 0.12).mul(mix(env.bounce, env.sun.mul(1.8), lit));
     // The Wasatch in winter: open snow in the valleys and on sunny sides, forest mostly on the shaded north faces
     const utah = json.id === 'park-city' || json.id === 'canyons', woods = utah ? forest.mul(smoothstep(-300, -60, p.y.add(nz.x.sub(0.5).mul(260)))).mul(smoothstep(0.1, -0.16, nn.z.add(nf.z.sub(0.5).mul(0.22))).mul(0.8).add(0.12)) : forest;
-    const col = mix(mix(sn, rk, rock.mul(utah ? 0.5 : 0.85)), fo, woods.mul(0.92));
+    const col = real ? mix(mix(vec3(0.9, 0.93, 0.97), vec3(0.17, 0.15, 0.145), rock.mul(utah ? 0.55 : 0.85)), vec3(0.035, 0.062, 0.06).mul(nf.z.add(0.5)), woods.mul(0.88)).mul(glow(1.05)) : mix(mix(sn, rk, rock.mul(utah ? 0.5 : 0.85)), fo, woods.mul(0.92));
     if (wet.some(v => v > 0)) { // open water: dark blue, the sky towards the far shore, and a path of light under the sun
       const near = varying(attribute('wet', 'float')), w = smoothstep(0.44, 0.56, near.add(nf.z.sub(0.5).mul(0.12))), shore = smoothstep(0.12, 0.4, near), v = normalize(cameraPosition.sub(p)), rp = noise(p.xz.mul(0.006)), h = normalize(v.add(env.sunDir).add(vec3(rp.x.sub(0.5).mul(0.09), 0, rp.y.sub(0.5).mul(0.09)))), water = mix(vec3(0.015, 0.075, 0.17).mul(env.bounce.add(0.35)), env.skyMid.mul(0.62), pow(float(1).sub(max(v.y, 0)), 5).mul(0.75)).mul(rp.z.sub(0.5).mul(0.3).add(1.12)).add(env.sun.mul(pow(max(h.y, 0), 260).mul(1.1)));
       m.colorNode = mix(mix(haze(col, p), haze(sn.mul(0.98), p), shore.mul(0.8)), mix(water, haze(water, p), 0.5), w); return this.skyline(g, m);

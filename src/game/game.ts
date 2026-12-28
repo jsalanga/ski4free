@@ -13,7 +13,7 @@ import { buildCourseProps, Lifts, propMaterial } from '../render/props';
 import { loadHero, type HeroAsset } from '../render/hero';
 import { RiderModel } from '../render/riderModel';
 import { Grooves } from '../render/grooves';
-import { loadPics, markRider } from '../render/real';
+import { LOOK, SHADE, loadPics, markRider } from '../render/real';
 import { buildRocks } from '../render/rocks';
 import { rockField } from './rocks';
 import { buildSky, PaintedClouds, type Skyline } from '../render/sky';
@@ -175,7 +175,7 @@ export class Game {
     this.frames++; const paused = this.state === 'paused', g = paused ? 0 : dt * this.timeScale, cam = this.chase.cam; env.time.value += g; const inp = this.input.read(dt);
     if (this.rider && this.state !== 'menu') this.updateRide(g, inp); else this.updateMenu(dt);
     const r = this.state === 'menu' ? null : this.rider; if (r) { env.rider.value.copy(this.pos); this.vel.set(r.vx, r.vy, r.vz); } else { env.rider.value.copy(this.menuLook); this.vel.set(0, 0, 0); }
-    this.clouds.update(cam); this.engine.focus(env.rider.value as THREE.Vector3); if (this.wild?.active) { this.wild.world.update(); const v = this.wild.view.update(cam, this.wild.rider); this.stats.patches = v.patches; this.stats.trees = v.trees; } else { this.stats.patches = this.terrain.update(cam); this.stats.trees = this.forest.update(cam); this.aspens?.update(cam); this.lifts.update(env.time.value, cam.position); } this.flakes.update(cam, this.vel); this.dust.update(g, cam); this.sky.position.copy(cam.position); this.engine.render(cam, dt);
+    this.clouds.update(cam); if (LOOK.real) SHADE.on.value = this.wild?.active ? 0 : 1; this.engine.focus(env.rider.value as THREE.Vector3); if (this.wild?.active) { this.wild.world.update(); const v = this.wild.view.update(cam, this.wild.rider); this.stats.patches = v.patches; this.stats.trees = v.trees; } else { this.stats.patches = this.terrain.update(cam); this.stats.trees = this.forest.update(cam); this.aspens?.update(cam); this.lifts.update(env.time.value, cam.position); } this.flakes.update(cam, this.vel); this.dust.update(g, cam); this.sky.position.copy(cam.position); this.engine.render(cam, dt);
   }
   private updateRide(dt: number, human: import('../core/types').RideInput) {
     const r = this.rider!, s = this.score!, f = this.snow, w = this.wild?.active ? this.wild : null;

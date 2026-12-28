@@ -33,7 +33,7 @@ export const skyLight = (n: any) => {
   const toSun = dot(normalize(env.sunDir.xz), n.xz).mul(0.5).add(0.5); // the bright half of the sky
   return mix(ground, sky.add(env.hazeSun.mul(pow(toSun, 3).mul(0.07))), smoothstep(0.1, 0.75, up));
 };
-export const sunLight = () => mix(vec3(lum(env.sun)), env.sun, 0.85).mul(env.sunPower);
+export const sunLight = () => mix(vec3(lum(env.sun)), env.sun, 1).mul(vec3(1.045, 1, 0.94)).mul(env.sunPower);
 /** GGX highlight. */
 export const ggx = (n: any, v: any, l: any, rough: any) => {
   const h = normalize(v.add(l)), a = rough.mul(rough), a2 = a.mul(a), nh = max(dot(n, h), 0), nl = max(dot(n, l), 0), nv = max(dot(n, v), 0.02), d = nh.mul(nh).mul(a2.sub(1)).add(1), k = a.mul(0.5).add(0.0001);
@@ -55,6 +55,11 @@ export const lit = (p: any, s: Surf) => {
   c = c.add(F.mul(surroundings(reflect(v.negate(), n), rough)).mul(ao.mul(0.8).add(0.2)).mul(mix(float(1), 0.35, rough.mul(float(1).sub(metal)))));
   return s.glow !== undefined ? c.add(s.glow) : c;
 };
+
+/** Sun reaching a point up in the air: above the ridge's shadow, and mostly above the trees' too. */
+export const sunHigh = (p: any) => { const s = SHADE.at(p.xz); return smoothstep(-2, 2.5, p.y.sub(s.y)).mul(mix(float(0.3), 1, smoothstep(-5, 2, p.y.sub(s.z)))); };
+/** Bumps a normal with the shared noise, from the side things are seen from. Size in bumps per metre. */
+export const rough3 = (p: any, n: any, size: number, k: any) => { const w = abs(n), a = noise(p.zy.mul(size)), b = noise(p.xz.mul(size)), c = noise(p.xy.mul(size)), m = a.mul(w.x).add(b.mul(w.y)).add(c.mul(w.z)).div(w.x.add(w.y).add(w.z)); return { n: normalize(n.add(vec3(m.x.sub(0.5), m.z.sub(0.5), m.y.sub(0.5)).mul(k))), m }; };
 
 const hash2 = (q: any) => { const a = fract(sin(dot(q, vec2(127.1, 311.7))).mul(43758.5453)), b = fract(sin(dot(q, vec2(269.5, 183.3))).mul(43758.5453)); return vec2(a, b); };
 /** Ice crystals that flash one at a time as the view moves. Cells grow with distance, so a glint is always about a pixel or two. */
@@ -96,7 +101,7 @@ export function snowReal(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: an
   const wrap = vec3(0.3, 0.2, 0.13), ndl = clamp(vec3(nl).add(wrap).div(wrap.add(1)), 0, 2.6), dif = pow(ndl, vec3(0.78)), visC = vec3(smoothstep(0, 0.82, vis), smoothstep(0, 0.92, vis), smoothstep(0, 1, vis));
   const cavity = clamp(float(1).sub(valley.mul(0.3)).sub(clamp(sunk.mul(3.2), 0, 0.5)).add(clamp(raised.mul(1.2), 0, 0.12)), 0.35, 1.1), ao = mix(0.5, 1, cover.w).mul(cavity), sun = sunLight();
   const tint = mix(vec3(0.9, 0.95, 1), vec3(1, 0.995, 0.985), smoothstep(0.35, 0.65, nBig.x.mul(0.6).add(n1.x.mul(0.4)))), alb = vec3(0.93, 0.945, 0.965).mul(tint).mul(mix(vec3(1), vec3(0.93, 0.965, 1), crust.mul(0.7).add(seam.mul(0.12))));
-  let col = alb.mul(sun.mul(dif).mul(visC).mul(0.66).add(skyLight(N1).mul(1.12).mul(ao)));
+  let col = alb.mul(sun.mul(dif).mul(visC).mul(0.72).add(skyLight(N1).mul(0.98).mul(ao)));
   // Blue light held in dents and tracks
   col = col.add(env.shade.mul(vec3(0.35, 0.65, 1)).mul(clamp(sunk.mul(2.2), 0, 0.3).add(powder.mul(0.03))).mul(vis.mul(0.6).add(0.4)));
   // Backlit crests glow, and packed snow has a broad wet-looking sheen towards the sun

@@ -13,20 +13,20 @@ export class Grooves {
     const t = this.rt.texture; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; this.node = texture(t);
     const make = (n: number) => { const g = new THREE.BufferGeometry(), ix: number[] = []; for (let i = 0; i < n; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); g.setIndex(ix); for (const [k, s] of [['position', 3], ['q', 4], ['s', 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4 * s), s).setUsage(THREE.DynamicDrawUsage) as THREE.BufferAttribute); g.setDrawRange(0, 0); return g; };
     const P = attribute('position', 'vec3'), clip = vec4(P.x.div(SPAN).mul(2).sub(1), float(1).sub(P.y.div(SPAN).mul(2)), 0, 1), mat = () => { const m = new THREE.NodeMaterial(); m.vertexNode = clip; m.depthTest = m.depthWrite = false; m.side = THREE.DoubleSide; m.transparent = true; return m; };
-    // q: across and along in widths, length in widths, depth in metres. s: berm height, unused
-    const q = varying(attribute('q', 'vec4')), s = varying(attribute('s', 'vec2')), over = max(max(q.y.negate(), q.y.sub(q.z)), 0), d = length(vec2(q.x, over)), a = mat(); a.fragmentNode = vec4(smoothstep(1.12, 0.72, d).mul(q.w), smoothstep(0.85, 1.25, d).mul(smoothstep(2.3, 1.35, d)).mul(s.x), 0, 1); a.blending = THREE.CustomBlending; a.blendEquation = THREE.MaxEquation; a.blendSrc = a.blendDst = THREE.OneFactor;
+    // q: across and along in widths, length in widths, depth in metres. s: berm height, soft ends
+    const q = varying(attribute('q', 'vec4')), s = varying(attribute('s', 'vec2')), over = max(max(q.y.negate(), q.y.sub(q.z)), 0), d = length(vec2(q.x, over)), ease = N.mix(float(1), smoothstep(-1, 0.45, q.y.div(q.z)).mul(smoothstep(1.1, 0.5, q.y.div(q.z))), s.y), a = mat(); a.fragmentNode = vec4(smoothstep(1.12, 0.72, d).mul(q.w).mul(ease), smoothstep(0.85, 1.25, d).mul(smoothstep(2.3, 1.35, d)).mul(s.x).mul(ease), 0, 1); a.blending = THREE.CustomBlending; a.blendEquation = THREE.MaxEquation; a.blendSrc = a.blendDst = THREE.OneFactor;
     const z = mat(); z.fragmentNode = vec4(0, 0, 0, 1); z.blending = THREE.NoBlending; this.press = new THREE.Mesh(make(MAX), a); this.wipe = new THREE.Mesh(make(32), z); this.wipe.renderOrder = 0; this.press.renderOrder = 1; for (const m of [this.wipe, this.press]) { m.frustumCulled = false; this.scene.add(m); }
   }
-  private quad(m: THREE.Mesh, i: number, c: number[], q: number[][], s: number) { const g = m.geometry, p = g.getAttribute('position'), a = g.getAttribute('q'), b = g.getAttribute('s'); for (let k = 0; k < 4; k++) { p.setXYZ(i * 4 + k, c[k * 2], c[k * 2 + 1], 0); a.setXYZW(i * 4 + k, q[k][0], q[k][1], q[k][2], q[k][3]); b.setXY(i * 4 + k, s, 0); } }
+  private quad(m: THREE.Mesh, i: number, c: number[], q: number[][], s: number, e = 0) { const g = m.geometry, p = g.getAttribute('position'), a = g.getAttribute('q'), b = g.getAttribute('s'); for (let k = 0; k < 4; k++) { p.setXYZ(i * 4 + k, c[k * 2], c[k * 2 + 1], 0); a.setXYZW(i * 4 + k, q[k][0], q[k][1], q[k][2], q[k][3]); b.setXY(i * 4 + k, s, e); } }
   /** Draws a shape in every copy of the tile it touches. */
-  private put(kind: 'press' | 'wipe', c: number[], q: number[][], s: number) {
+  private put(kind: 'press' | 'wipe', c: number[], q: number[][], s: number, e = 0) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < 4; k++) { x0 = Math.min(x0, c[k * 2]); x1 = Math.max(x1, c[k * 2]); z0 = Math.min(z0, c[k * 2 + 1]); z1 = Math.max(z1, c[k * 2 + 1]); }
-    for (let tx = Math.floor(x0 / SPAN); tx <= Math.floor(x1 / SPAN); tx++) for (let tz = Math.floor(z0 / SPAN); tz <= Math.floor(z1 / SPAN); tz++) { const l = c.map((v, k) => v - (k % 2 ? tz : tx) * SPAN); if (kind === 'press') { if (this.n < MAX) this.quad(this.press, this.n++, l, q, s); } else if (this.w < 32) this.quad(this.wipe, this.w++, l, q, s); }
+    for (let tx = Math.floor(x0 / SPAN); tx <= Math.floor(x1 / SPAN); tx++) for (let tz = Math.floor(z0 / SPAN); tz <= Math.floor(z1 / SPAN); tz++) { const l = c.map((v, k) => v - (k % 2 ? tz : tx) * SPAN); if (kind === 'press') { if (this.n < MAX) this.quad(this.press, this.n++, l, q, s, e); } else if (this.w < 32) this.quad(this.wipe, this.w++, l, q, s); }
   }
-  /** Presses a line from a to b: half width, depth and height of the pushed-up edge, in metres. */
-  stamp(ax: number, az: number, bx: number, bz: number, w: number, depth: number, berm: number) {
+  /** Presses a line from a to b: half width, depth and height of the pushed-up edge, in metres. `fade` 1 lets both ends run out. */
+  stamp(ax: number, az: number, bx: number, bz: number, w: number, depth: number, berm: number, fade = 0) {
     const o = this.off.value as THREE.Vector2; ax += o.x; bx += o.x; az += o.y; bz += o.y; const L = Math.hypot(bx - ax, bz - az), dx = L > 1e-4 ? (bx - ax) / L : 1, dz = L > 1e-4 ? (bz - az) / L : 0, R = 2.4, e = w * R, n = L / w, X = (u: number, end: number) => [(end ? bx : ax) + dx * (end ? e : -e) - dz * u * e, (end ? bz : az) + dz * (end ? e : -e) + dx * u * e];
-    this.put('press', [...X(-1, 0), ...X(1, 0), ...X(1, 1), ...X(-1, 1)], [[-R, -R, n, depth], [R, -R, n, depth], [R, n + R, n, depth], [-R, n + R, n, depth]], berm);
+    this.put('press', [...X(-1, 0), ...X(1, 0), ...X(1, 1), ...X(-1, 1)], [[-R, -R, n, depth], [R, -R, n, depth], [R, n + R, n, depth], [-R, n + R, n, depth]], berm, fade);
   }
   /** Follows the rider, wiping the strip of map that comes round again. */
   update(x: number, z: number) {
