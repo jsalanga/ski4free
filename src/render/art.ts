@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { env, haze } from './env';
 import { LOOK, lit, sunHigh, TICK } from './real';
 import { N } from './tsl';
-const { attribute, varying, positionWorld, normalWorld, cameraPosition, vec2, vec3, float, mix, smoothstep, normalize, cross, dot, max, texture, dFdx, dFdy, faceDirection, uniformArray, int, fract, sin, floor, step, screenCoordinate, If, Discard, Fn, sign } = N;
+const { min, abs, attribute, varying, positionWorld, normalWorld, cameraPosition, vec2, vec3, float, mix, smoothstep, normalize, cross, dot, max, texture, dFdx, dFdy, faceDirection, uniformArray, int, fract, sin, floor, step, screenCoordinate, If, Discard, Fn, sign } = N;
 
 export interface ArtModel { lods: THREE.BufferGeometry[]; radius: number; mid: THREE.Vector3; /** Repeating pieces of rails and boxes: middle, end and leg. */ parts?: Record<string, ArtModel> }
 interface MatRow { index: number; layer: number; tile: number; metalness: number }
@@ -42,7 +42,7 @@ export const bent = (n: any, p: any, uv: any, t: any) => { const dp1 = dFdx(p), 
 /** 1 while sliding a rail: the rail under your feet stays whole. */
 export const GRINDING = N.uniform(0);
 /** Dots that dissolve whatever stands between the camera and the rider. */
-export const seeThrough = (p: any, k: any = float(1)) => { const to = p.sub(cameraPosition), chest = env.rider.add(vec3(0, 1, 0)).sub(cameraPosition), rd = chest.length(), dir = chest.div(rd), along = dot(to, dir), side = to.sub(dir.mul(along)).length(), dots = LOOK.real ? fract(fract(dot(floor(screenCoordinate.xy).add(TICK.mul(5.588238)), vec2(0.06711056, 0.00583715))).mul(52.9829189)) : fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); If(smoothstep(0.82, 0.62, side).mul(smoothstep(rd.sub(0.5), rd.sub(0.9), along)).mul(step(rd, float(14))).mul(1.02).mul(k).greaterThan(dots), () => { Discard(); }); };
+export const seeThrough = (p: any, k: any = float(1)) => { const to = p.sub(cameraPosition), chest = env.rider.add(vec3(0, 1, 0)).sub(cameraPosition), rd = chest.length(), dir = chest.div(rd), along = dot(to, dir), ball = to.sub(dir.mul(along)).length(), flat = dir.xz.div(dir.xz.length().max(0.01)), side = mix(ball, min(ball, abs(to.x.mul(flat.y).sub(to.z.mul(flat.x)))), step(0.6, p.y.sub(env.rider.y))), /* tall posts go as a whole, not just their middle */ dots = LOOK.real ? fract(fract(dot(floor(screenCoordinate.xy).add(TICK.mul(5.588238)), vec2(0.06711056, 0.00583715))).mul(52.9829189)) : fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); If(smoothstep(0.82, 0.62, side).mul(smoothstep(rd.sub(0.5), rd.sub(0.9), along)).mul(step(rd, float(14))).mul(1.02).mul(k).greaterThan(dots), () => { Discard(); }); };
 
 const mats = new Map<string, THREE.Material>();
 /** The one material every model wears. Far things use the heights of the shadows in place of the shadow map. */

@@ -27,7 +27,7 @@ export function propMaterial(sun: any, shadowNode: any) { const m = new THREE.Me
 /** Dye sprayed on the snow: soft edges, a little uneven, and the snow still shows through. `tint.w` runs from -1 to 1 across a line. */
 let dyeM: THREE.Material | null = null; function dyeMaterial(shadowNode: any) {
   if (dyeM) return dyeM; const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), t = varying(attribute('tint', 'vec4')), p = positionWorld, a = noise(p.xz.mul(1.9)), b = noise(p.xz.mul(7.3)), near = smoothstep(95, 70, p.sub(env.rider).length()), vis = sunHigh(p).mul(mix(float(1), shadowNode, near));
-  const edge = t.w.abs().add(a.x.sub(0.5).mul(0.28)).add(b.x.sub(0.5).mul(0.3)); m.opacityNode = smoothstep(1, 0.62, edge).mul(mix(float(0.62), 0.84, smoothstep(0.3, 0.7, a.z.mul(0.5).add(b.z.mul(0.5)))));
+  const edge = t.w.abs().add(a.x.sub(0.5).mul(0.28)).add(b.x.sub(0.5).mul(0.3)); m.opacityNode = smoothstep(1, 0.62, edge).mul(mix(float(0.48), 0.72, smoothstep(0.3, 0.7, a.z.mul(0.5).add(b.z.mul(0.5)))));
   m.colorNode = haze(lit(p, { albedo: t.xyz.mul(0.95), n: normalize(vec3(a.x.sub(0.5).mul(0.2), 1, a.y.sub(0.5).mul(0.2))), rough: 0.7, vis }), p); return dyeM = m;
 }
 const RAINBOW = ['#ff4b4b', '#ff9a2e', '#ffd93b', '#3ccf6e', '#2d8bff', '#a45cff'];

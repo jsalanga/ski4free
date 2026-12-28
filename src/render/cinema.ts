@@ -79,7 +79,7 @@ export class Cinema {
         const S = this.cfg.contactSteps, reach = clamp(D.mul(0.05), 0.35, 5), hit = float(0).toVar(), j = this.grain(4);
         If(D.lessThan(160), () => { Loop(S, ({ i }: any) => {
           const t = float(i).add(j).div(S), Q = P.add(env.sunDir.mul(reach.mul(t).add(D.mul(0.0012)))), h = this.VP.mul(vec4(Q, 1)), s = h.xyz.div(h.w), u = vec2(s.x.mul(0.5).add(0.5), s.y.mul(-0.5).add(0.5)), W = this.world(u, this.depthAt(u)), gap = length(Q.sub(this.cam)).sub(length(W.sub(this.cam)));
-          If(gap.greaterThan(D.mul(0.0014).add(0.006)).and(gap.lessThan(reach.mul(0.32).add(0.05))), () => { hit.assign(float(1).sub(t.mul(0.55))); Break(); });
+          If(gap.greaterThan(D.mul(0.0014).add(0.006)).and(gap.lessThan(reach.mul(0.32).add(0.05))), () => { hit.assign(mix(pow(float(1).sub(t), 1.6), float(1).sub(t.mul(0.55)), smoothstep(10, 30, D))); Break(); });
         }); });
         const shade = hit.mul(this.on.contact).mul(smoothstep(160, 90, D)).mul(smoothstep(0.12, 0.5, l)); c.assign(mix(c, c.mul(mix(vec3(0.42, 0.5, 0.68), vec3(1), 0)), shade));
         // Further away the depth picture is too coarse to shade nooks, and shows as streaks
