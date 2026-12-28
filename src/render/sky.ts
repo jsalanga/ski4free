@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { env, noise, skyColor } from './env';
+import { LOOK } from './real';
 import { N } from './tsl';
 const { positionLocal, normalize, varying, vec2, vec3, float, smoothstep, mix, max, dot, pow, clamp, cameraPosition, positionWorld, attribute, texture, uv, uniform, cross } = N;
 /** Gradient sky with two drifting layers of painterly cel clouds and a stylised sun. */
@@ -17,7 +18,7 @@ export function buildSky(): THREE.Mesh {
   };
   const hi = layer(0.6, 0.16, 0.0008, float(0.66).sub(env.cloud.mul(0.16)), 1, 2.6), lo = layer(0.42, 0.42, 0.0016, float(0.66).sub(env.cloud.mul(0.2)), 2.4, 1);
   c = mix(c, hi.c, clamp(hi.a.mul(0.26).mul(env.veil), 0, 1)); c = mix(c, lo.c, clamp(lo.a.mul(mix(0.95, 1, smoothstep(0.8, 1, env.cloud))).mul(env.veil), 0, 1));
-  m.outputNode = N.vec4(c, 0); // alpha 0 marks open sky for the light shafts
+  m.outputNode = N.vec4(c, LOOK.real ? 1 : 0); // alpha 0 marks open sky for the light shafts
   const mesh = new THREE.Mesh(g, m); mesh.scale.setScalar(40000); mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.onBeforeRender = () => {}; return mesh;
 }
 

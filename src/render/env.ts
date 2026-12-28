@@ -11,6 +11,7 @@ export interface EnvPreset {
   /** Which cloud shapes fill the painted sky. */ skyline?: Skyline;
   /** How much of the thin drifting cloud lies over it (storms). */ veil?: number;
   /** Strength of the star on the sun. */ star?: number;
+  /** Cinematic fog: thickness of the air, and of the mist on the ground. */ air?: number; mist?: number;
 }
 export const PRESETS: Record<string, EnvPreset> = {
   morning: { name: 'Bluebird morning', sunAz: 38, sunEl: 25, sun: '#fff0d2', sunPower: 1.12, skyTop: '#0a3a9e', skyMid: '#2b78dc', skyLow: '#a5d6f8', shade: '#5a83e0', bounce: '#a9c8f4', haze: '#97c5f2', hazeSun: '#ffe9c4', hazeDensity: 0.00016, valley: 0.5, cloud: 0.42, cloudTint: '#ffffff', snowfall: 0, exposure: 1, wind: 0.3, glow: 0.3, painted: 1, skyline: 'fair' },
@@ -39,7 +40,7 @@ const col = (c: string) => uniform(new THREE.Color(c));
 export const env = {
   sunDir: uniform(new THREE.Vector3(0.4, 0.5, -0.6).normalize()),
   sun: col('#ffffff'), sunPower: uniform(1), skyTop: col('#1c57b8'), skyMid: col('#4c96e2'), skyLow: col('#bfe2f7'), shade: col('#6f93dc'), bounce: col('#a9c8f4'),
-  haze: col('#a9cdf0'), hazeSun: col('#ffe9c4'), hazeDensity: uniform(0.0001), valley: uniform(0.5), cloud: uniform(0.4), painted: uniform(0), veil: uniform(1), star: uniform(0), cloudTint: col('#ffffff'),
+  haze: col('#a9cdf0'), hazeSun: col('#ffe9c4'), hazeDensity: uniform(0.0001), valley: uniform(0.5), cloud: uniform(0.4), painted: uniform(0), veil: uniform(1), star: uniform(0), /** Cinematic fog: how thick overall, and how much lies on the ground. */ air: uniform(1), mist: uniform(0.3), cloudTint: col('#ffffff'),
   time: uniform(0), wind: uniform(0.3), glow: uniform(0.5), rider: uniform(new THREE.Vector3()), snowfall: uniform(0),
   /** Height the valley haze thickens below. The rest keep patterns still when the endless mountain moves its origin: ripple phase, offset of the broad noise, metres for the clouds. */
   valleyY: uniform(250), ripple: uniform(0), broad: uniform(new THREE.Vector2()), sky: uniform(new THREE.Vector2()),
@@ -49,7 +50,7 @@ export function applyPreset(p: EnvPreset) {
   preset = p; const az = p.sunAz * Math.PI / 180, el = p.sunEl * Math.PI / 180;
   env.sunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   for (const k of ['sun', 'skyTop', 'skyMid', 'skyLow', 'shade', 'bounce', 'haze', 'hazeSun', 'cloudTint'] as const) env[k].value.set(p[k]);
-  env.sunPower.value = p.sunPower; env.hazeDensity.value = p.hazeDensity; env.valley.value = p.valley; env.cloud.value = p.cloud; env.painted.value = p.painted ?? 0; env.veil.value = p.veil ?? 1 - (p.painted ?? 0); env.star.value = p.star ?? p.painted ?? 0; env.wind.value = p.wind; env.glow.value = p.glow; env.snowfall.value = p.snowfall;
+  env.sunPower.value = p.sunPower; env.hazeDensity.value = p.hazeDensity; env.valley.value = p.valley; env.cloud.value = p.cloud; env.painted.value = p.painted ?? 0; env.veil.value = p.veil ?? 1 - (p.painted ?? 0); env.star.value = p.star ?? p.painted ?? 0; env.air.value = p.air ?? 1; env.mist.value = p.mist ?? 0.25; env.wind.value = p.wind; env.glow.value = p.glow; env.snowfall.value = p.snowfall;
 }
 
 /** Tiling noise: R,G = smooth value noise (two seeds), B = fbm, A = white noise. */

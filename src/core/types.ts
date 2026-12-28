@@ -1,5 +1,5 @@
 export type Discipline = 'ski' | 'board';
-export type QualityTier = 'ultra' | 'medium' | 'mobile';
+export type QualityTier = 'cinematic' | 'ultra' | 'medium' | 'mobile';
 
 export interface CourseLine { id: string; osmIds: number[]; line: [number, number, number, number][]; length: number; drop: number; avgDeg: number; maxDeg: number; /** How much of a cut road each point is, 0..1. */ road?: number[]; cuts?: Shortcut[] }
 /** A drop from one level of a road to a lower one, in metres along the course. */

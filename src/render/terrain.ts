@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { MountainAssets } from '../core/heightfield';
 import { env, haze, noise } from './env';
+import { LOOK, SHADE, snowReal } from './real';
 import { N } from './tsl';
 const { attribute, positionGeometry, vec2, vec3, vec4, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, max, min, pow, abs, sin, cos, varying, uniform, length, Fn, reflect, step } = N;
 
@@ -74,19 +75,20 @@ export class Terrain {
   }
   /** Sweeps the sun across the heightfield once per preset: long terrain and tree shadows for free at run time. */
   bakeSun(sun: THREE.Vector3) {
-    const { data, n, s } = this.a.field, tr = this.a.trees, occ = new Float32Array(data), H = THREE.DataUtils.toHalfFloat, lut = new Uint16Array(256); for (let i = 0; i < 256; i++) lut[i] = H(i / 255);
+    const { data, n, s } = this.a.field, tr = this.a.trees, occ = new Float32Array(data), H = THREE.DataUtils.toHalfFloat, one = H(1), lut = new Uint16Array(256); for (let i = 0; i < 256; i++) lut[i] = H(i / 255);
     for (let t = 0; t < tr.count; t++) { const i = Math.round(tr.x[t] / s + n / 2), j = Math.round(tr.z[t] / s + n / 2); if (i > 0 && j > 0 && i < n && j < n) { const k = j * n + i, y = data[k] + tr.h[t] * 0.8; if (y > occ[k]) occ[k] = y; } }
     const hx = sun.x, hz = sun.z, major = Math.abs(hz) >= Math.abs(hx), md = major ? hz : hx, mi = (major ? hx : hz) / Math.abs(md), dir = md > 0 ? 1 : -1;
     const drop = sun.y / Math.hypot(hx, hz) * s * Math.hypot(1, mi);
-    const run = (src: Float32Array, ch: number) => {
+    const tops = LOOK.real ? [new Float32Array(n * n), new Float32Array(n * n)] : null; const run = (src: Float32Array, ch: number) => {
       let prev = new Float32Array(n).fill(-1e6), cur = new Float32Array(n);
       for (let a = 0; a < n; a++) { const row = dir > 0 ? n - 1 - a : a;
         for (let b = 0; b < n; b++) { const q = b + mi, qi = Math.floor(q), f = q - qi, p0 = qi >= 0 && qi < n ? prev[qi] : -1e6, p1 = qi + 1 >= 0 && qi + 1 < n ? prev[qi + 1] : -1e6;
           const from = (p0 < -1e5 || p1 < -1e5 ? -1e6 : p0 * (1 - f) + p1 * f) - drop, k = major ? row * n + b : b * n + row, lit = 1 - Math.min(1, Math.max(0, (from - data[k] - 0.15) / 1.6));
-          this.surf[k * 4 + ch] = lut[(lit * 255) | 0]; cur[b] = Math.max(from, src[k]); }
+          this.surf[k * 4 + ch] = lut[(lit * 255) | 0]; cur[b] = Math.max(from, src[k]); if (tops) tops[ch - 2][k] = Math.max(from, data[k] - 60); }
         const t = prev; prev = cur; cur = t; }
     };
     run(data, 2); run(occ, 3); this.surfTex.needsUpdate = true;
+    if (tops) { const t = SHADE.own(), o = t.image.data as unknown as Uint16Array, m = n / 2; for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const k = (j * 2 * n + i * 2), q = (j * m + i) * 4, av = (a: Float32Array) => H((a[k] + a[k + 1] + a[k + n] + a[k + n + 1]) / 4); o[q] = av(data as Float32Array); o[q + 1] = av(tops[0]); o[q + 2] = av(tops[1]); o[q + 3] = one; } t.needsUpdate = true; SHADE.on.value = 1; }
   }
   private buildMinMax() {
     // min/max heights per 32 m leaf, then reduced upwards for culling
@@ -138,6 +140,7 @@ export class Terrain {
 
 /** The signature snow: cel-toned light over realistic micro detail, corduroy, wind ripples, rock and sparkle. */
 export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any, gr: any) {
+  if (LOOK.real) return snowReal(p, nx, nz, sunTerrain, sunTrees, cover, shadowNode, gr);
   const v = cameraPosition.sub(p), d = v.length(), view = v.div(d), near = smoothstep(70, 8, d), mid = smoothstep(420, 60, d);
   const macro = normalize(vec3(nx, max(float(1).sub(nx.mul(nx)).sub(nz.mul(nz)), 0.01).sqrt(), nz));
   const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.add(vec2(p.y.mul(0.6), p.y.mul(-0.5))).mul(0.9)), nBig = noise(p.xz.mul(0.0043).add(env.broad));
