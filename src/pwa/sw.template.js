@@ -1,7 +1,7 @@
-// Offline support: the game, its first mountain and first two riders are cached on install and served cache-first. The other mountains and riders are kept once opened.
+// Offline support: the game, its first mountain and first two riders are cached on install and served cache-first. The other mountains and riders, and the detailed models of the Cinematic setting, are kept once opened.
 // Files are stored by content hash, so an update only downloads what changed.
 const CACHE = 'ski4free-__VERSION__', FILES = __FILES__;
-const later = f => (f.startsWith('./mountains/') && !f.startsWith('./mountains/mammoth/')) || /^\.\/models\/(moss|rio|sable|pip)\b/.test(f);
+const later = f => (f.startsWith('./mountains/') && !f.startsWith('./mountains/mammoth/')) || /^\.\/models\/(moss|rio|sable|pip)\b/.test(f) || f.startsWith('./art/');
 const key = f => new URL(f, registration.scope).href + '?h=' + FILES[f];
 /** True when a response holds exactly the file this build was made with. */
 const genuine = async (r, f) => { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await r.clone().arrayBuffer())); return Array.from(d.subarray(0, 6), b => b.toString(16).padStart(2, '0')).join('') === FILES[f]; };

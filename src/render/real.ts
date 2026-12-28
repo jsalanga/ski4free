@@ -42,7 +42,7 @@ export const ggx = (n: any, v: any, l: any, rough: any) => {
 export const fresnel = (f0: any, c: any, rough: any = 0) => f0.add(max(vec3(float(1).sub(rough)), f0).sub(f0).mul(pow(clamp(float(1).sub(c), 0, 1), 5)));
 /** What a mirror would show: the painted sky above, sunlit snow below, softened by roughness. */
 export const surroundings = (r: any, rough: any) => {
-  const snow = sunLight().mul(0.52).add(env.bounce.mul(0.2)), s = skyColor(normalize(vec3(r.x, max(r.y, 0.02), r.z))), k = rough.mul(0.5).add(0.03); return mix(snow, s, smoothstep(k.negate(), k, r.y));
+  const snow = sunLight().mul(0.52).add(env.bounce.mul(0.2)), s0 = skyColor(normalize(vec3(r.x, max(r.y, 0.02), r.z))), hazy = mix(vec3(lum(env.skyLow)), env.skyLow, 0.35).mul(0.85), s = mix(s0, hazy, smoothstep(0.05, 0.55, rough).mul(0.8)) /* rough things see the whole bright sky at once, clouds and all */, k = rough.mul(0.5).add(0.03); return mix(snow, s, smoothstep(k.negate(), k, r.y));
 };
 export interface Surf { albedo: any; n: any; rough: any; metal?: any; ao?: any; vis: any; /** Light through thin things: 0 none, 1 a leaf. */ thin?: any; glow?: any }
 /** Physically based surface. Sunlit white comes out near 1, so exposure matches the snow. */
@@ -74,6 +74,21 @@ export const glitter = (p: any, n: any, view: any, d: any, density: any) => {
   return out;
 };
 
+/** What a thing worn or ridden feels like: roughness, weave, sheen, metal. */
+export type Feel = [number, number, number, number];
+export const feelOf = (slot: string): Feel => /^(skin|lip|blush|tongue|mouth)/.test(slot) ? [0.52, 0, 0.25, 0] : /^(iris|glint|shine|lash|brow|white)/.test(slot) ? [0.25, 0, 0, 0] : /^(hair|beard)/.test(slot) ? [0.42, 0.25, 0.5, 0] : /^(metal|buckle|zip|silver)/.test(slot) ? [0.28, 0, 0, 1] : /^(boot|sole|strap|frame|glove2|lens)/.test(slot) ? [0.36, 0.1, 0.1, 0] : /^(fur|pom|warm|hat|hood|tie|cord)/.test(slot) ? [0.92, 1, 0.9, 0] : /^glove/.test(slot) ? [0.55, 0.5, 0.3, 0] : [0.62, 0.7, 0.55, 0];
+/** Clothes, skin and gear: drawn colours and a crisp edge to the light, with real cloth folds, sheen, shine and snow stuck on. `q` is the place on the unposed body, `snow` 0 to 1. */
+export const worn = (p: any, n0: any, q: any, alb0: any, feel: any, vis: any, edge: any, snow: any) => {
+  const f1 = noise(vec2(q.x.add(q.z.mul(0.7)).mul(3.1), q.y.mul(4.3))), f2 = noise(vec2(q.z.sub(q.x.mul(0.6)).mul(8.7), q.y.mul(9.9))), thread = q.y.mul(1500).add(q.x.mul(1500)), fine = smoothstep(1.6, 0.4, N.fwidth(thread)), weave = sin(thread).mul(sin(q.x.sub(q.z).mul(1500))).mul(fine);
+  const cake = smoothstep(0.62, 0.74, snow.mul(0.4).add(f2.z.mul(0.55)).add(f1.z.sub(0.5).mul(0.5)).add(n0.y.mul(0.17))).mul(step(0.02, snow)), lumps = vec3(f2.x.sub(0.5), f2.z.sub(0.5), f2.y.sub(0.5));
+  const n = normalize(n0.add(vec3(f1.x.sub(0.5), f1.z.sub(0.5), f1.y.sub(0.5)).mul(feel.y.mul(0.34))).add(lumps.mul(feel.y.mul(0.16).add(cake.mul(0.7))))), v = normalize(cameraPosition.sub(p)), nv = max(dot(n, v), 0.02), nl = dot(n, env.sunDir), sun = sunLight(), sky = skyLight(n);
+  const alb = mix(alb0.mul(weave.mul(0.1).mul(feel.y).add(1)), vec3(0.9, 0.93, 0.97), cake), rough = mix(feel.x, 0.8, cake), metal = feel.w.mul(float(1).sub(cake)), f0 = mix(vec3(0.04), alb, metal);
+  const soft = clamp(nl.add(0.18).div(1.18), 0, 1), crisp = smoothstep(-0.03, 0.09, nl).mul(0.62).add(smoothstep(0.38, 0.52, nl).mul(0.38)), day = mix(soft, crisp, 0.45).mul(vis);
+  let c: any = alb.mul(float(1).sub(metal.mul(0.8))).mul(sun.mul(day).mul(1.22).add(sky.mul(1.1)));
+  const rim = pow(float(1).sub(nv), 3).mul(edge); c = c.add(mix(sky, sun, vis.mul(0.6)).mul(rim).mul(feel.z.mul(0.75).add(0.12)).mul(mix(vec3(1), alb.add(0.25), 0.5)));
+  c = c.add(fresnel(f0, max(dot(normalize(v.add(env.sunDir)), v), 0)).mul(ggx(n, v, env.sunDir, max(rough, 0.12))).mul(sun).mul(vis).mul(1.2));
+  return c.add(fresnel(f0, nv, rough).mul(surroundings(reflect(v.negate(), n), rough)).mul(mix(float(1), 0.3, smoothstep(0.3, 0.8, rough))).mul(edge.mul(0.7).add(0.3)));
+};
 /** Lets the picture builder tell a rider's pixels from the ground's. */
 export function markRider(o: THREE.Object3D) { if (LOOK.real) o.traverse(q => { const m = (q as THREE.Mesh).material as THREE.NodeMaterial; if (m && !Array.isArray(m) && !m.transparent && !m.outputNode) { m.outputNode = vec4(N.output.rgb, 8); m.needsUpdate = true; } }); }
 /** See-through things add to alpha, which tells the picture builder they move on their own. */

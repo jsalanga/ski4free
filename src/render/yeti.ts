@@ -2,6 +2,7 @@
 // Space: metres, +y up, +z forward, +x the yeti's left, origin on the ground between the feet.
 import * as THREE from 'three/webgpu';
 import { cel, env, haze } from './env';
+import { LOOK, worn } from './real';
 import { N } from './tsl';
 const { attribute, positionLocal, normalLocal, normalWorld, positionWorld, cameraPosition, modelWorldMatrix, modelWorldMatrixInverse, vec3, vec4, uniform, normalize, smoothstep, varying, max, min } = N;
 
@@ -51,7 +52,7 @@ export class YetiModel {
     this.q = new Float32Array(B.length * 4); this.q0 = new Float32Array(B.length * 4);
     for (let i = 0; i < B.length; i++) { const b = new THREE.Bone(); b.name = B[i].name; b.matrixAutoUpdate = false; this.bones.push(b); this.root.add(b); }
     const skel = new THREE.Skeleton(this.bones, rest.map(r => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z)));
-    const fill = new THREE.MeshBasicNodeMaterial(); fill.colorNode = haze(cel(varying(attribute('tint', 'vec3')), normalize(normalWorld), this.vis.mul(shadowNode), 0.35, 0.03));
+    const fill = new THREE.MeshBasicNodeMaterial(); fill.colorNode = LOOK.real ? haze(worn(N.positionWorld, normalize(normalWorld), varying(N.positionGeometry), varying(attribute('tint', 'vec3')), vec4(0.85, 1, 1, 0), this.vis.mul(shadowNode), N.float(1), N.float(0.42))) : haze(cel(varying(attribute('tint', 'vec3')), normalize(normalWorld), this.vis.mul(shadowNode), 0.35, 0.03));
     // Ink: grows with distance, so the line keeps its width on screen, and sits a little behind the coat, so far away only the silhouette and limbs are lined and not every lock
     const line = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }), away = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.sub(cameraPosition), d = away.length(), dir = modelWorldMatrixInverse.mul(vec4(away.div(max(d, 0.01)), 0)).xyz;
     line.positionNode = positionLocal.add(normalLocal.mul(this.outlineW).mul(max(min(d.div(8), 9), 0.6))).add(dir.mul(min(d.mul(0.012), 0.3).add(0.02))); line.colorNode = haze(vec3(0.028, 0.022, 0.06));

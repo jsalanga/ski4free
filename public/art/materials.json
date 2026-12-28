@@ -1,0 +1,323 @@
+{
+ "about": "Planks, bark, masonry and beam are stored 1.5 to 1.6 times brighter than life and the models tints allow for it. albedo = sRGB(mat-a rgb) * COLOR_0 rgb (linear). roughness = mat-a alpha (absolute). mat-n: rg normal (OpenGL, +g up the picture), b AO, a height = (a - 0.1) / 0.9. uv are metres: texture coordinate = uv / tile, v running down as in glTF (flipY false). Phone files end in -s. Alpha is never a cover value: load with premultiplyAlpha none.",
+ "files": {
+  "pc": [
+   "mat-a-{layer:02}.webp",
+   "mat-n-{layer:02}.webp",
+   1024
+  ],
+  "phone": [
+   "mat-a-{layer:02}-s.webp",
+   "mat-n-{layer:02}-s.webp",
+   512
+  ]
+ },
+ "materials": [
+  {
+   "index": 0,
+   "name": "painted steel",
+   "roughness": 0.42,
+   "metalness": 0,
+   "layer": 0,
+   "tile": 1.5
+  },
+  {
+   "index": 1,
+   "name": "galvanised steel",
+   "roughness": 0.45,
+   "metalness": 0.9,
+   "layer": 1,
+   "tile": 0.8
+  },
+  {
+   "index": 2,
+   "name": "black rubber/plastic",
+   "roughness": 0.75,
+   "metalness": 0,
+   "layer": 2,
+   "tile": 0.5,
+   "notes": "tint is the full colour, about 0.03 for black"
+  },
+  {
+   "index": 3,
+   "name": "glass",
+   "roughness": 0.04,
+   "metalness": 0,
+   "layer": 3,
+   "tile": 1,
+   "notes": "tint is the glass colour. Reflective, or clear in a transparent pass"
+  },
+  {
+   "index": 4,
+   "name": "timber planks",
+   "roughness": 0.8,
+   "metalness": 0,
+   "layer": 4,
+   "tile": 1.8,
+   "notes": "boards run along v, about 14 cm wide"
+  },
+  {
+   "index": 5,
+   "name": "bark/log",
+   "roughness": 0.9,
+   "metalness": 0,
+   "layer": 5,
+   "tile": 1.2,
+   "notes": "grain along v"
+  },
+  {
+   "index": 6,
+   "name": "stone masonry",
+   "roughness": 0.85,
+   "metalness": 0,
+   "layer": 6,
+   "tile": 2.4
+  },
+  {
+   "index": 7,
+   "name": "snow",
+   "roughness": 0.8,
+   "metalness": 0,
+   "layer": 7,
+   "tile": 2,
+   "notes": "swap in the game snow material"
+  },
+  {
+   "index": 8,
+   "name": "fabric/banner",
+   "roughness": 0.85,
+   "metalness": 0,
+   "layer": 8,
+   "tile": 0.4,
+   "notes": "two-sided"
+  },
+  {
+   "index": 9,
+   "name": "lit window",
+   "roughness": 0.25,
+   "metalness": 0,
+   "layer": 3,
+   "tile": 1,
+   "notes": "tint is the glow colour, dimmed in places to suggest a room",
+   "emissive": 1
+  },
+  {
+   "index": 10,
+   "name": "roof shingle",
+   "roughness": 0.85,
+   "metalness": 0,
+   "layer": 9,
+   "tile": 3,
+   "notes": "rows run along u, eaves towards +v (v runs down)"
+  },
+  {
+   "index": 11,
+   "name": "concrete",
+   "roughness": 0.8,
+   "metalness": 0,
+   "layer": 10,
+   "tile": 2.7
+  },
+  {
+   "index": 12,
+   "name": "rock",
+   "roughness": 0.85,
+   "metalness": 0,
+   "layer": 11,
+   "tile": 2.7
+  },
+  {
+   "index": 13,
+   "name": "cut wood end",
+   "roughness": 0.82,
+   "metalness": 0,
+   "layer": 12,
+   "tile": 0.7,
+   "notes": "rings are centred on uv = tile/2"
+  },
+  {
+   "index": 14,
+   "name": "polished steel",
+   "roughness": 0.22,
+   "metalness": 1,
+   "layer": 13,
+   "tile": 0.6
+  },
+  {
+   "index": 15,
+   "name": "timber beam",
+   "roughness": 0.85,
+   "metalness": 0,
+   "layer": 14,
+   "tile": 1.0,
+   "notes": "EXTRA to the agreed table: rough beam, grain along v"
+  }
+ ],
+ "layers": [
+  {
+   "layer": 0,
+   "name": "paint",
+   "tile": 1.5,
+   "meanAlbedo": [
+    0.927,
+    0.926,
+    0.926
+   ],
+   "meanRoughness": 0.404
+  },
+  {
+   "layer": 1,
+   "name": "galvanised",
+   "tile": 0.8,
+   "meanAlbedo": [
+    0.419,
+    0.433,
+    0.448
+   ],
+   "meanRoughness": 0.465
+  },
+  {
+   "layer": 2,
+   "name": "rubber",
+   "tile": 0.5,
+   "meanAlbedo": [
+    0.899,
+    0.899,
+    0.899
+   ],
+   "meanRoughness": 0.603
+  },
+  {
+   "layer": 3,
+   "name": "flat",
+   "tile": 1,
+   "meanAlbedo": [
+    0.95,
+    0.95,
+    0.95
+   ],
+   "meanRoughness": 0.5
+  },
+  {
+   "layer": 4,
+   "name": "planks",
+   "tile": 1.8,
+   "meanAlbedo": [
+    0.248,
+    0.175,
+    0.126
+   ],
+   "meanRoughness": 0.654
+  },
+  {
+   "layer": 5,
+   "name": "bark",
+   "tile": 1.2,
+   "meanAlbedo": [
+    0.193,
+    0.161,
+    0.14
+   ],
+   "meanRoughness": 0.706
+  },
+  {
+   "layer": 6,
+   "name": "masonry",
+   "tile": 2.4,
+   "meanAlbedo": [
+    0.405,
+    0.382,
+    0.352
+   ],
+   "meanRoughness": 0.922
+  },
+  {
+   "layer": 7,
+   "name": "snow",
+   "tile": 2,
+   "meanAlbedo": [
+    0.86,
+    0.885,
+    0.92
+   ],
+   "meanRoughness": 0.78
+  },
+  {
+   "layer": 8,
+   "name": "fabric",
+   "tile": 0.4,
+   "meanAlbedo": [
+    0.816,
+    0.816,
+    0.816
+   ],
+   "meanRoughness": 0.764
+  },
+  {
+   "layer": 9,
+   "name": "shingle",
+   "tile": 3,
+   "meanAlbedo": [
+    0.146,
+    0.126,
+    0.11
+   ],
+   "meanRoughness": 0.844
+  },
+  {
+   "layer": 10,
+   "name": "concrete",
+   "tile": 2.7,
+   "meanAlbedo": [
+    0.425,
+    0.42,
+    0.41
+   ],
+   "meanRoughness": 0.737
+  },
+  {
+   "layer": 11,
+   "name": "rock",
+   "tile": 2.7,
+   "meanAlbedo": [
+    0.235,
+    0.216,
+    0.196
+   ],
+   "meanRoughness": 0.818
+  },
+  {
+   "layer": 12,
+   "name": "wood-end",
+   "tile": 0.7,
+   "meanAlbedo": [
+    0.349,
+    0.231,
+    0.131
+   ],
+   "meanRoughness": 0.82
+  },
+  {
+   "layer": 13,
+   "name": "brushed",
+   "tile": 0.6,
+   "meanAlbedo": [
+    0.62,
+    0.625,
+    0.635
+   ],
+   "meanRoughness": 0.201
+  },
+  {
+   "layer": 14,
+   "name": "beam",
+   "tile": 1.0,
+   "meanAlbedo": [
+    0.251,
+    0.186,
+    0.139
+   ],
+   "meanRoughness": 0.509
+  }
+ ]
+}

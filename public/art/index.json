@@ -1,0 +1,1655 @@
+{
+ "lift-cabin": {
+  "file": "lift-cabin.glb",
+  "batch": 1,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   4232,
+   1564,
+   144
+  ],
+  "bounds": [
+   [
+    -1.09,
+    -3.78,
+    -1.127
+   ],
+   [
+    1.09,
+    0.09,
+    1.127
+   ]
+  ],
+  "kb": 192,
+  "materials": [
+   0,
+   1,
+   2,
+   3,
+   7
+  ],
+  "notes": "Hang point on the rope centre at the origin, doors on +x, floor at y -3.78.",
+  "attach": {
+   "hang": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "lift-chair": {
+  "file": "lift-chair.glb",
+  "batch": 1,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2584,
+   1232,
+   184
+  ],
+  "bounds": [
+   [
+    -1.24,
+    -3.524,
+    -0.348
+   ],
+   [
+    1.24,
+    0.08,
+    0.555
+   ]
+  ],
+  "kb": 132,
+  "materials": [
+   0,
+   1,
+   2,
+   7
+  ],
+  "notes": "Hang point on the rope centre at the origin, seat top at y -3.10, riders face +z. The hanger steps out to +x to clear the tower sheaves, so keep the same yaw rule as today.",
+  "attach": {
+   "hang": [
+    0,
+    0,
+    0
+   ],
+   "seats": [
+    [
+     -0.87,
+     -3.1,
+     0.05
+    ],
+    [
+     -0.29,
+     -3.1,
+     0.05
+    ],
+    [
+     0.29,
+     -3.1,
+     0.05
+    ],
+    [
+     0.87,
+     -3.1,
+     0.05
+    ]
+   ]
+  }
+ },
+ "lift-station": {
+  "file": "lift-station.glb",
+  "batch": 1,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   14970,
+   4758,
+   612
+  ],
+  "bounds": [
+   [
+    -3.5,
+    -3.0,
+    -5.06
+   ],
+   [
+    3.5,
+    12.992,
+    5.289
+   ]
+  ],
+  "kb": 714,
+  "materials": [
+   0,
+   1,
+   2,
+   7,
+   11,
+   14
+  ],
+  "notes": "Rope centres at x +-2.45, y 11.15 at both ends (z +-4.5). Bullwheel 4.9 m across at y 11.15. Same yaw as today.",
+  "attach": {
+   "ropes": [
+    [
+     2.45,
+     11.15,
+     4.5
+    ],
+    [
+     -2.45,
+     11.15,
+     4.5
+    ],
+    [
+     2.45,
+     11.15,
+     -4.5
+    ],
+    [
+     -2.45,
+     11.15,
+     -4.5
+    ]
+   ],
+   "bullwheel": [
+    0,
+    11.15,
+    0
+   ]
+  }
+ },
+ "lift-tower": {
+  "file": "lift-tower.glb",
+  "batch": 1,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   12514,
+   2760,
+   197
+  ],
+  "bounds": [
+   [
+    -2.62,
+    -2.6,
+    -3.114
+   ],
+   [
+    2.62,
+    12.48,
+    2.827
+   ]
+  ],
+  "kb": 597,
+  "materials": [
+   0,
+   1,
+   2,
+   7,
+   11,
+   14
+  ],
+  "notes": "Rope centres at x +-2.45, y 11.15, line along z. Snow skirt and footing go 1.7 m and 2.6 m below ground for slopes.",
+  "attach": {
+   "ropes": [
+    [
+     2.45,
+     11.15,
+     0
+    ],
+    [
+     -2.45,
+     11.15,
+     0
+    ]
+   ]
+  }
+ },
+ "tree-aspen": {
+  "file": "tree-aspen.glb",
+  "batch": 2,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   1838,
+   310,
+   2
+  ],
+  "bounds": [
+   [
+    -0.284,
+    -0.05,
+    -0.283
+   ],
+   [
+    0.336,
+    1.108,
+    0.331
+   ]
+  ],
+  "kb": 122,
+  "materials": [
+   16,
+   17
+  ],
+  "notes": "Bare winter aspen. Atlas uv. Two-sided, alpha test at 0.5. Normals already point outwards: do not flip them on back faces. lod2 is a camera-facing quad for the impostor atlas.",
+  "attach": {
+   "impostor": {
+    "halfWidth": 0.3,
+    "y0": -0.02,
+    "y1": 1.05,
+    "row": 5,
+    "views": 8
+   }
+  }
+ },
+ "tree-fir-a": {
+  "file": "tree-fir-a.glb",
+  "batch": 2,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   4408,
+   838,
+   2
+  ],
+  "bounds": [
+   [
+    -0.216,
+    -0.193,
+    -0.201
+   ],
+   [
+    0.185,
+    1.003,
+    0.214
+   ]
+  ],
+  "kb": 246,
+  "materials": [
+   16,
+   17
+  ],
+  "notes": "Red fir, full and narrow. The main tree. Atlas uv. Two-sided, alpha test at 0.5. Normals already point outwards: do not flip them on back faces. lod2 is a camera-facing quad for the impostor atlas.",
+  "attach": {
+   "impostor": {
+    "halfWidth": 0.24,
+    "y0": -0.02,
+    "y1": 1.05,
+    "row": 0,
+    "views": 8
+   }
+  }
+ },
+ "tree-fir-b": {
+  "file": "tree-fir-b.glb",
+  "batch": 2,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   4084,
+   838,
+   2
+  ],
+  "bounds": [
+   [
+    -0.168,
+    -0.161,
+    -0.159
+   ],
+   [
+    0.16,
+    1.003,
+    0.158
+   ]
+  ],
+  "kb": 232,
+  "materials": [
+   16,
+   17
+  ],
+  "notes": "Slimmer, older fir with gaps. Atlas uv. Two-sided, alpha test at 0.5. Normals already point outwards: do not flip them on back faces. lod2 is a camera-facing quad for the impostor atlas.",
+  "attach": {
+   "impostor": {
+    "halfWidth": 0.21,
+    "y0": -0.02,
+    "y1": 1.05,
+    "row": 1,
+    "views": 8
+   }
+  }
+ },
+ "tree-pine-a": {
+  "file": "tree-pine-a.glb",
+  "batch": 2,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2752,
+   544,
+   2
+  ],
+  "bounds": [
+   [
+    -0.26,
+    -0.05,
+    -0.264
+   ],
+   [
+    0.269,
+    1.066,
+    0.269
+   ]
+  ],
+  "kb": 186,
+  "materials": [
+   16,
+   17
+  ],
+  "notes": "Jeffrey pine: bare orange trunk, open rounded crown. Atlas uv. Two-sided, alpha test at 0.5. Normals already point outwards: do not flip them on back faces. lod2 is a camera-facing quad for the impostor atlas.",
+  "attach": {
+   "impostor": {
+    "halfWidth": 0.31,
+    "y0": -0.02,
+    "y1": 1.05,
+    "row": 2,
+    "views": 8
+   }
+  }
+ },
+ "tree-pine-b": {
+  "file": "tree-pine-b.glb",
+  "batch": 2,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2640,
+   554,
+   2
+  ],
+  "bounds": [
+   [
+    -0.183,
+    -0.05,
+    -0.193
+   ],
+   [
+    0.202,
+    1.026,
+    0.188
+   ]
+  ],
+  "kb": 170,
+  "materials": [
+   16,
+   17
+  ],
+  "notes": "Lodgepole pine: thin and tall. Atlas uv. Two-sided, alpha test at 0.5. Normals already point outwards: do not flip them on back faces. lod2 is a camera-facing quad for the impostor atlas.",
+  "attach": {
+   "impostor": {
+    "halfWidth": 0.21,
+    "y0": -0.02,
+    "y1": 1.05,
+    "row": 3,
+    "views": 8
+   }
+  }
+ },
+ "tree-whitebark": {
+  "file": "tree-whitebark.glb",
+  "batch": 2,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   3840,
+   432,
+   2
+  ],
+  "bounds": [
+   [
+    -0.315,
+    -0.068,
+    -0.463
+   ],
+   [
+    0.788,
+    1.053,
+    0.463
+   ]
+  ],
+  "kb": 252,
+  "materials": [
+   16,
+   17
+  ],
+  "notes": "Timberline whitebark pine, combed to +x by the wind: turn it so +x points downwind. For the small kind. Atlas uv. Two-sided, alpha test at 0.5. Normals already point outwards: do not flip them on back faces. lod2 is a camera-facing quad for the impostor atlas.",
+  "attach": {
+   "impostor": {
+    "halfWidth": 0.66,
+    "y0": -0.02,
+    "y1": 1.05,
+    "row": 4,
+    "views": 8
+   }
+  }
+ },
+ "cliff-a": {
+  "file": "cliff-a.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   10798,
+   2699,
+   509
+  ],
+  "bounds": [
+   [
+    -12.58,
+    -1.576,
+    -3.257
+   ],
+   [
+    15.389,
+    12.637,
+    1.917
+   ]
+  ],
+  "kb": 756,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Cliff face, 24 m wide and 11 m high, front to +z, back open: push it into the slope. Snow faces have _MAT 7."
+ },
+ "cliff-b": {
+  "file": "cliff-b.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   10798,
+   2700,
+   510
+  ],
+  "bounds": [
+   [
+    -8.91,
+    -1.532,
+    -3.247
+   ],
+   [
+    10.813,
+    7.338,
+    1.947
+   ]
+  ],
+  "kb": 738,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Lower stepped face, 16 m wide and 7 m high, front to +z, back open. Snow faces have _MAT 7."
+ },
+ "rock-a": {
+  "file": "rock-a.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2398,
+   608,
+   119
+  ],
+  "bounds": [
+   [
+    -1.065,
+    -0.458,
+    -0.882
+   ],
+   [
+    1.057,
+    1.117,
+    0.986
+   ]
+  ],
+  "kb": 150,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Rounded granite boulder. About 1 m half width: scale freely, and multiply uv by the scale. Snow faces have _MAT 7."
+ },
+ "rock-b": {
+  "file": "rock-b.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2398,
+   609,
+   120
+  ],
+  "bounds": [
+   [
+    -1.189,
+    -0.461,
+    -0.936
+   ],
+   [
+    1.2,
+    0.869,
+    0.881
+   ]
+  ],
+  "kb": 150,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Low split slab, good to scatter. About 1 m half width: scale freely, and multiply uv by the scale. Snow faces have _MAT 7."
+ },
+ "rock-c": {
+  "file": "rock-c.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2399,
+   609,
+   120
+  ],
+  "bounds": [
+   [
+    -0.954,
+    -0.462,
+    -0.622
+   ],
+   [
+    0.9,
+    1.477,
+    0.805
+   ]
+  ],
+  "kb": 145,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Upright fin. About 1 m half width: scale freely, and multiply uv by the scale. Snow faces have _MAT 7."
+ },
+ "rock-d": {
+  "file": "rock-d.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2400,
+   609,
+   120
+  ],
+  "bounds": [
+   [
+    -1.118,
+    -0.466,
+    -0.705
+   ],
+   [
+    0.963,
+    0.959,
+    1.013
+   ]
+  ],
+  "kb": 154,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Stacked blocks with rubble. About 1 m half width: scale freely, and multiply uv by the scale. Snow faces have _MAT 7."
+ },
+ "rock-e": {
+  "file": "rock-e.glb",
+  "batch": 3,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   4898,
+   1240,
+   220
+  ],
+  "bounds": [
+   [
+    -3.824,
+    -1.013,
+    -1.727
+   ],
+   [
+    4.343,
+    3.142,
+    2.215
+   ]
+  ],
+  "kb": 333,
+  "materials": [
+   7,
+   12
+  ],
+  "notes": "Outcrop about 8 m wide, real metres. Snow faces have _MAT 7."
+ },
+ "b-net": {
+  "file": "b-net.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   556,
+   236,
+   40
+  ],
+  "bounds": [
+   [
+    -2.003,
+    -0.499,
+    -0.245
+   ],
+   [
+    2.003,
+    2.041,
+    0.246
+   ]
+  ],
+  "kb": 39,
+  "materials": [
+   0,
+   7,
+   8
+  ],
+  "notes": "Safety net, 4 m along x, repeats. Two-sided. Leans to +z",
+  "attach": {
+   "length": 4
+  }
+ },
+ "box": {
+  "file": "box.glb",
+  "batch": 4,
+  "lods": [
+   "mid.lod0",
+   "end.lod0",
+   "leg.lod0",
+   "mid.lod1",
+   "end.lod1",
+   "leg.lod1",
+   "mid.lod2",
+   "end.lod2",
+   "leg.lod2"
+  ],
+  "tris": [
+   196,
+   84,
+   98,
+   180,
+   68,
+   88,
+   40,
+   28,
+   12
+  ],
+  "bounds": [
+   [
+    -0.55,
+    -0.395,
+    -0.9
+   ],
+   [
+    0.55,
+    0.002,
+    0.9
+   ]
+  ],
+  "kb": 36,
+  "materials": [
+   0,
+   4,
+   14,
+   15
+  ],
+  "notes": "mid is 1.8 m along z, 1.1 m wide"
+ },
+ "finish-beam": {
+  "file": "finish-beam.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   3664,
+   1216,
+   118
+  ],
+  "bounds": [
+   [
+    -6.056,
+    4.66,
+    -0.64
+   ],
+   [
+    6.028,
+    7.495,
+    0.64
+   ]
+  ],
+  "kb": 188,
+  "materials": [
+   0,
+   1,
+   7,
+   8,
+   9
+  ],
+  "notes": "Middle 12 m of the arch at its real height: put at x 0. The clock face is a separate-looking lit text on both sides",
+  "attach": {
+   "clock": {
+    "centre": [
+     0,
+     5.12,
+     0.138
+    ],
+    "size": [
+     3.3,
+     0.8
+    ],
+    "both": true
+   }
+  }
+ },
+ "finish-leg": {
+  "file": "finish-leg.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2204,
+   506,
+   92
+  ],
+  "bounds": [
+   [
+    -1.585,
+    -0.9,
+    -1.873
+   ],
+   [
+    1.573,
+    7.315,
+    2.123
+   ]
+  ],
+  "kb": 102,
+  "materials": [
+   1,
+   2,
+   7,
+   8
+  ],
+  "notes": "One leg of the finish arch: put at x +-(w)"
+ },
+ "finish-span": {
+  "file": "finish-span.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   408,
+   214,
+   98
+  ],
+  "bounds": [
+   [
+    -1.013,
+    5.63,
+    -0.524
+   ],
+   [
+    1.0,
+    7.495,
+    0.524
+   ]
+  ],
+  "kb": 36,
+  "materials": [
+   1,
+   7,
+   8
+  ],
+  "notes": "2 m filler for the beam: repeat from x +-6 outwards to the legs, scaling x a little to fit"
+ },
+ "gate-blue": {
+  "file": "gate-blue.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   660,
+   180,
+   28
+  ],
+  "bounds": [
+   [
+    -0.536,
+    -0.4,
+    -0.234
+   ],
+   [
+    0.578,
+    1.95,
+    0.238
+   ]
+  ],
+  "kb": 30,
+  "materials": [
+   0,
+   2,
+   7,
+   8
+  ],
+  "notes": "Giant slalom panel"
+ },
+ "gate-red": {
+  "file": "gate-red.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   660,
+   180,
+   28
+  ],
+  "bounds": [
+   [
+    -0.536,
+    -0.4,
+    -0.234
+   ],
+   [
+    0.578,
+    1.95,
+    0.238
+   ]
+  ],
+  "kb": 30,
+  "materials": [
+   0,
+   2,
+   7,
+   8
+  ],
+  "notes": "Giant slalom panel"
+ },
+ "jump-flag": {
+  "file": "jump-flag.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   656,
+   174,
+   20
+  ],
+  "bounds": [
+   [
+    -0.322,
+    -0.5,
+    -0.273
+   ],
+   [
+    1.066,
+    3.07,
+    0.265
+   ]
+  ],
+  "kb": 29,
+  "materials": [
+   0,
+   2,
+   7,
+   8
+  ],
+  "notes": "White cloth: tint per instance for the jump size. Flies to +x"
+ },
+ "log": {
+  "file": "log.glb",
+  "batch": 4,
+  "lods": [
+   "mid.lod0",
+   "end.lod0",
+   "leg.lod0",
+   "mid.lod1",
+   "end.lod1",
+   "leg.lod1",
+   "mid.lod2",
+   "end.lod2",
+   "leg.lod2"
+  ],
+  "tris": [
+   992,
+   60,
+   80,
+   180,
+   30,
+   48,
+   36,
+   18,
+   24
+  ],
+  "bounds": [
+   [
+    -0.412,
+    -0.648,
+    -1.2
+   ],
+   [
+    0.406,
+    0.042,
+    1.2
+   ]
+  ],
+  "kb": 53,
+  "materials": [
+   5,
+   7,
+   13
+  ],
+  "notes": "mid is 2.4 m along z and repeats, radius 0.315"
+ },
+ "marker-blue": {
+  "file": "marker-blue.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   828,
+   438,
+   44
+  ],
+  "bounds": [
+   [
+    -0.263,
+    -0.5,
+    -0.239
+   ],
+   [
+    0.236,
+    2.17,
+    0.275
+   ]
+  ],
+  "kb": 44,
+  "materials": [
+   0,
+   2,
+   7,
+   8
+  ],
+  "notes": "Course edge pole, faces +-z"
+ },
+ "marker-red": {
+  "file": "marker-red.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   828,
+   438,
+   44
+  ],
+  "bounds": [
+   [
+    -0.263,
+    -0.5,
+    -0.239
+   ],
+   [
+    0.236,
+    2.17,
+    0.275
+   ]
+  ],
+  "kb": 44,
+  "materials": [
+   0,
+   2,
+   7,
+   8
+  ],
+  "notes": "Course edge pole, faces +-z"
+ },
+ "rail": {
+  "file": "rail.glb",
+  "batch": 4,
+  "lods": [
+   "mid.lod0",
+   "end.lod0",
+   "leg.lod0",
+   "mid.lod1",
+   "end.lod1",
+   "leg.lod1",
+   "mid.lod2",
+   "end.lod2",
+   "leg.lod2"
+  ],
+  "tris": [
+   88,
+   472,
+   98,
+   70,
+   172,
+   88,
+   28,
+   76,
+   12
+  ],
+  "bounds": [
+   [
+    -0.144,
+    -0.268,
+    -0.6
+   ],
+   [
+    0.144,
+    -0.001,
+    0.6
+   ]
+  ],
+  "kb": 40,
+  "materials": [
+   0,
+   14
+  ],
+  "notes": "mid is 1.2 m along z (repeat), end goes on at +z (turn for the other end), leg is 1 m tall: scale y. Sliding surface y 0"
+ },
+ "slalom-blue": {
+  "file": "slalom-blue.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   312,
+   144,
+   54
+  ],
+  "bounds": [
+   [
+    -0.206,
+    -0.4,
+    -0.181
+   ],
+   [
+    0.197,
+    1.85,
+    0.189
+   ]
+  ],
+  "kb": 20,
+  "materials": [
+   0,
+   2,
+   7
+  ],
+  "notes": "Slalom pole"
+ },
+ "slalom-red": {
+  "file": "slalom-red.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   312,
+   144,
+   54
+  ],
+  "bounds": [
+   [
+    -0.206,
+    -0.4,
+    -0.181
+   ],
+   [
+    0.197,
+    1.85,
+    0.189
+   ]
+  ],
+  "kb": 20,
+  "materials": [
+   0,
+   2,
+   7
+  ],
+  "notes": "Slalom pole"
+ },
+ "snow-gun": {
+  "file": "snow-gun.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   3738,
+   1446,
+   182
+  ],
+  "bounds": [
+   [
+    -1.03,
+    -1.4,
+    -1.607
+   ],
+   [
+    1.031,
+    3.674,
+    0.903
+   ]
+  ],
+  "kb": 185,
+  "materials": [
+   0,
+   1,
+   2,
+   7,
+   8,
+   14
+  ],
+  "notes": "Fan gun on a post",
+  "attach": {
+   "muzzle": [
+    0,
+    3.3,
+    0.5
+   ]
+  }
+ },
+ "start-gate": {
+  "file": "start-gate.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   7992,
+   1892,
+   152
+  ],
+  "bounds": [
+   [
+    -4.524,
+    -0.6,
+    -1.92
+   ],
+   [
+    4.266,
+    5.11,
+    1.037
+   ]
+  ],
+  "kb": 383,
+  "materials": [
+   0,
+   1,
+   7,
+   8,
+   9
+  ],
+  "notes": "Posts at x +-3.4, clear height 4.0 m, opening faces both ways",
+  "attach": {
+   "clock": [
+    2.55,
+    3.72,
+    0.165
+   ]
+  }
+ },
+ "tower-pad": {
+  "file": "tower-pad.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2540,
+   740,
+   76
+  ],
+  "bounds": [
+   [
+    -1.533,
+    -1.1,
+    -1.765
+   ],
+   [
+    1.43,
+    2.44,
+    1.999
+   ]
+  ],
+  "kb": 97,
+  "materials": [
+   2,
+   7,
+   8
+  ],
+  "notes": "Crash mat for lift towers near the course: same origin as the tower"
+ },
+ "trail-sign": {
+  "file": "trail-sign.glb",
+  "batch": 4,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   1072,
+   668,
+   108
+  ],
+  "bounds": [
+   [
+    -1.464,
+    -0.5,
+    -0.702
+   ],
+   [
+    1.366,
+    2.679,
+    0.595
+   ]
+  ],
+  "kb": 54,
+  "materials": [
+   0,
+   7,
+   14,
+   15
+  ],
+  "notes": "Blank face for your own lettering",
+  "attach": {
+   "face": {
+    "centre": [
+     0,
+     1.95,
+     0.078
+    ],
+    "size": [
+     1.95,
+     0.57
+    ]
+   }
+  }
+ },
+ "lodge-mammoth": {
+  "file": "lodge-mammoth.glb",
+  "batch": 5,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   25523,
+   9552,
+   1772
+  ],
+  "bounds": [
+   [
+    -23.07,
+    -6.0,
+    -10.37
+   ],
+   [
+    21.27,
+    15.8,
+    19.67
+   ]
+  ],
+  "kb": 1508,
+  "materials": [
+   0,
+   3,
+   4,
+   5,
+   6,
+   7,
+   9,
+   10,
+   11,
+   14,
+   15
+  ],
+  "notes": "Sierra: tall timber hall with a glazed gable between long stone-footed wings, log columns, river-stone chimney. Front and deck face +z, stone foot reaches 6 m below ground. Real metres.",
+  "attach": {
+   "smoke": [
+    4.1,
+    15.9,
+    -3
+   ]
+  }
+ },
+ "lodge-snow-summit": {
+  "file": "lodge-snow-summit.glb",
+  "batch": 5,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   21854,
+   7914,
+   1284
+  ],
+  "bounds": [
+   [
+    -15.3,
+    -6.0,
+    -9.87
+   ],
+   [
+    27.47,
+    12.825,
+    18.25
+   ]
+  ],
+  "kb": 1298,
+  "materials": [
+   0,
+   3,
+   4,
+   6,
+   7,
+   9,
+   10,
+   11,
+   14,
+   15
+  ],
+  "notes": "Southern California mountain style: a soaring A-frame beside a long low lodge with a sun deck. Front and deck face +z, stone foot reaches 6 m below ground. Real metres.",
+  "attach": {
+   "smoke": [
+    12.4,
+    10.1,
+    -2.2
+   ]
+  }
+ },
+ "bench": {
+  "file": "bench.glb",
+  "batch": 6,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   884,
+   476,
+   190
+  ],
+  "bounds": [
+   [
+    -0.9,
+    -0.12,
+    -0.468
+   ],
+   [
+    0.905,
+    0.955,
+    0.335
+   ]
+  ],
+  "kb": 48,
+  "materials": [
+   0,
+   4,
+   7
+  ],
+  "notes": "Park bench"
+ },
+ "groomer": {
+  "file": "groomer.glb",
+  "batch": 6,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   6582,
+   3276,
+   472
+  ],
+  "bounds": [
+   [
+    -2.45,
+    -0.048,
+    -4.2
+   ],
+   [
+    2.45,
+    3.32,
+    3.796
+   ]
+  ],
+  "kb": 426,
+  "materials": [
+   0,
+   1,
+   2,
+   3,
+   7,
+   9,
+   14
+  ],
+  "notes": "Snow groomer, front to +z: blade, cab, tracks 4.2 m wide, tiller with corduroy comb"
+ },
+ "lamp": {
+  "file": "lamp.glb",
+  "batch": 6,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   526,
+   318,
+   119
+  ],
+  "bounds": [
+   [
+    -0.492,
+    -0.25,
+    -0.449
+   ],
+   [
+    0.442,
+    3.77,
+    0.516
+   ]
+  ],
+  "kb": 41,
+  "materials": [
+   0,
+   7,
+   9
+  ],
+  "notes": "Village lamp, 3.6 m",
+  "attach": {
+   "light": [
+    0,
+    3.37,
+    0
+   ]
+  }
+ },
+ "ski-rack": {
+  "file": "ski-rack.glb",
+  "batch": 6,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2722,
+   1686,
+   344
+  ],
+  "bounds": [
+   [
+    -1.653,
+    -0.2,
+    -0.719
+   ],
+   [
+    1.637,
+    2.062,
+    0.588
+   ]
+  ],
+  "kb": 153,
+  "materials": [
+   0,
+   2,
+   7,
+   14,
+   15
+  ],
+  "notes": "Timber rack, 2.6 m, with skis, poles and two boards"
+ },
+ "snowmobile": {
+  "file": "snowmobile.glb",
+  "batch": 6,
+  "lods": [
+   "lod0",
+   "lod1",
+   "lod2"
+  ],
+  "tris": [
+   2224,
+   1144,
+   228
+  ],
+  "bounds": [
+   [
+    -0.525,
+    -0.022,
+    -1.336
+   ],
+   [
+    0.525,
+    1.22,
+    1.3
+   ]
+  ],
+  "kb": 128,
+  "materials": [
+   0,
+   2,
+   3,
+   7,
+   9
+  ],
+  "notes": "Patrol snowmobile, front to +z"
+ }
+}

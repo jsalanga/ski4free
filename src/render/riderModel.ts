@@ -5,6 +5,7 @@ import type { Rider } from '../game/rider';
 import { cel, env, haze } from './env';
 import { RIDERS } from '../core/riders';
 import { HeroPose, joinParts, type HeroAsset } from './hero';
+import { feelOf, LOOK, surroundings, worn } from './real';
 import { settle } from './settle';
 import { N } from './tsl';
 const { attribute, positionLocal, normalLocal, normalWorld, positionWorld, cameraPosition, vec3, mix, smoothstep, step, abs, uniform, normalize, dot, reflect, varying, sin } = N;
@@ -30,11 +31,11 @@ export class RiderModel {
   private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private crouch = 0.3; private land = 0; private lean = 0; private flipQ = new THREE.Quaternion(); private wasSwitch = false; private stanceYaw = 0; private airB = 0; private t = 0; private grabB = 0;
   private scarf: { p: THREE.Vector3[]; o: THREE.Vector3[] } = { p: [], o: [] }; private scarfGeo!: THREE.BufferGeometry; readonly scarfMesh: THREE.Mesh;
   readonly footL = new THREE.Vector3(); readonly footR = new THREE.Vector3();
-  private colours = Array.from({ length: SLOTS }, () => new THREE.Vector3(1, 0, 1)); private dye = N.uniformArray(this.colours, 'vec3'); private fit = { gear: uniform(new THREE.Color()), gear2: uniform(new THREE.Color()), accent: uniform(new THREE.Color()), panel: uniform(new THREE.Color()), lens: uniform(new THREE.Color()), lens2: uniform(new THREE.Color()) };
+  private colours = Array.from({ length: SLOTS }, () => new THREE.Vector3(1, 0, 1)); private dye = N.uniformArray(this.colours, 'vec3'); private feels = Array.from({ length: SLOTS }, () => new THREE.Vector4(0.6, 0.5, 0.4, 0)); private feel = N.uniformArray(this.feels, 'vec4'); /** Snow stuck to the clothes, 0 to 1. */ private caked = uniform(0); private fit = { gear: uniform(new THREE.Color()), gear2: uniform(new THREE.Color()), accent: uniform(new THREE.Color()), panel: uniform(new THREE.Color()), lens: uniform(new THREE.Color()), lens2: uniform(new THREE.Color()) };
   private up1: THREE.Object3D[] = []; private down1: THREE.Object3D[] = []; readonly scarfed: boolean; /** Body height against the first rider's. */ readonly size: number;
   /** Puts on one of the rider's colour choices. */
   dress(way: number) {
-    const p = this.asset.rig.palette!, c = p.ways[way]?.colors ?? p.ways[0].colors, q = new THREE.Color(); c.forEach((h, i) => { q.set(h); this.colours[i].set(q.r, q.g, q.b); }); const at = (s: string, or: string) => { const i = p.slots.indexOf(s); return i < 0 ? or : c[i]; }, main = at('main', '#ff4b2e'), trim = at('trim', '#ffc22e');
+    const p = this.asset.rig.palette!, c = p.ways[way]?.colors ?? p.ways[0].colors, q = new THREE.Color(); c.forEach((h, i) => { q.set(h); this.colours[i].set(q.r, q.g, q.b); this.feels[i].set(...feelOf(p.slots[i] ?? '')); }); const at = (s: string, or: string) => { const i = p.slots.indexOf(s); return i < 0 ? or : c[i]; }, main = at('main', '#ff4b2e'), trim = at('trim', '#ffc22e');
     this.fit.gear.value.set(trim); this.fit.gear2.value.set(main); this.fit.accent.value.set(trim); this.fit.panel.value.set(at('top', '#fff1dc')); this.fit.lens.value.set(at('lens3', '#ff5fb0')); this.fit.lens2.value.set(at('lens', '#37d5ff'));
   }
   /** Goggles on the forehead in menus, over the eyes on the snow. */
@@ -44,7 +45,7 @@ export class RiderModel {
   constructor(readonly rider: string, readonly disc: Discipline, shadowNode: any, private asset: HeroAsset, way = 0) {
     this.scarfed = !!RIDERS.find(r => r.id === rider)?.scarf; this.ankle = asset.rig.ankleHeight; this.size = (asset.rig.height ?? 1.795) / 1.795; const hero = asset;
     const inkM = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }), camD = positionWorld.sub(cameraPosition).length();
-    this.ink = inkM; inkM.positionNode = positionLocal.add(normalLocal.mul(this.outlineW).mul(smoothstep(0, 14, camD).mul(1.6).add(0.55))); inkM.colorNode = haze(vec3(0.028, 0.022, 0.06));
+    this.ink = inkM; inkM.positionNode = positionLocal.add(normalLocal.mul(this.outlineW.mul(LOOK.real ? 0.6 : 1)).mul(smoothstep(0, 14, camD).mul(1.6).add(0.55))); inkM.colorNode = haze(vec3(0.028, 0.022, 0.06));
     this.buildHero(hero, shadowNode); this.buildContact();
     for (const k in J) this.smooth[k] = new THREE.Vector3(...J[k]);
     this.buildGear(shadowNode); this.root.add(this.body); this.scarfMesh = this.buildScarf(shadowNode); this.dress(way); this.goggles(false); this.show(false);
@@ -55,7 +56,7 @@ export class RiderModel {
     this.hero = new HeroPose(a, this.disc); this.outlineW.value = 0.0065; for (let i = 0; i < a.joints.length; i++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.bones.push(b); this.body.add(b); } const skel = new THREE.Skeleton(this.bones, a.inverse);
     // Deep bends stretch the cloth, and its skinned normals lag behind the real surface: rim light only where the two agree
     const eye = normalize(cameraPosition.sub(positionWorld)), face = normalize(N.cross(N.dFdx(positionWorld), N.dFdy(positionWorld))), edge = smoothstep(0.55, 0.9, dot(normalize(normalWorld), face.mul(N.sign(dot(face, eye)))));
-    const g = pieces(a, this.disc), tint = varying(this.dye.element(attribute('pal', 'float').add(0.5).toInt())), cloth = new THREE.MeshBasicNodeMaterial(); cloth.colorNode = this.shade(tint, sh, edge.mul(varying(attribute('rim', 'float'))));
+    const g = pieces(a, this.disc), tint = varying(this.dye.element(attribute('pal', 'float').add(0.5).toInt())), cloth = new THREE.MeshBasicNodeMaterial(); cloth.colorNode = LOOK.real ? haze(worn(positionWorld, normalize(normalWorld), varying(N.positionGeometry), tint, varying(this.feel.element(attribute('pal', 'float').add(0.5).toInt())), this.vis.mul(sh), edge.mul(varying(attribute('rim', 'float'))), this.caked)) : this.shade(tint, sh, edge.mul(varying(attribute('rim', 'float'))));
     const put = (q: THREE.BufferGeometry, m: THREE.Material, ink = true) => { const o = [new THREE.SkinnedMesh(q, m), ...(ink ? [new THREE.SkinnedMesh(q, this.ink)] : [])]; o[0].castShadow = true; for (const x of o) { x.bind(skel, new THREE.Matrix4()); x.frustumCulled = false; this.body.add(x); } return o; };
     const glass = (q: THREE.BufferGeometry) => { if (!q.getAttribute('rest')) { q.computeBoundingBox(); const c = q.boundingBox!.getCenter(new THREE.Vector3()), r = q.getAttribute('position').clone(); for (let i = 0; i < r.count; i++) r.setY(i, r.getY(i) - c.y + 1.64); q.setAttribute('rest', r); } return q; }, lens = this.lens(sh);
     put(g.body, cloth); put(g.face, cloth, false); this.down1 = [...put(g.goggles, cloth), ...put(glass(g.lens), lens, false)]; this.up1 = [...put(g.gogglesUp, cloth), ...put(glass(g.lensUp), lens, false)];
@@ -82,10 +83,10 @@ export class RiderModel {
     else (['L', 'R'] as const).forEach((S, i) => { const g = this.gear[i]; g.quaternion.copy(h.sole[S]); g.position.copy(h.ankle[S]).add(new THREE.Vector3(0, -this.ankle - th + 0.002, 0.045).applyQuaternion(h.sole[S])); const p = this.poles[i]; p.position.copy(h.hand[S]); p.quaternion.setFromUnitVectors(y, h.stick[S].clone().negate()); });
   }
   private ankle: number;
-  private shade(alb: any, sh: any, rim = 0.55) { const n = normalize(normalWorld); return haze(cel(alb, n, this.vis.mul(sh), rim, 0.03)); }
+  private shade(alb: any, sh: any, rim = 0.55) { const n = normalize(normalWorld); if (LOOK.real) return haze(worn(positionWorld, n, varying(N.positionGeometry), alb, N.vec4(0.24, 0, 0.1, 0), this.vis.mul(sh), N.float(1), this.caked.mul(0.8))); return haze(cel(alb, n, this.vis.mul(sh), rim, 0.03)); }
   private lens(sh: any) {
     const m = new THREE.MeshBasicNodeMaterial(), o = this.fit, r = varying(attribute('rest', 'vec3')), c = (s: any) => s, band = (x: any, a: number, b: number) => step(a, x).mul(step(x, b));
-    const n = normalize(normalWorld), vw = normalize(positionWorld.sub(cameraPosition)), rf = reflect(vw, n), sk = mix(c(o.lens), c(o.lens2), smoothstep(-0.35, 0.75, rf.y.add(r.x.mul(1.5)))); const gl = step(0.965, dot(rf, env.sunDir)).mul(1.6), streak = band(r.x.add(r.y.sub(1.64).mul(0.7)), 0.018, 0.034).add(band(r.x.add(r.y.sub(1.64).mul(0.7)), 0.042, 0.048)).mul(0.55); m.colorNode = haze(sk.mul(this.vis.mul(0.35).add(0.75)).add(gl).add(streak)); return m;
+    const n = normalize(normalWorld), vw = normalize(positionWorld.sub(cameraPosition)), rf = reflect(vw, n), sk = mix(c(o.lens), c(o.lens2), smoothstep(-0.35, 0.75, rf.y.add(r.x.mul(1.5)))); const gl = step(0.965, dot(rf, env.sunDir)).mul(1.6), streak = band(r.x.add(r.y.sub(1.64).mul(0.7)), 0.018, 0.034).add(band(r.x.add(r.y.sub(1.64).mul(0.7)), 0.042, 0.048)).mul(0.55); m.colorNode = LOOK.real ? haze(sk.mul(0.42).mul(this.vis.mul(0.3).add(0.7)).add(surroundings(rf, N.float(0.04)).mul(mix(vec3(1), sk.add(0.2), 0.55)).mul(0.75)).add(env.sun.mul(smoothstep(0.985, 0.998, dot(rf, env.sunDir))).mul(this.vis).mul(9)).add(streak.mul(0.25))) : haze(sk.mul(this.vis.mul(0.35).add(0.75)).add(gl).add(streak)); return m;
   }
   private buildGear(sh: any) {
     const plank = (len: number, w: number, waist: number, tip: number, th: number) => { const L = 30, W = 6, p: number[] = [], ix: number[] = []; for (const t of [1, 0]) for (let i = 0; i <= L; i++) for (let j = 0; j <= W; j++) { const u = i / L * 2 - 1, au = Math.abs(u), end = au > 0.86 ? Math.sqrt(Math.max(0, 1 - ((au - 0.86) / 0.14) ** 2)) : 1, hw = (waist + (w - waist) * au * au) * end * 0.5 + 0.002, x = (j / W * 2 - 1) * hw, y = Math.max(0, au - 0.78) ** 2 * tip * 20 + t * th; p.push(x, y, u * len / 2); } const S = (L + 1) * (W + 1); for (let i = 0; i < L; i++) for (let j = 0; j < W; j++) { const a = i * (W + 1) + j, b = a + W + 1; ix.push(a, b, a + 1, a + 1, b, b + 1, S + a, S + a + 1, S + b, S + a + 1, S + b + 1, S + b); } for (let i = 0; i < L; i++) for (const j of [0, W]) { const a = i * (W + 1) + j, b = a + W + 1; if (j) ix.push(a, b, S + a, b, S + b, S + a); else ix.push(a, S + a, b, b, S + a, S + b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
@@ -106,7 +107,7 @@ export class RiderModel {
   private flipShow = 0;
   /** Back to a neutral stance, so nothing from the last run shows in the next one. */
   reset() {
-    for (const k in J) this.smooth[k].set(...J[k]); this.up.set(0, 1, 0); this.crouch = 0.3; this.land = this.lean = this.airB = this.grabB = this.flipShow = this.stanceYaw = 0; this.wasSwitch = false; this.hero.reset();
+    for (const k in J) this.smooth[k].set(...J[k]); this.up.set(0, 1, 0); this.crouch = 0.3; this.land = this.lean = this.airB = this.grabB = this.flipShow = this.stanceYaw = 0; this.wasSwitch = false; this.caked.value = 0; this.hero.reset();
     for (const p of this.scarf.p) p.set(0, -999, 0);
   }
   onLand(impact: number) { this.land = Math.min(1, 0.25 + impact / 16); }
@@ -116,7 +117,7 @@ export class RiderModel {
   /** Pose from the rider state. Everything here is presentation only. */
   update(r: Rider, field: Heightfield, dt: number, pos: THREE.Vector3, yaw: number) {
     this.t += dt; const K = (s: number) => 1 - Math.exp(-s * dt), air = r.mode === 'air' ? 1 : 0, crash = r.mode === 'crash', board = this.disc === 'board', sp = Math.min(1, r.speed / 28);
-    this.airB += (air - this.airB) * K(9); this.land *= Math.exp(-5 * dt); // How far a body must tip to balance this turn, as a share of the most we show; skidding needs less than carving
+    this.airB += (air - this.airB) * K(9); this.land *= Math.exp(-5 * dt); { const c = this.caked, base = Math.min(0.3, (env.snowfall.value as number) * 0.3); c.value += crash ? (0.95 - c.value) * K(3) : (base - c.value) * K(0.03 + r.speed * 0.0025); } /* a fall cakes the clothes; wind brushes them clean */ // How far a body must tip to balance this turn, as a share of the most we show; skidding needs less than carving
     const bank = r.mode === 'ground' ? Math.atan(-r.yawRate * r.speed / 22) / BANK * (1 - 0.35 * r.brake) * (1 - 0.3 * r.slip) : r.lean * 0.6; this.lean += (Math.max(-1, Math.min(1, bank * 0.9 + r.lean * 0.1)) - this.lean) * K(8); this.grabB += ((r.grab && air ? 1 : 0) - this.grabB) * K(11);
     const want = 0.26 + sp * 0.12 + r.tuck * 0.42 + r.charge * 0.42 + this.land * 0.55 + r.brake * 0.12 + Math.abs(this.lean) * 0.16 + this.airB * (0.16 + 0.34 * this.grabB) + (Math.abs(r.flipVel) > 2 ? 0.35 : 0); this.crouch += (Math.min(want, 0.95) - this.crouch) * K(12);
     // Root orientation: follow the slope, bank into the turn

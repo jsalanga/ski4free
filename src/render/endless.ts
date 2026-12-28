@@ -7,6 +7,7 @@ import { boulder, rockMaterial } from './rocks';
 import { snowSurface } from './terrain';
 import { Forest } from './trees';
 import { N } from './tsl';
+import { code } from './woods';
 const { abs, attribute, positionGeometry, vec2, vec3, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, min, max, varying, uniform, length, Fn, step, mod } = N;
 
 const GRID = 32, LEVELS = 5, MAXP = 1200, DEEP = 40;
@@ -107,7 +108,7 @@ class EndlessForest extends Forest {
   /** Trees keep their look over a shift: positions sit on a 1/16 m grid, so this comes out identical to the last bit. */
   protected override key(T: any) { return vec2(T.x, mod(T.z, float(625))); }
   put(c: Chunk) {
-    const { x, y, z, h, kind } = this.t, o = c.slot * TREE_CAP, st = c.data.treeStart, cells: Forest['cells'] = []; for (let i = o; i < o + st[100]; i++) { const k = i * 4; this.packed[k] = x[i]; this.packed[k + 1] = y[i]; this.packed[k + 2] = z[i]; this.packed[k + 3] = kind[i] ? -h[i] : h[i]; }
+    const { x, y, z, h, kind } = this.t, o = c.slot * TREE_CAP, st = c.data.treeStart, cells: Forest['cells'] = []; for (let i = o; i < o + st[100]; i++) { const k = i * 4; this.packed[k] = x[i]; this.packed[k + 1] = y[i]; this.packed[k + 2] = z[i]; this.packed[k + 3] = this.real ? code(h[i], kind[i], x[i], h[i], i & 1023) : kind[i] ? -h[i] : h[i]; }
     for (let q = 0; q < 20; q++) { const a = st[q * 5], n = st[q * 5 + 5] - a; if (!n) continue; let y0 = 1e9, y1 = -1e9; for (let i = o + a; i < o + a + n; i++) { y0 = Math.min(y0, y[i]); y1 = Math.max(y1, y[i] + h[i]); } cells.push({ x: q * CHUNK - HALF_W, z: c.z0, y0: y0 - 1, y1, start: o + a, count: n }); }
     this.bySlot.set(c.slot, cells); this.cells.push(...cells);
   }
