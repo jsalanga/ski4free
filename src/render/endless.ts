@@ -4,6 +4,7 @@ import { SHIFT_Y, SHIFT_Z, type Chunk, type EndlessTrees, type EndlessWorld, typ
 import { env, haze, noise } from './env';
 import { buildCourseProps, Kit, propMaterial, snowGeometry } from './props';
 import { boulder, rockMaterial } from './rocks';
+import { Placed, rockFor, THINGS } from './things';
 import { snowSurface } from './terrain';
 import { Forest } from './trees';
 import { N } from './tsl';
@@ -169,12 +170,15 @@ export class EndlessView {
     }
   }
   private M = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
+  private stones = new Placed();
   private placeSolids(z: number) {
-    const near = this.world.live.filter(c => c.z0 + CHUNK > z - 300 && c.z0 < z + this.reach), key = near.map(c => c.c).join(); if (key === this.solidsFor) return; this.solidsFor = key; const n = [0, 0, 0]; let st = 0;
+    const near = this.world.live.filter(c => c.z0 + CHUNK > z - 300 && c.z0 < z + this.reach), key = near.map(c => c.c).join(); if (key === this.solidsFor) return; this.solidsFor = key; const real = !!THINGS.rocks; this.stones.list.length = 0; const n = [0, 0, 0]; let st = 0;
     for (const c of near) c.solids.forEach((o, i) => {
       const k = c.c * 53 + i, s = o.size; if (o.kind === 'stump') { if (st < 400) this.stumps.setMatrixAt(st++, this.M.compose(this.v.set(o.x, o.y, o.z), this.q.setFromEuler(this.e.set(0, k, 0)), this.s.setScalar(s))); return; }
+      if (real) { const [name, u] = rockFor(Math.abs(k), s); this.stones.put(name, o.x, o.y - s * 0.12, o.z, k * 2.4, u, u * (0.8 + Math.abs(k * 0.13) % 0.5), u); return; }
       const j = ((k % 3) + 3) % 3; if (n[j] < 400) this.rocks[j].setMatrixAt(n[j]++, this.M.compose(this.v.set(o.x, o.y - s * 0.12, o.z), this.q.setFromEuler(this.e.set((k * 0.37) % 0.5 - 0.25, k * 2.4, (k * 0.71) % 0.5 - 0.25)), this.s.set(s, s * (0.65 + (k * 0.13) % 0.6), s * (0.8 + (k * 0.29) % 0.4))));
     });
+    if (real) { if (!this.stones.parent) this.group.add(this.stones); THINGS.add(this.stones); }
     this.rocks.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; }); this.stumps.count = st; this.stumps.instanceMatrix.needsUpdate = true;
   }
   dispose() { this.off(); this.reset(); }

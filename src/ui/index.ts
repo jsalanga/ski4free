@@ -193,7 +193,7 @@ export const createUI: CreateUI = (root, host) => {
 
   const pausedHtml = () => `<section class="scr paused" aria-label="Paused">
   <div class="slab"><h2>Paused</h2><p class="kicker">${esc(mode === 'classic' ? MODES.classic[0] : course()?.name ?? '')}</p>
-  <nav class="menu">${btn('resume', 'Resume', 'primary', 'data-first')}${btn('restart', 'Restart')}${btn('settings', 'Settings')}${btn('quit', 'Quit to menu')}</nav></div></section>`;
+  <nav class="menu">${btn('resume', 'Resume', 'primary', 'data-first')}${btn('restart', 'Restart')}${host.photo ? btn('photo', 'Take a photo') : ''}${btn('settings', 'Settings')}${btn('quit', 'Quit to menu')}</nav></div></section>`;
 
   function resultsHtml() {
     const r = result;
@@ -232,7 +232,7 @@ export const createUI: CreateUI = (root, host) => {
       ${toggle('reduceMotion', 'Reduce motion')}`];
     return ['Credits', `
       <h3>Mountain data</h3><ul>${host.mountain.attribution.map(a => `<li>${esc(a)}</li>`).join('')}<li>© OpenStreetMap contributors</li></ul>
-      <h3>The game</h3><p>Ski4Free is built with three.js. Art and sound are generated in code.</p>
+      <h3>The game</h3><p>Ski4Free is built with three.js. Riders, sky, buildings, lifts and sound are original. Trees, rocks and surface textures build on free CC0 art from Poly Haven and ambientCG.</p>
       <p>This is an unofficial game. It is not affiliated with or endorsed by any of the resorts in it.</p>`];
   }
   function openSheet(s: Sheet) {
@@ -298,7 +298,7 @@ export const createUI: CreateUI = (root, host) => {
 
     gear: () => show('gear'),
     ride: () => { if (dressing) void dressing.then(() => { if (screen === 'gear' && !dressing) ride(host.look.disc); }); else ride(host.look.disc); }, 'pick-ski': () => wear({ disc: 'ski' }), 'pick-board': () => wear({ disc: 'board' }), 'rider-prev': () => step(-1), 'rider-next': () => step(1), 'way-0': () => wear({ colour: 0 }), 'way-1': () => wear({ colour: 1 }), 'way-2': () => wear({ colour: 2 }),
-    resume: () => host.resume(),
+    resume: () => host.resume(), photo: () => host.photo?.(),
     restart: () => host.restart(),
     quit: toMenu, menu: toMenu,
     again: () => host.restart(),

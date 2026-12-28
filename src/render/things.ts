@@ -6,7 +6,7 @@ import { ART, artMaterial, Crowd, model, type ArtModel } from './art';
 const KIT: Record<string, [number, number, number, number]> = {
   'marker-red': [260, 25, 80, 900], 'marker-blue': [260, 25, 80, 900], 'start-gate': [4, 60, 200, 2500], 'finish-leg': [4, 70, 240, 3000], 'finish-beam': [2, 70, 240, 3000], 'finish-span': [24, 70, 240, 3000], 'jump-flag': [0, 30, 100, 1400], 'gate-red': [80, 30, 100, 1400], 'gate-blue': [80, 30, 100, 1400],
   'rail:mid': [700, 30, 110, 1000], 'rail:end': [80, 30, 110, 1000], 'rail:leg': [300, 30, 110, 1000], 'box:mid': [200, 30, 110, 1000], 'box:end': [60, 30, 110, 1000], 'box:leg': [160, 30, 110, 1000], 'log:mid': [200, 35, 120, 1000], 'log:end': [60, 35, 120, 1000], 'log:leg': [160, 35, 120, 1000],
-  'b-net': [120, 25, 80, 700], 'trail-sign': [12, 40, 130, 900], 'snow-gun': [24, 35, 120, 1100], bench: [12, 25, 80, 500], groomer: [4, 45, 150, 1400], lamp: [16, 25, 80, 900], 'ski-rack': [10, 25, 80, 600], snowmobile: [6, 30, 100, 700],
+  'tower-pad': [30, 30, 100, 900], 'b-net': [120, 25, 80, 700], 'trail-sign': [12, 40, 130, 900], 'snow-gun': [24, 35, 120, 1100], bench: [12, 25, 80, 500], groomer: [4, 45, 150, 1400], lamp: [16, 25, 80, 900], 'ski-rack': [10, 25, 80, 600], snowmobile: [6, 30, 100, 700],
 };
 /** Boulders in place of the chiselled ones. */
 const STONES: typeof KIT = { 'rock-a': [1800, 22, 110, 1900], 'rock-b': [1800, 22, 110, 1900], 'rock-c': [1800, 22, 110, 1900], 'rock-d': [1800, 22, 110, 1900], 'rock-e': [500, 45, 180, 2600] };
@@ -23,16 +23,16 @@ export class Placed extends THREE.Object3D {
 /** Which rock model suits a boulder of this size, and how much to scale it. */
 export const rockFor = (i: number, s: number): [string, number] => s > 2.6 ? ['rock-e', s / 3.4] : [`rock-${'abcd'[((i % 4) + 4) % 4]}`, s];
 class Things {
-  readonly group = new THREE.Group(); private crowds: Record<string, Crowd> = {}; private sets = new Set<Placed>(); private lodgeOf = new Set<string>(); private t = new THREE.Matrix4(); ready = false; /** The rock models are in. */ stones = false; private made: [any, any] = [null, null];
+  readonly group = new THREE.Group(); private crowds: Record<string, Crowd> = {}; private sets = new Set<Placed>(); private lodgeOf = new Set<string>(); private t = new THREE.Matrix4(); ready = false; /** The rock models are in. */ stones = false; private made: any = null;
   /** All of a set or none of it, so a missing file never leaves something you can hit but not see. */
   async load() { const get = async (kit: typeof KIT) => { const files = [...new Set(Object.keys(kit).map(k => k.split(':')[0]))], got = await Promise.all(files.map(model)); files.forEach((f, i) => { ART[f] = got[i]; }); return true; }, skip = (e: unknown) => { console.warn('Models skipped', e); return false; }; [this.ready, this.stones] = await Promise.all([get(KIT).catch(skip), get(STONES).catch(skip)]); }
   /** The mountain's own lodge, if there is a model of it. */
   async lodge(id: string) { const n = `lodge-${id}`; if (this.lodgeOf.has(n) || !LODGES.has(id)) return; this.lodgeOf.add(n); ART[n] = await model(n); this.crowd(n, ART[n], 2, [90, 320, 4000]); }
   get rocks() { return this.stones; }
   has(name: string) { return !!this.crowds[name]; }
-  private crowd(name: string, a: ArtModel, max: number, far: [number, number, number]) { const c = this.crowds[name] = new Crowd(a, artMaterial(this.made[0], this.made[1]), max, far); this.group.add(c.group); }
-  build(sun: any, shadowNode: any) {
-    if ((!this.ready && !this.stones) || Object.keys(this.crowds).length) return; this.made = [sun, shadowNode]; if (this.stones) for (const k in STONES) this.crowd(k, ART[k], STONES[k][0], STONES[k].slice(1) as [number, number, number]);
+  private crowd(name: string, a: ArtModel, max: number, far: [number, number, number]) { const c = this.crowds[name] = new Crowd(a, artMaterial(this.made, /^(rail|box|log)/.test(name) ? 'ridden' : 'main'), max, far); this.group.add(c.group); }
+  build(shadowNode: any) {
+    if ((!this.ready && !this.stones) || Object.keys(this.crowds).length) return; this.made = shadowNode; if (this.stones) for (const k in STONES) this.crowd(k, ART[k], STONES[k][0], STONES[k].slice(1) as [number, number, number]);
     if (this.ready) for (const k in KIT) { const [max, a, b, c] = KIT[k], [f, part] = k.split(':'); if (f === 'jump-flag') { for (const q of Object.values(CLOTH)) this.crowd(f + q, dyed(ART[f], q), 60, [a, b, c]); continue; } this.crowd(k, part ? ART[f].parts![part] : ART[f], max, [a, b, c]); }
   }
   add(p: Placed) { if (p.list.length) this.sets.add(p); }

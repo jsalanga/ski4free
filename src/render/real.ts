@@ -6,8 +6,12 @@ import { N } from './tsl';
 const { vec2, vec3, vec4, float, mix, smoothstep, exp, exp2, log2, max, min, dot, normalize, pow, clamp, cameraPosition, texture, sin, cos, fract, floor, abs, step, length, reflect } = N;
 
 /** Set once by the engine, before any material is built. */
-export const LOOK = { real: false };
+export const LOOK = { real: false, /** Realistic models of trees, rocks, lifts and lodges: on every setting, unless they failed to load. */ models: true, /** Phones: lighter copies of models and pictures. */ small: false };
 
+/** Counts drawn frames, so half-faded things use other dots each time and blend smoothly even while the game is paused. */
+export const TICK = N.uniform(0);
+/** Frames the camera has stood still in photo mode; 0 in play. */
+export const STILL = N.uniform(0);
 const pics: Record<string, THREE.Texture> = {};
 /** A picture that holds numbers, not colours. A flat stand-in is drawn until it has loaded. */
 export function dataTex(url: string, blank: [number, number, number, number] = [128, 128, 255, 255]): THREE.Texture {
@@ -16,7 +20,7 @@ export function dataTex(url: string, blank: [number, number, number, number] = [
 }
 /** Loads every picture asked for so far. Called behind the loading screen. */
 export async function loadPics(): Promise<void> {
-  await Promise.all(Object.entries(pics).map(async ([url, t]) => { if (t.userData.ok) return; try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.dispose(); t.image = b as any; t.userData.ok = true; t.needsUpdate = true; } catch (e) { console.warn(`Picture ${url} skipped`, e); } }));
+  await Promise.all(Object.entries(pics).map(async ([url, t]) => { if (t.userData.ok) return; try { const r = await fetch(url, { signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error(String(r.status)); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.dispose(); t.image = b as any; t.userData.ok = true; t.needsUpdate = true; } catch (e) { console.warn(`Picture ${url} skipped`, e); } }));
 }
 
 /** Heights over the map, 4 m apart: the ground (x), and how high the shadow of the ridges (y) and of the trees (z) reaches. Lets fog and tall things be lit exactly. */
@@ -31,7 +35,7 @@ const lum = (c: any) => dot(c, vec3(0.2126, 0.7152, 0.0722));
 export const skyLight = (n: any) => {
   const up = n.y.mul(0.5).add(0.5), s = env.shade.mul(0.62).add(env.bounce.mul(0.3)), sky = mix(vec3(lum(s)), s, 0.66).mul(vec3(0.84, 1.07, 1.02)), ground = mix(vec3(lum(env.sun)), env.sun, 0.8).mul(0.3).add(sky.mul(0.35));
   const toSun = dot(normalize(env.sunDir.xz), n.xz).mul(0.5).add(0.5); // the bright half of the sky
-  return mix(ground, sky.add(env.hazeSun.mul(pow(toSun, 3).mul(0.07))), smoothstep(0.1, 0.75, up));
+  return mix(ground, sky.add(env.hazeSun.mul(pow(toSun.max(0), 3).mul(0.07))), smoothstep(0.1, 0.75, up));
 };
 export const sunLight = () => mix(vec3(lum(env.sun)), env.sun, 1).mul(vec3(1.045, 1, 0.94)).mul(env.sunPower);
 /** GGX highlight. */
@@ -102,28 +106,29 @@ export function snowReal(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: an
   const b1 = vec2(g1.x.sub(0.5), g1.y.sub(0.5).negate()), b2 = vec2(g2.x.sub(0.5), g2.y.sub(0.5).negate()), b3 = vec2(cr.z.sub(0.5), cr.w.sub(0.5).negate());
   const crust = smoothstep(0.45, 0.62, n1.z.add(n2.x.sub(0.5).mul(0.3))).mul(off), powder = float(1).sub(crust).mul(off);
   // Groomer corduroy: rounded ridges with sharp valleys, broken by grain, and a loose seam between passes
-  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.15)), gm = gr.y.mul(smoothstep(0.2, 0.42, n2.z.add(n1.y.mul(0.35)))), ph = across.mul(52), cw = smoothstep(1.7, 0.5, N.fwidth(ph)).mul(gm);
+  const fall = normalize(vec2(nx, nz).add(vec2(0.0001, 0))), across = gr.x.add(n1.x.sub(0.5).mul(0.15)), gm = gr.y.mul(smoothstep(0.2, 0.42, n2.z.add(n1.y.mul(0.35)))), worn_ = noise(vec2(across.mul(0.33).add(n2.y.mul(0.6)), dot(p.xz, fall).mul(0.045))), scrape = smoothstep(0.56, 0.7, worn_.z.add(n2.x.sub(0.5).mul(0.35))), ph = across.mul(52), cw = smoothstep(2.5, 0.8, N.fwidth(ph)).mul(gm).mul(n1.x.mul(0.5).add(n2.z.mul(0.7)).add(0.38)).mul(float(1).sub(scrape.mul(0.75)));
   const cord = cos(ph).mul(abs(cos(ph)).mul(0.4).add(0.6)).mul(cw).mul(0.2), valley = pow(sin(ph).mul(0.5).add(0.5), 3).mul(cw), seamT = fract(across.div(5.7)).sub(0.5).mul(5.7), seam = exp(seamT.mul(seamT).mul(-14)).mul(gr.y).mul(mid), seamB = seamT.mul(seam).mul(2.6);
   const wdir = p.x.mul(0.82).add(p.z.mul(0.57)), drift = sin(wdir.mul(0.55).add(n1.y.mul(17)).add(n2.x.mul(2.2)).add(env.ripple)).mul(off).mul(mid).mul(0.09).mul(smoothstep(0.35, 0.65, nBig.z.add(n1.x.sub(0.5).mul(0.5))));
-  const soft = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.05, 0.2, off)).mul(mid).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.26).mul(off).mul(mid.mul(0.7).add(0.3)));
+  const soft = vec2(n2.x.sub(0.5), n2.y.sub(0.5)).mul(mix(0.1, 0.24, off)).mul(mid).add(vec2(n1.x.sub(0.5), n1.y.sub(0.5)).mul(0.26).mul(off).mul(mid.mul(0.7).add(0.3)));
   const fine = b0.mul(close).mul(0.75).add(b1.mul(near).mul(mix(0.7, 0.95, off))).add(b2.mul(mid).mul(mix(0.42, 0.7, off))).add(b3.mul(mid).mul(crust.mul(1.25).add(0.1)));
   let bx = soft.x.add(fine.x).add(drift.mul(0.82)).add(cord.add(seamB).mul(fall.y)), bz = soft.y.add(fine.y).add(drift.mul(0.57)).sub(cord.add(seamB).mul(fall.x)), sunk: any = float(0), raised: any = float(0);
   let dug: any = float(0); if (Grooves.now) { const m = Grooves.now.at(p); dug = m.shade; const keep = float(1).sub(clamp(m.depth.mul(9), 0, 0.85)); bx = bx.mul(keep).add(m.slope.x); bz = bz.mul(keep).add(m.slope.y); sunk = m.depth; raised = m.berm; }
   const N1 = normalize(macro.add(vec3(bx, 0, bz)));
   // Low suns are rescaled so flat snow is always well exposed; real slopes still turn darker away from the sun
-  const nl = dot(N1, env.sunDir).div(max(env.sunDir.y, 0.22)), dyn = smoothstep(95, 70, length(p.sub(env.rider))), cl = noise(p.xz.mul(0.0019).add(vec2(env.time.mul(0.0011), env.time.mul(0.0006)))).z.add(n1.z.sub(0.5).mul(0.12)), cloud = float(1).sub(smoothstep(0.52, 0.62, cl).mul(env.painted).mul(0.6)), vis = mix(sunTrees, min(sunTerrain, shadowNode), dyn).mul(cloud).mul(float(1).sub(dug.mul(0.8)));
+  // Under a high sun, ridges and ripples are lit as if the sun stood lower: broad slopes keep their true light, the grain keeps its relief
+  const down = float(1).sub(smoothstep(0.1, 0.9, sunTrees)); const low = normalize(vec3(env.sunDir.x, min(env.sunDir.y, env.sunDir.xz.length().mul(0.3)), env.sunDir.z)), nl = dot(macro, env.sunDir).div(max(env.sunDir.y, 0.22)).add(dot(N1, low).sub(dot(macro, low)).div(max(low.y, 0.22))), dyn = smoothstep(95, 70, length(p.sub(env.rider))), cl = noise(p.xz.mul(0.0019).add(vec2(env.time.mul(0.0011), env.time.mul(0.0006)))).z.add(n1.z.sub(0.5).mul(0.12)), cloud = float(1).sub(smoothstep(0.52, 0.62, cl).mul(env.painted).mul(0.3)), vis = mix(sunTrees, min(sunTerrain, shadowNode), dyn).mul(float(1).sub(dug.mul(0.8)));
   // Light spreads inside snow, red furthest: shadow edges are soft and slightly warm, hollows go blue
-  const wrap = vec3(0.3, 0.2, 0.13), ndl = clamp(vec3(nl).add(wrap).div(wrap.add(1)), 0, 2.6), dif = pow(ndl, vec3(0.78)), visC = vec3(smoothstep(0, 0.82, vis), smoothstep(0, 0.92, vis), smoothstep(0, 1, vis));
-  const cavity = clamp(float(1).sub(valley.mul(0.3)).sub(clamp(sunk.mul(3.2), 0, 0.5)).add(clamp(raised.mul(1.2), 0, 0.12)), 0.35, 1.1), ao = mix(0.5, 1, cover.w).mul(cavity), sun = sunLight();
+  const wrap = vec3(0.3, 0.2, 0.13), ndl = clamp(vec3(nl).add(wrap).div(wrap.add(1)), 0, 2.6), dif0 = pow(ndl, vec3(1.1)), dif = dif0.div(max(dif0.sub(1), 0).mul(0.75).add(1)), visC = vec3(smoothstep(0, 0.88, vis), smoothstep(0, 0.94, vis), smoothstep(0, 1, vis)).mul(cloud);
+  const broad = nBig.z.sub(0.5).mul(0.16).add(n1.z.sub(0.5).mul(0.14)).add(n2.z.sub(0.5).mul(0.2).mul(mid)).add(n2.x.sub(0.5).mul(0.12).mul(off)), dents = float(1).sub(valley.mul(0.16)).sub(seam.mul(0.1)).add(broad).sub(scrape.mul(run).mul(mid).mul(0.07)).add(g1.z.sub(0.5).mul(0.1).mul(near)), cavity = clamp(float(1).sub(valley.mul(0.3)).sub(clamp(sunk.mul(3.2), 0, 0.5)).add(clamp(raised.mul(1.2), 0, 0.12)), 0.35, 1.1), ao = mix(0.5, 1, cover.w).mul(cavity), sun0 = sunLight(), sun = mix(sun0, vec3(lum(sun0)), 0.3), sky0 = skyLight(N1), toSun = normalize(env.sunDir.xz.add(vec2(0.0001, 0))), dip = N1.sub(macro), sky = mix(sky0, vec3(lum(sky0)), down.mul(0.2).add(0.2)).mul(down.mul(0.3).add(1)).mul(clamp(float(1).add(dip.x.mul(toSun.x).add(dip.z.mul(toSun.y)).mul(0.75)), 0.6, 1.4)); /* in the shade, bumps still turn towards the brighter half of the sky */
   const tint = mix(vec3(0.9, 0.95, 1), vec3(1, 0.995, 0.985), smoothstep(0.35, 0.65, nBig.x.mul(0.6).add(n1.x.mul(0.4)))), alb = vec3(0.93, 0.945, 0.965).mul(tint).mul(mix(vec3(1), vec3(0.93, 0.965, 1), crust.mul(0.7).add(seam.mul(0.12))));
-  let col = alb.mul(sun.mul(dif).mul(visC).mul(0.72).add(skyLight(N1).mul(0.98).mul(ao)));
+  let col = alb.mul(sun.mul(dif).mul(visC).mul(0.5).mul(dents).add(sky.mul(0.96).mul(ao)));
   // Blue light held in dents and tracks
   col = col.add(env.shade.mul(vec3(0.35, 0.65, 1)).mul(clamp(sunk.mul(2.2), 0, 0.3).add(powder.mul(0.03))).mul(vis.mul(0.6).add(0.4)));
   // Backlit crests glow, and packed snow has a broad wet-looking sheen towards the sun
   const back = pow(max(dot(view.negate(), env.sunDir), 0), 6), graze = pow(float(1).sub(max(dot(N1, view), 0)), 4); col = col.add(sun.mul(visC).mul(back.mul(graze.mul(0.1).add(raised.mul(1.1).min(0.3)))));
   const rough = mix(mix(float(0.62), 0.48, run), 0.36, crust.mul(0.8)); col = col.add(sun.mul(ggx(N1, view, env.sunDir, rough)).mul(vis).mul(0.03).mul(fresnel(vec3(0.6), max(dot(view, normalize(view.add(env.sunDir))), 0))));
   col = mix(col, surroundings(reflect(view.negate(), N1), float(0.6)), graze.mul(0.22));
-  const gd = smoothstep(170, 30, d).mul(vis).mul(smoothstep(0.02, 0.3, nl)); col = col.add(sun.mul(glitter(p, normalize(macro.add(vec3(b1.x, 0, b1.y))), view, d, mix(float(0.3), 0.5, off))).mul(gd).mul(60));
+  const gd = smoothstep(170, 30, d).mul(vis).mul(smoothstep(0.02, 0.3, nl)); col = col.add(sun.mul(glitter(p, normalize(macro.add(vec3(b1.x, 0, b1.y))), view, d, mix(float(0.3), 0.5, off))).mul(gd).mul(smoothstep(0.75, 0.98, vis)).mul(60));
   // Rock on steep faces, with snow caught on ledges
   const sq = p.xz.add(vec2(p.y.mul(0.9), p.y.mul(-0.7))), rg0 = noise(sq.mul(0.33)), strata = noise(vec2(p.x.add(p.z).mul(0.035), p.y.mul(0.11))), rn = noise(p.xz.mul(0.07)), rockAmt = smoothstep(0.42, 0.56, cover.y.add(rn.z.sub(0.5).mul(0.75)).add(strata.z.sub(0.5).mul(0.4)).add(rg0.z.sub(0.5).mul(0.7).mul(near.mul(0.6).add(0.4))).sub(run.mul(0.6)));
   const rf = noise(vec2(p.x.add(p.z).mul(0.31), p.y.mul(0.62))), rg = noise(sq.mul(0.97)), rN = normalize(macro.add(vec3(rn.x.sub(0.5), strata.y.sub(0.5).mul(0.6), rn.y.sub(0.5)).mul(1.4)).add(vec3(rf.x.sub(0.5), rf.z.sub(0.5), rg.y.sub(0.5)).mul(mid.mul(1.7).add(0.3))));

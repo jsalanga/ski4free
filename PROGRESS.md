@@ -4,15 +4,15 @@
 | Phase | State |
 |---|---|
 | 1 Painted sky everywhere | Done: eight cloud layouts over 18 moods, all 29 runs, menus and Classic. 1440p Ultra on a quiet PC: 160 (Easy Rider) to 235 fps average, lowest 1% 81. All release checks passed |
-| 2 Broadway at full quality | Built behind `?quality=cinematic`: physically based snow, traced fog and contact shadows, bounced light, frame-built edges, pressed grooves. 1440p on a quiet PC: Broadway 190 fps average, lowest 1% 100. 5.2 ms a frame, of which bounce 0.3, fog 0.8, contact 0.3, edges 0.35. Before and after pictures sent to the user; waiting for their opinion |
-| 3 Light and shadow | Not started |
-| 4 Fog and weather | Not started |
-| 5 Snow | Not started |
-| 6 Trees, rocks, peaks | Not started |
-| 7 Lifts, gates, lodges | Not started |
-| 8 Rider and yeti materials | Not started |
+| 2 Broadway at full quality | Live as the Cinematic setting. Before and after pictures sent to the user; waiting for their opinion |
+| 3 Light and shadow | Built: physically based light, traced ridge shadows in the air, bounced light, contact shadows, film-style colour, reflections of the painted sky on metal, glass, goggles and gear. No mirror reflections of nearby objects |
+| 4 Fog and weather | Built: mist in valleys, sunbeams between trees, snow blowing off ridges, lit snowfall and streaked spray |
+| 5 Snow | Built: grain, sparkle, corduroy, powder, wind crust, pressed grooves with raised edges. The game has no ice or slush, so those have no look yet |
+| 6 Trees, rocks, peaks | Built: six kinds of trees with snow, five rock models, saplings and logs beside the runs, patchy forests on far hills. Cliff models are made but not placed |
+| 7 Lifts, gates, lodges | Built: lifts, start and finish, nets, signs, snow guns, tower pads, rails, six lodges with chimney smoke. On every setting; phones get lighter copies |
+| 8 Rider and yeti materials | Live: fabric, shine, worn skis, snow on clothes after a fall, fur on the yeti. Hair and cloth movement not changed |
 | 9 Snow Valley | Live (45a9bdb): five runs, test rider finishes all on both gears, live check passed on desktop and phone size. Not tried on a real phone |
-| 10 Finish | Not started |
+| 10 Finish | Built: Cinematic in the menu and picked automatically on strong graphics cards, steps back if too slow; photo mode in the pause menu; code review done and its nine findings fixed. Picture review, average of 34 runs: 6.6, then 6.9, third round under way (goal 8) |
 
 ## Plan 4 (started 24 Dec 2026)
 | Part | State |

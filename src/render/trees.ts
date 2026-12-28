@@ -36,6 +36,12 @@ function aspen(seg: number, n: number, twigs: number, fat: number, seed: number)
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('snow', new THREE.Float32BufferAttribute(s, 1)); g.setIndex(ix); return g;
 }
+/** The mapped trees, plus knee to head high saplings here and there beside the runs. Only for show: riders never touch them. */
+function withYoung(a: MountainAssets): { count: number; x: ArrayLike<number>; z: ArrayLike<number>; h: ArrayLike<number>; kind: ArrayLike<number> } {
+  const t = a.trees, P: number[][] = []; let s = 9001; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, open = (x: number, z: number) => { for (const c of a.json.courses) for (const q of c.line) if (Math.abs(q[0] - x) < q[3] + 5 && Math.abs(q[2] - z) < q[3] + 5 && Math.hypot(q[0] - x, q[2] - z) < q[3] + 5) return false; return true; };
+  for (const c of a.json.courses) for (let i = 4; i < c.line.length - 8; i += 2) { const p = c.line[i], q = c.line[i + 1], yaw = Math.atan2(q[0] - p[0], q[2] - p[2]), side = rnd() < 0.5 ? -1 : 1, w = p[3] + 6 + rnd() * 16; let around = 0; const x = p[0] + Math.cos(yaw) * side * w, z = p[2] - Math.sin(yaw) * side * w; t.near(x, z, 22, () => { around++; }); if (!around || rnd() > 0.75 || P.length > 3900) continue; for (let k = 0, n = 1 + rnd() * 2.6; k < n; k++) { const u = x + (rnd() - 0.5) * 5, v = z + (rnd() - 0.5) * 5; if (open(u, v)) P.push([u, v, 0.7 + rnd() * rnd() * 2.2]); } }
+  const n = t.count + P.length, x = new Float32Array(n), z = new Float32Array(n), h = new Float32Array(n), kind = new Uint8Array(n); x.set(t.x); z.set(t.z); h.set(t.h); kind.set(t.kind); P.forEach((p, i) => { x[t.count + i] = p[0]; z[t.count + i] = p[1]; h[t.count + i] = p[2]; }); return { count: n, x, z, h, kind };
+}
 interface Cell { x: number; z: number; y0: number; y1: number; start: number; count: number }
 export class Forest {
   readonly group = new THREE.Group(); protected cells: Cell[] = []; protected packed: Float32Array; protected cell = 64;
@@ -43,8 +49,8 @@ export class Forest {
   private fr = new THREE.Frustum(); private m = new THREE.Matrix4(); private box = new THREE.Box3();
   /** Realistic trees: near and middle models for each kind, then one set of far pictures. */ protected real = !!far; private woods: { near: Forest['lods']; mid: Forest['lods']; far: Forest['lods'][0]; r0: any; r1: any } | null = null;
   private farR = N.uniform(2100); ranges = [75, 330, 2100];
-  constructor(a: Pick<MountainAssets, 'trees' | 'field'>, sunBaked: any, shadowNode: any, room = a.trees.count, private bare = false) {
-    const t = a.trees, size = 64, map = new Map<number, number[]>();
+  constructor(a: Pick<MountainAssets, 'trees' | 'field'>, sunBaked: any, shadowNode: any, room = a.trees.count + 4000, private bare = false) {
+    const t = this.real && !bare && (a as Partial<MountainAssets>).json ? withYoung(a as MountainAssets) : a.trees, size = 64, map = new Map<number, number[]>();
     for (let i = 0; i < t.count; i++) { if ((t.kind[i] === 2) !== bare) continue; const k = Math.floor(t.x[i] / size) * 4096 + Math.floor(t.z[i] / size); const c = map.get(k); if (c) c.push(i); else map.set(k, [i]); }
     this.packed = new Float32Array(t.count * 4); let o = 0;
     for (const [k, l] of map) { const start = o, cx = Math.floor((k + 2048) / 4096), cz = k - cx * 4096; let y0 = 1e9, y1 = -1e9; for (const i of l) { const y = a.field.base(t.x[i], t.z[i]); this.packed.set([t.x[i], y, t.z[i], this.real ? code(t.h[i], t.kind[i], t.x[i], y, t.z[i]) : t.kind[i] === 1 ? -t.h[i] : t.h[i]], o * 4); y0 = Math.min(y0, y); y1 = Math.max(y1, y + t.h[i]); o++; } this.cells.push({ x: cx * size, z: cz * size, y0: y0 - 1, y1, start, count: l.length }); }
@@ -56,9 +62,9 @@ export class Forest {
     });
   }
   private grow(room: number, shadowNode: any) {
-    const r0 = N.uniform(45), r1 = N.uniform(210), key = (T: any) => this.key(T), near = treeMaterial(shadowNode, key, r0, r0, true), mid = treeMaterial(shadowNode, key, r0, r1, false), out = farMaterial(key, r1, this.farR);
+    const r1 = N.uniform(LOOK.small ? Math.min(75, this.ranges[1]) : LOOK.real ? 320 : 210), r0 = N.uniform(LOOK.small ? r1.value : LOOK.real ? 60 : 45), key = (T: any) => this.key(T), near = treeMaterial(shadowNode, key, r0, LOOK.small ? r1 : r0, true), mid = treeMaterial(shadowNode, key, r0, r1, false), out = farMaterial(key, r1, this.farR);
     const make = (src: THREE.BufferGeometry, mat: THREE.Material, cap: number, shadow: boolean) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.getAttribute(k)); const at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tree', at); g.instanceCount = 0; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.castShadow = shadow; this.group.add(mesh); const l = { geo: g, attr: at, max: cap, n: 0, mesh }; this.lods.push(l); return l; };
-    const use = KINDS.map((_, i) => this.bare ? i === 5 : i < 5); this.woods = { r0, r1, near: KINDS.map((k, i) => make(ART[k].lods[0], near, use[i] ? Math.min(1200, room) : 1, true)), mid: KINDS.map((k, i) => make(ART[k].lods[1], mid, use[i] ? Math.min(9000, room) : 1, true)), far: make(farQuad(), out, room, false) };
+    const use = KINDS.map((_, i) => this.bare ? i === 5 : i < 5); this.woods = { r0, r1, near: KINDS.map((k, i) => make(ART[k].lods[0], near, use[i] ? Math.min(1200, room) : 1, true)), mid: KINDS.map((k, i) => make(ART[k].lods[LOOK.small ? 0 : 1], mid, use[i] && !LOOK.small ? Math.min(9000, room) : 1, true)), far: make(farQuad(), out, room, false) };
   }
   /** Fixed point a tree's random look hangs on. */
   protected key(T: any): any { return T.xz; }
@@ -103,7 +109,7 @@ export class Forest {
     for (const c of this.cells) {
       const dx = Math.max(c.x - px, 0, px - c.x - S), dz = Math.max(c.z - pz, 0, pz - c.z - S), d = Math.hypot(dx, dz); if (d > this.ranges[2]) continue;
       if (d > 60) { this.box.min.set(c.x - 4, c.y0, c.z - 4); this.box.max.set(c.x + S + 4, c.y1, c.z + S + 4); if (!this.fr.intersectsBox(this.box)) continue; }
-      if (W) { if (d < R1) for (let i = c.start; i < c.start + c.count; i++) { const q = Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz), s = Math.min(5, Math.abs(this.packed[i * 4 + 3]) / 64 | 0); if (q < R0) one(W.near[s], i); if (q > R0 - 8 && q < R1) one(W.mid[s], i); if (q > R1 - 25) one(W.far, i); } else { const l = W.far, n = Math.min(c.count, l.max - l.n); (l.attr.array as Float32Array).set(this.packed.subarray(c.start * 4, (c.start + n) * 4), l.n * 4); l.n += n; } continue; }
+      if (W) { if (d < R1) for (let i = c.start; i < c.start + c.count; i++) { const q = Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz), s = Math.min(5, Math.abs(this.packed[i * 4 + 3]) / 64 | 0); if (q < R0) one(W.near[s], i); if (q > R0 - 8 && q < R1 && !LOOK.small) one(W.mid[s], i); if (q > R1 - 25) one(W.far, i); } else { const l = W.far, n = Math.min(c.count, l.max - l.n); (l.attr.array as Float32Array).set(this.packed.subarray(c.start * 4, (c.start + n) * 4), l.n * 4); l.n += n; } continue; }
       if (d < this.ranges[0]) { // split near cells per tree so the switch is hard to spot
         for (let i = c.start; i < c.start + c.count; i++) { const l = this.lods[Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz) < this.ranges[0] ? 0 : 1]; if (l.n < l.max) { const k = i * 4, q = l.n * 4, a = l.attr.array; a[q] = this.packed[k]; a[q + 1] = this.packed[k + 1]; a[q + 2] = this.packed[k + 2]; a[q + 3] = this.packed[k + 3]; l.n++; } }
       } else { const l = this.lods[d < this.ranges[1] ? 1 : 2], n = Math.min(c.count, l.max - l.n); (l.attr.array as Float32Array).set(this.packed.subarray(c.start * 4, (c.start + n) * 4), l.n * 4); l.n += n; }

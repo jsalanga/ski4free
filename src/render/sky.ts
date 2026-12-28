@@ -62,7 +62,7 @@ export class PaintedClouds {
     const side = normalize(vec3(d.z.negate(), 0, d.x)), up = normalize(cross(side, d)), nx = t.x.mul(2).sub(1).mul(f.x), ny = t.y.mul(2).sub(1), nz = max(float(1).sub(nx.mul(nx)).sub(ny.mul(ny)), 0).sqrt();
     // Light comes from the side the sun is on, and always a little from above: that is what models the billows
     const L = env.sunDir, lx = dot(L, side), ly = dot(L, up).add(0.45), lz = dot(L, d).negate().mul(0.5).add(0.25), ll = vec3(lx, ly, lz).normalize(), l = nx.mul(ll.x).add(ny.mul(ll.y)).add(nz.mul(ll.z)), ao = t.z;
-    const v = l.mul(0.95).add(ao.sub(0.5).mul(0.6)).add(float(1).sub(f.w).mul(0.34)).sub(0.22), a1 = smoothstep(-0.1, 0.12, v).mul(0.4), a2 = smoothstep(0.22, 0.42, v).mul(0.35), a3 = smoothstep(0.55, 0.8, v).mul(0.25), body = a1.add(a2).add(a3);
+    const v = l.mul(0.95).add(ao.sub(0.5).mul(0.6)).add(float(1).sub(f.w).mul(0.34)).sub(0.22), a1 = smoothstep(-0.1, 0.12, v).mul(0.4), a2 = smoothstep(0.22, 0.42, v).mul(0.35), a3 = smoothstep(0.55, 0.8, v).mul(0.25), body = mix(a1.add(a2).add(a3), smoothstep(-0.8, 1.7, v), env.veil.mul(1.1).min(0.92)); /* storm clouds are soft and grey, not flecked */
     const dark = mix(env.shade, env.skyMid, 0.5).mul(0.82), half = mix(env.shade, env.bounce, 0.72), sunC = mix(vec3(1), env.sun, 0.7).mul(env.cloudTint).mul(1.06);
     let c = mix(mix(dark, half, smoothstep(0, 0.5, body)), sunC, smoothstep(0.4, 1, body));
     // Thin edges glow when the sun is behind them
@@ -75,7 +75,7 @@ export class PaintedClouds {
     this.mesh.visible = env.painted.value > 0; if (!this.mesh.visible) return; this.mesh.position.copy(cam.position); this.mesh.rotation.y = Math.sin(env.time.value * 0.004) * 0.12 - this.heading; if (!this.asked) { this.asked = true; void this.load(); }
   }
   async load() {
-    this.asked = true; try { const r = await fetch(`./sky/clouds${this.small ? '-s' : ''}.webp`); if (!r.ok) throw new Error(String(r.status)); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    this.asked = true; try { const r = await fetch(`./sky/clouds${this.small ? '-s' : ''}.webp`, { signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error(String(r.status)); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       const t = new THREE.Texture(b as any); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; this.tex = t; this.paint(this.mat); this.mat.needsUpdate = true; this.ready.value = 1; } catch (e) { console.warn('Painted clouds skipped', e); }
   }
 }

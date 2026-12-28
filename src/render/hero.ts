@@ -17,7 +17,7 @@ export function loadHero(name: string, low: boolean): Promise<HeroAsset> {
 }
 let rigFile: Promise<Record<string, RigData>> | null = null;
 async function fetchHero(name: string, low: boolean): Promise<HeroAsset> {
-  const get = async (f: string) => { const r = await fetch(`./models/${f}`); if (!r.ok) throw new Error(`fetch models/${f}: ${r.status}`); return r; };
+  const get = async (f: string) => { const r = await fetch(`./models/${f}`, { signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error(`fetch models/${f}: ${r.status}`); return r; };
   rigFile ??= get('rig.json').then(r => r.json()); rigFile.catch(() => { rigFile = null; });
   const [rigs, buf] = await Promise.all([rigFile, get(`${name}${low ? '-low' : ''}.glb`).then(r => r.arrayBuffer())]); return readHero(rigs[name], buf);
 }

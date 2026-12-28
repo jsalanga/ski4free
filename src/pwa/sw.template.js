@@ -19,7 +19,11 @@ self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async 
   for (const f of all.filter(later)) try { if (await caches.match(key(f), { ignoreSearch: true, ignoreVary: true })) await keep(c, f); } catch { break; }
 })));
 // A new build waits until the player agrees to reload, so a run is never interrupted.
-self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });
+// On the first visit files arrive before this worker is in charge: the page then says which it used, and they are kept from the browser's own cache
+self.addEventListener('message', e => {
+  if (e.data === 'update') self.skipWaiting();
+  if (Array.isArray(e.data?.used)) e.waitUntil((async () => { const c = await caches.open(CACHE); for (const f of e.data.used) if (f in FILES && later(f) && !await c.match(key(f), { ignoreVary: true })) try { const r = await fetch(new URL(f, registration.scope).href, { cache: 'force-cache' }); if (r.ok && await genuine(r, f)) await c.put(key(f), r); } catch { break; } })());
+});
 // Leave the caches alone while an even newer build is on its way in: that build cleans up when its turn comes
 self.addEventListener('activate', e => e.waitUntil((async () => {
   if (!registration.installing && !registration.waiting) await Promise.all((await caches.keys()).filter(n => /^(ski4free|fall-line)-/.test(n) && n !== CACHE).map(n => caches.delete(n)));

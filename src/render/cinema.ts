@@ -1,7 +1,7 @@
 // The Cinematic picture: one frame drawn plainly, then given bounced light, contact shadows, lit fog and edges built up over several frames.
 import * as THREE from 'three/webgpu';
 import { env, noise } from './env';
-import { SHADE, skyLight, sunLight } from './real';
+import { SHADE, skyLight, sunLight, STILL, TICK } from './real';
 import { N } from './tsl';
 const { uniform, screenUV, screenCoordinate, vec2, vec3, vec4, float, mat4, mix, smoothstep, max, min, exp, dot, length, clamp, pow, Fn, If, Loop, texture, normalize, cross, abs, fract, floor, sin, cos, step, select, Break } = N;
 void mat4;
@@ -58,7 +58,7 @@ export class Cinema {
         const wisp = smoothstep(0.4, 0.68, n.mul(0.72).add(n2.mul(0.28))), low = exp(max(p.y.sub(env.valleyY), 0).mul(-0.006)), ground = exp(max(up, 0).div(-14)), den = env.air.mul(float(0.00008).add(low.mul(env.valley.mul(0.8).add(0.2)).mul(0.0008).mul(wisp.mul(1.1).add(0.25))).add(ground.mul(env.mist).mul(0.0052).mul(wisp.add(0.1)))).toVar();
         // Lit only above the shadow that the ridge or the trees throw
         // Single trees only matter close by: far off, their thin shadows would show as streaks
-        const wide = t1.mul(0.03).add(3), vis = smoothstep(wide.negate().mul(0.5), wide, p.y.sub(s.y)).mul(mix(smoothstep(-1.5, 3, p.y.sub(s.z)), 0.85, smoothstep(120, 330, t1))).max(out), a = float(1).sub(exp(den.mul(dt).negate()));
+        const wide = t1.mul(0.03).add(3), vis = smoothstep(wide.negate().mul(0.5), wide, p.y.sub(s.y)).mul(mix(smoothstep(-4, 5, p.y.sub(s.z)).mul(0.7).add(0.3), 0.85, smoothstep(40, 170, t1))).max(out), a = float(1).sub(exp(den.mul(dt).negate()));
         L.addAssign(sun.mul(vis).add(sky).mul(a).mul(T)); T.mulAssign(float(1).sub(a));
       });
       return vec4(L, T);
@@ -82,8 +82,8 @@ export class Cinema {
           If(gap.greaterThan(D.mul(0.0014).add(0.006)).and(gap.lessThan(reach.mul(0.32).add(0.05))), () => { hit.assign(float(1).sub(t.mul(0.55))); Break(); });
         }); });
         const shade = hit.mul(this.on.contact).mul(smoothstep(160, 90, D)).mul(smoothstep(0.12, 0.5, l)); c.assign(mix(c, c.mul(mix(vec3(0.42, 0.5, 0.68), vec3(1), 0)), shade));
-        // Kilometres away the depth picture is too coarse to shade nooks, and shows as streaks
-        const close = smoothstep(900, 300, D).toVar(); const ao = mix(float(1), li.a, close.mul(this.on.light).mul(dark.mul(0.5).add(0.42))); c.mulAssign(mix(vec3(ao), pow(vec3(ao), vec3(1.12, 1.03, 0.9)), 0.8)); c.addAssign(li.rgb.mul(mix(vec3(0.5), clamp(c.div(max(l, 0.04)), 0, 1.6).mul(0.5), 0.6)).mul(dark.mul(0.35).add(0.1)).mul(this.on.light).mul(close));
+        // Further away the depth picture is too coarse to shade nooks, and shows as streaks
+        const close = smoothstep(380, 130, D).toVar(); const ao = mix(float(1), li.a, close.mul(this.on.light).mul(dark.mul(0.5).add(0.42))); c.mulAssign(mix(vec3(ao), pow(vec3(ao), vec3(1.12, 1.03, 0.9)), 0.8)); c.addAssign(li.rgb.mul(mix(vec3(0.5), clamp(c.div(max(l, 0.04)), 0, 1.6).mul(0.5), 0.6)).mul(dark.mul(0.35).add(0.1)).mul(this.on.light).mul(close));
       });
       const open = step(0.999999, z); c.assign(mix(c, c.mul(fogged.a).add(fogged.rgb), this.on.fog.mul(mix(float(1), env.painted.mul(-0.85).add(1), open)))); // the painted sky already has its own haze
       return vec4(c, src.a);
@@ -100,9 +100,9 @@ export class Cinema {
       // A sharp lookup, so detail survives many passes
       const sp = was.mul(this.size), t1 = floor(sp.sub(0.5)).add(0.5), f = sp.sub(t1).toVar(), w0 = f.mul(f.mul(f.mul(-0.5).add(1)).sub(0.5)), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1), w2 = f.mul(f.mul(f.mul(-1.5).add(2)).add(0.5)), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5)), w12 = w1.add(w2), a = t1.sub(1).div(this.size), b = t1.add(w2.div(w12)).div(this.size), c = t1.add(2).div(this.size), H = (u: any) => texture(this.hist.texture, u);
       const hs = H(vec2(b.x, a.y)).mul(w12.x.mul(w0.y)).add(H(vec2(a.x, b.y)).mul(w0.x.mul(w12.y))).add(H(b).mul(w12.x.mul(w12.y))).add(H(vec2(c.x, b.y)).mul(w3.x.mul(w12.y))).add(H(vec2(b.x, c.y)).mul(w12.x.mul(w3.y))), hw = w12.x.mul(w0.y).add(w0.x.mul(w12.y)).add(w12.x.mul(w12.y)).add(w3.x.mul(w12.y)).add(w12.x.mul(w3.y));
-      const old = Y(tone(max(hs.rgb.div(hw), 0))).toVar(), wide = mix(float(1.35), 0.9, smoothstep(0, 30, speed)), d = old.sub(mean), e = dev.mul(wide).add(0.0008), q = max(max(abs(d.x).div(e.x), abs(d.y).div(e.y)), abs(d.z).div(e.z)); old.assign(mean.add(d.div(max(q, 1))));
+      const old = Y(tone(max(hs.rgb.div(hw), 0))).toVar(), wide = mix(float(1.35), 0.9, smoothstep(0, 30, speed)), d = old.sub(mean), calm = smoothstep(2, 10, STILL).toVar(), e = dev.mul(wide.add(calm.mul(3))).add(calm.mul(0.02).add(0.0008)), q = max(max(abs(d.x).div(e.x), abs(d.y).div(e.y)), abs(d.z).div(e.z)); old.assign(mean.add(d.div(max(q, 1))));
       // Spray, flakes and anything see-through moves on its own: trust the new picture more there
-      const loose = clamp(cur.a.sub(1).sub(rider.mul(RIDER_MARK - 1)), 0, 1), fresh = max(max(mix(float(0.07), 0.16, smoothstep(2, 60, speed)), loose.mul(0.6)), rider.mul(0.22)), k = select(this.keep.mul(inside).greaterThan(0.5), fresh, float(1));
+      const loose = clamp(cur.a.sub(1).sub(rider.mul(RIDER_MARK - 1)), 0, 1), fresh = max(max(mix(float(0.07), 0.16, smoothstep(2, 60, speed)), loose.mul(0.6)), rider.mul(0.22)), slow = max(float(1).div(STILL.add(1)), 0.012), k = select(this.keep.mul(inside).greaterThan(0.5), mix(fresh, slow, calm), float(1));
       return vec4(max(back(max(RGB(mix(old, now, k)), 0)), 0), cur.a);
     })();
   }
@@ -115,7 +115,7 @@ export class Cinema {
     const r = this.r as any, W = this.scene.width, H = this.scene.height, i = this.n = (this.n + 1) % 1024, jx = halton(i % 16 + 1, 2) - 0.5, jy = halton(i % 16 + 1, 3) - 0.5, e = cam.projectionMatrix.elements;
     const rp = env.rider.value as THREE.Vector3; if (cam.position.distanceToSquared(this.lastCam) > 900) this.cut = true; this.step3.value.copy(rp).sub(this.last); if (this.step3.value.lengthSq() > 100) this.step3.value.set(0, 0, 0); this.last.copy(rp); this.lastCam.copy(cam.position);
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.pj.copy(cam.projectionMatrix); e[8] += jx * 2 / W; e[9] += jy * 2 / H; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); this.jit.value.set(-jx, jy);
-    (this.VP.value as THREE.Matrix4).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (this.iVP.value as THREE.Matrix4).copy(this.VP.value as THREE.Matrix4).invert(); this.cam.value.copy(cam.position); this.frame.value = i % 64; this.focal.value = e[5] * 0.5; this.keep.value = this.cut ? 0 : 1; this.cut = false;
+    (this.VP.value as THREE.Matrix4).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (this.iVP.value as THREE.Matrix4).copy(this.VP.value as THREE.Matrix4).invert(); this.cam.value.copy(cam.position); this.frame.value = TICK.value = i % 64; this.focal.value = e[5] * 0.5; this.keep.value = this.cut ? 0 : 1; this.cut = false;
     const pass = (name: string, t: THREE.RenderTarget) => { if (this.skip.has(name)) return; r.setRenderTarget(t); this.quads[name].render(r); };
     r.setRenderTarget(this.scene); r.render(scene, cam); pass('light', this.light); pass('fog', this.fog); pass('mixed', this.lit); pass('settle', this.out); pass('copy', this.hist); r.setRenderTarget(null);
     cam.projectionMatrix.copy(this.pj); cam.projectionMatrixInverse.copy(this.pj).invert(); (this.pVP.value as THREE.Matrix4).copy(this.m);

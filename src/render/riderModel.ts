@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Discipline } from '../core/types';
 import type { Heightfield } from '../core/heightfield';
 import type { Rider } from '../game/rider';
-import { cel, env, haze } from './env';
+import { cel, env, haze, noise } from './env';
 import { RIDERS } from '../core/riders';
 import { HeroPose, joinParts, type HeroAsset } from './hero';
 import { feelOf, LOOK, surroundings, worn } from './real';
@@ -91,7 +91,7 @@ export class RiderModel {
   private buildGear(sh: any) {
     const plank = (len: number, w: number, waist: number, tip: number, th: number) => { const L = 30, W = 6, p: number[] = [], ix: number[] = []; for (const t of [1, 0]) for (let i = 0; i <= L; i++) for (let j = 0; j <= W; j++) { const u = i / L * 2 - 1, au = Math.abs(u), end = au > 0.86 ? Math.sqrt(Math.max(0, 1 - ((au - 0.86) / 0.14) ** 2)) : 1, hw = (waist + (w - waist) * au * au) * end * 0.5 + 0.002, x = (j / W * 2 - 1) * hw, y = Math.max(0, au - 0.78) ** 2 * tip * 20 + t * th; p.push(x, y, u * len / 2); } const S = (L + 1) * (W + 1); for (let i = 0; i < L; i++) for (let j = 0; j < W; j++) { const a = i * (W + 1) + j, b = a + W + 1; ix.push(a, b, a + 1, a + 1, b, b + 1, S + a, S + a + 1, S + b, S + a + 1, S + b + 1, S + b); } for (let i = 0; i < L; i++) for (const j of [0, W]) { const a = i * (W + 1) + j, b = a + W + 1; if (j) ix.push(a, b, S + a, b, S + b, S + a); else ix.push(a, S + a, b, b, S + a, S + b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
     const c = (s: any) => s, o = this.fit, P = varying(N.positionGeometry), m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), d = P.z.add(abs(P.x).mul(this.disc === 'ski' ? 2.4 : 0.9));
-    let a = mix(c(o.gear), c(o.gear2), step(0.5, sin(d.mul(this.disc === 'ski' ? 9 : 11)).mul(0.5).add(0.5))); a = mix(a, vec3(0.96, 0.95, 0.92), step(abs(P.z), this.disc === 'ski' ? 0.17 : 0.07)); a = mix(a, vec3(0.05, 0.05, 0.09), step(P.y, 0.004)); m.colorNode = this.shade(a, sh, 0.4);
+    let a = mix(c(o.gear), c(o.gear2), step(0.5, sin(d.mul(this.disc === 'ski' ? 9 : 11)).mul(0.5).add(0.5))); a = mix(a, vec3(0.96, 0.95, 0.92), step(abs(P.z), this.disc === 'ski' ? 0.17 : 0.07)); a = mix(a, vec3(0.05, 0.05, 0.09), step(P.y, 0.004)); if (LOOK.real) { const w = N.vec2(P.x.mul(5.3), P.z.mul(0.6)), scr = noise(w).z; a = mix(a, a.mul(0.55).add(0.3), smoothstep(0.62, 0.74, scr).mul(0.4)); } /* scuffs */ m.colorNode = this.shade(a, sh, 0.4);
     const mk = (g: THREE.BufferGeometry) => { const grp = new THREE.Group(), q = new THREE.Mesh(g, m), i = new THREE.Mesh(g, this.ink); q.castShadow = true; q.frustumCulled = i.frustumCulled = false; grp.add(q, i); this.body.add(grp); this.gear.push(grp); return grp; };
     const bind = new THREE.MeshBasicNodeMaterial(); bind.colorNode = this.shade(vec3(0.1, 0.1, 0.17), sh, 0.5); const back = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); back.colorNode = bind.colorNode;
     if (this.disc === 'ski') { for (let i = 0; i < 2; i++) { const s = mk(plank(1.72, 0.125, 0.092, 0.09, 0.022)); for (const z of [0.15, -0.14]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.05, 0.08), bind); b.position.set(0, 0.045, z); b.castShadow = true; s.add(b); } }

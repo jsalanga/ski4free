@@ -27,7 +27,7 @@ export function parseYeti(mesh: ArrayBuffer, motion: ArrayBuffer): YetiAsset {
   return { geometry: g, ink, bones: c.head.bones, mouth: c.head.mouth, clips, triangles: m.head.tris };
 }
 export async function loadYeti(mobile: boolean): Promise<YetiAsset> {
-  const get = async (f: string) => { const r = await fetch(`./models/${f}`); if (!r.ok) throw new Error(`fetch models/${f}: ${r.status}`); return r.arrayBuffer(); };
+  const get = async (f: string) => { const r = await fetch(`./models/${f}`, { signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error(`fetch models/${f}: ${r.status}`); return r.arrayBuffer(); };
   const [m, c] = await Promise.all([get(`yeti${mobile ? '-low' : ''}.bin`), get('yeti-clips.bin')]); return parseYeti(m, c);
 }
 

@@ -4,25 +4,25 @@ import type { QualityTier } from '../core/types';
 import { env, noise } from './env';
 import { Cinema } from './cinema';
 import { Grooves } from './grooves';
-import { LOOK } from './real';
+import { LOOK, STILL } from './real';
 import { N } from './tsl';
 const { pass, uniform, screenUV, vec2, vec3, vec4, float, mix, smoothstep, max, exp, dot, length, atan, clamp, pow, Fn, shadow, step } = N;
 
 export interface QualityCfg { pixelRatio: number; samples: number; shadowSize: number; shadowRange: number; trees: [number, number, number]; particles: number; flakes: number; trackLen: number; shafts: number; bloom: boolean; lod: number; minScale: number }
 export const QUALITY: Record<QualityTier, QualityCfg> = {
-  cinematic: { pixelRatio: 1.5, samples: 4, shadowSize: 4096, shadowRange: 85, trees: [170, 650, 3000], particles: 3600, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 3.2, minScale: 0.66 },
+  cinematic: { pixelRatio: 1.5, samples: 4, shadowSize: 4096, shadowRange: 85, trees: [170, 650, 3000], particles: 9000, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 3.2, minScale: 0.66 },
   ultra: { pixelRatio: 1.5, samples: 4, shadowSize: 3072, shadowRange: 85, trees: [170, 650, 3000], particles: 3600, flakes: 3200, trackLen: 2800, shafts: 22, bloom: true, lod: 2.7, minScale: 0.75 },
   medium: { pixelRatio: 1.25, samples: 4, shadowSize: 2048, shadowRange: 70, trees: [45, 220, 1500], particles: 1300, flakes: 1200, trackLen: 1500, shafts: 12, bloom: true, lod: 2.1, minScale: 0.6 },
   mobile: { pixelRatio: 1.75, samples: 4, shadowSize: 1024, shadowRange: 45, trees: [20, 120, 850], particles: 500, flakes: 400, trackLen: 700, shafts: 0, bloom: true, lod: 1.6, minScale: 0.5 },
 };
 export class Engine {
   renderer!: THREE.WebGPURenderer; scene = new THREE.Scene(); private pipe!: any; private scenePass: any; cinema: Cinema | null = null; sunLight = new THREE.DirectionalLight('#fff', 1); shadowNode: any; cfg: QualityCfg; scale = 1; backend = '';
-  private sunUV = uniform(new THREE.Vector2(0.5, 0.5)); private sunVis = uniform(0); private sunOn = uniform(0); speed = uniform(0); fade = uniform(1); private aspect = uniform(1); private slow = 0; private fast = 0; private ema = 1 / 60; private before = 0; private hold = 0; onLost: () => void = () => {}; dynamic = true; private v = new THREE.Vector3();
-  constructor(readonly canvas: HTMLCanvasElement, readonly tier: QualityTier, readonly forceWebGL: boolean) { this.cfg = { ...QUALITY[tier] }; LOOK.real = tier === 'cinematic' && !forceWebGL; }
+  private sunUV = uniform(new THREE.Vector2(0.5, 0.5)); private sunVis = uniform(0); private sunOn = uniform(0); speed = uniform(0); fade = uniform(1); private aspect = uniform(1); private slow = 0; private fast = 0; private ema = 1 / 60; private before = 0; private hold = 0; onLost: () => void = () => {}; /** Cinematic stayed slow even with the smallest picture. */ onSlow: () => void = () => {}; private crawl = 0; dynamic = true; private v = new THREE.Vector3();
+  constructor(readonly canvas: HTMLCanvasElement, readonly tier: QualityTier, readonly forceWebGL: boolean) { this.cfg = { ...QUALITY[tier] }; LOOK.real = tier === 'cinematic' && !forceWebGL; LOOK.small = tier === 'mobile'; }
   async init(cam: THREE.PerspectiveCamera) {
-    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL } as any); await this.renderer.init(); (this.renderer as any).onDeviceLost = (i: unknown) => { console.error('Graphics device lost', i); this.onLost(); }; this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; if (this.backend !== 'WebGPU') LOOK.real = false;
+    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: this.forceWebGL, ...(LOOK.real && !/Win/.test(navigator.platform) ? { powerPreference: 'high-performance' } : {}) } as any); await this.renderer.init(); (this.renderer as any).onDeviceLost = (i: unknown) => { console.error('Graphics device lost', i); this.onLost(); }; this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; if (this.backend !== 'WebGPU') LOOK.real = false;
     if (LOOK.real) Grooves.now = new Grooves(this.renderer); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping;
-    const s = this.sunLight, R = this.cfg.shadowRange, c = s.shadow.camera; s.castShadow = true; s.shadow.mapSize.set(this.cfg.shadowSize, this.cfg.shadowSize); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03; this.scene.add(s, s.target); this.shadowNode = (shadow as any)(s);
+    const s = this.sunLight, R = this.cfg.shadowRange, c = s.shadow.camera; s.castShadow = true; s.shadow.mapSize.set(this.cfg.shadowSize, this.cfg.shadowSize); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03; if (LOOK.real) s.shadow.radius = 1.7; this.scene.add(s, s.target); this.shadowNode = (shadow as any)(s);
     this.pipe = new (THREE as any).RenderPipeline(this.renderer); this.setCamera(cam); this.resize();
   }
   setCamera(cam: THREE.PerspectiveCamera) {
@@ -56,7 +56,8 @@ export class Engine {
     const v = this.v.copy(env.sunDir.value as THREE.Vector3).multiplyScalar(1000).add(cam.position).project(cam), f = new THREE.Vector3(); cam.getWorldDirection(f); const facing = f.dot(env.sunDir.value as THREE.Vector3); this.sunUV.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5); { const u = this.sunUV.value, off = Math.max(-u.x, u.x - 1, -u.y, u.y - 1, 0); this.sunOn.value = facing > 0 ? Math.max(0, 1 - off * 25) : 0; } this.sunVis.value = Math.max(0, Math.min(1, (facing - 0.25) * 2.2));
     if (Grooves.now) { const p = env.rider.value as THREE.Vector3; Grooves.now.update(p.x, p.z); } this.cinema?.render(this.scene, cam); this.pipe.render(); if (this.dynamic) this.adapt(dt);
   }
-  private adapt(dt: number) { if (dt > 0.2) return; this.ema += (dt - this.ema) * 0.05; if (this.ema > 1 / 52) { this.slow += dt; this.fast = 0; } else if (this.ema < 1 / 58.5) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0; this.hold = Math.max(0, this.hold - dt);
+  /** Frames the view has stood still in photo mode: the picture keeps improving. */ get still() { return STILL; }
+  private adapt(dt: number) { if (STILL.value) return; if (dt > 0.2) return; if (LOOK.real && this.crawl >= 0) { this.crawl = this.ema > 1 / 42 && (this.hold > 0 || this.scale <= this.cfg.minScale + 0.01) ? this.crawl + dt : Math.max(0, this.crawl - dt); if (this.crawl > 10) { this.crawl = -1; this.onSlow(); } } this.ema += (dt - this.ema) * 0.05; if (this.ema > 1 / 52) { this.slow += dt; this.fast = 0; } else if (this.ema < 1 / 58.5) { this.fast += dt; this.slow = 0; } else this.slow = this.fast = 0; this.hold = Math.max(0, this.hold - dt);
     // A drop that didn't help means the display or CPU sets the pace, so give the pixels back
     if (this.slow > 1.2 && this.before && this.ema > this.before * 0.94) { this.scale = Math.min(1, this.scale + 0.1); this.before = 0; this.hold = 45; this.slow = 0; this.resize(); }
     else if (this.slow > 1.2 && !this.hold && this.scale > this.cfg.minScale) { this.before = this.ema; this.scale = Math.max(this.cfg.minScale, this.scale - 0.1); this.slow = 0; this.resize(); } else if (this.ema < 1 / 58.5) this.before = 0; if (this.fast > 12 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.05); this.fast = 0; this.resize(); } }

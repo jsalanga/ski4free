@@ -1,8 +1,8 @@
 // Realistic trees: six kinds, near and middle models with needles on every branch, and flat pictures taken from eight sides far away.
 import * as THREE from 'three/webgpu';
 import { ART, bent, model, rawTex, type ArtModel } from './art';
-import { env, haze } from './env';
-import { lit, sunHigh } from './real';
+import { env, haze, noise } from './env';
+import { LOOK, lit, sunHigh, TICK } from './real';
 import { N } from './tsl';
 const { attribute, positionGeometry, varying, positionWorld, cameraPosition, vec2, vec3, vec4, float, abs, floor, fract, sin, cos, mix, smoothstep, step, max, normalize, cross, dot, texture, fwidth, log2, atan, screenCoordinate, If, Discard, Fn, uniformArray, int } = N;
 
@@ -19,14 +19,16 @@ export async function loadWoods(small: boolean): Promise<void> {
 export const code = (h: number, kind: number, x: number, y: number, z: number) => { let r = Math.abs(Math.sin(x * 12.9898 + z * 78.233 + y * 3.7) * 43758.547) % 1, k = 5; if (kind !== 2) { k = 0; if (kind === 1 && mixNow === MIX.mammoth && r < 0.6) k = 4; else while (k < 3 && r >= mixNow[k]) r -= mixNow[k++]; } return (kind === 1 ? -1 : 1) * (Math.min(h, 63.9) + 64 * k); };
 
 /** Ordered dots that move every frame, so half-faded trees blend smoothly once the frames are joined. */
-const dots = () => fract(fract(dot(floor(screenCoordinate.xy).add(fract(env.time.mul(7.13)).mul(61)), vec2(0.06711056, 0.00583715))).mul(52.9829189));
+const dots = () => fract(fract(dot(floor(screenCoordinate.xy).add((LOOK.real ? TICK.mul(5.588238) : 0)), vec2(0.06711056, 0.00583715))).mul(52.9829189));
+/** Leaf edges: a plain cut where frames are joined, otherwise shared out over the samples of each pixel. */
+const soft = (m: any, a: any, at: number, cut: any) => { if (LOOK.real) { m.maskNode = cut; return; } m.maskShadowNode = cut; m.alphaToCoverage = true; m.opacityNode = a.sub(at).div(max(fwidth(a), 0.02)).add(0.5).clamp(0, 1); m.alphaTestNode = float(0.02); };
 const parts = (key: (T: any) => any) => { const T = attribute('tree', 'vec4'), w = abs(T.w), kind = floor(w.div(64)), h = w.sub(kind.mul(64)), K = key(T), rnd = fract(sin(K.x.mul(12.9898).add(K.y.mul(78.233))).mul(43758.547)), a = rnd.mul(6.283); return { T, kind, h, rnd, ca: cos(a), sa: sin(a), a, K, wide: float(0.9).add(fract(rnd.mul(97.13)).mul(0.28)) }; };
 /** Close and middle trees. They fade in from `from` and out by `to`. */
 export function treeMaterial(shadowNode: any, key: (T: any) => any, from: any, to: any, near: boolean): THREE.Material {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), t = parts(key), g = positionGeometry, rot = (v: any) => vec3(v.x.mul(t.ca).sub(v.z.mul(t.sa)), v.y, v.x.mul(t.sa).add(v.z.mul(t.ca))), lp = rot(g), k = t.wide.mul(t.h);
   const gone = near ? max(step(env.rider.sub(cameraPosition).length(), 40), smoothstep(8, 15, t.T.xz.sub(cameraPosition.xz).length())) : float(1), gust = sin(env.time.mul(1.4).add(t.K.x.mul(0.13)).add(t.K.y.mul(0.09))), sway = gust.mul(g.y.mul(g.y)).mul(t.h).mul(0.01).mul(env.wind.add(0.3)), reach = lp.xz.length(), nod = sin(env.time.mul(2.3).add(g.x.mul(17)).add(g.y.mul(23)).add(t.a)).mul(reach).mul(t.h).mul(0.02).mul(env.wind.add(0.15));
   m.positionNode = vec3(t.T.x.add(lp.x.mul(k).mul(gone)).add(sway), t.T.y.add(g.y.mul(t.h).mul(gone)).add(near ? nod : 0).sub(0.12), t.T.z.add(lp.z.mul(k).mul(gone)).add(sway.mul(0.5)));
-  const uvm = varying(attribute('uvm', 'vec3')), tint = varying(attribute('tint', 'vec4')), nn = varying(rot(attribute('normal', 'vec3'))), rr = varying(t.rnd), at = varying(t.T.xz), uv = uvm.xy, A = texture(far!.ta, uv), mip = max(log2(max(fwidth(uv.x), fwidth(uv.y)).mul(2048)), 0), cut = A.a.mul(mip.mul(0.28).add(1)).greaterThan(0.45); m.maskNode = cut;
+  const uvm = varying(attribute('uvm', 'vec3')), tint = varying(attribute('tint', 'vec4')), nn = varying(rot(attribute('normal', 'vec3'))), rr = varying(t.rnd), at = varying(t.T.xz), uv = uvm.xy, A = texture(far!.ta, uv), mip = max(log2(max(fwidth(uv.x), fwidth(uv.y)).mul(LOOK.small ? 1024 : 2048)), 0), cut = A.a.mul(mip.mul(0.28).add(1)).greaterThan(0.45); soft(m, A.a.mul(mip.mul(0.28).add(1)), 0.45, cut);
   m.colorNode = Fn(() => {
     const p = positionWorld, d = at.sub(cameraPosition.xz).length(), dither = dots(), f = near ? smoothstep(to, to.sub(8), d) : smoothstep(from.sub(8), from, d).mul(smoothstep(to, to.sub(25), d)); If(near ? f.lessThan(dither) : (smoothstep(from.sub(8), from, d).lessThanEqual(float(1).sub(dither)) as any).or(smoothstep(to, to.sub(25), d).lessThan(dither)), () => { Discard(); });
     if (near) { const rd = env.rider.sub(cameraPosition).length(), toR = p.sub(cameraPosition).length(); If(smoothstep(rd.sub(1), rd.mul(0.45), toR).mul(0.92).mul(step(rd, 40)).greaterThan(dither), () => { Discard(); }); }
@@ -40,11 +42,11 @@ export function farMaterial(key: (T: any) => any, from: any, end: any): THREE.Ma
   m.positionNode = t.T.xyz.add(right.mul(g.x.mul(wd))).add(vec3(0, g.y.mul(1.07).sub(0.02).mul(t.h).mul(grow).sub(0.12), 0));
   const lx = dir.x.mul(t.ca).add(dir.y.mul(t.sa)), lz = dir.y.mul(t.ca).sub(dir.x.mul(t.sa)), ang = varying(atan(lx, lz).div(6.28318).add(1).mul(8)), q = varying(vec2(g.x.mul(0.5).add(0.5), g.y)), row = varying(t.kind), rr = varying(t.rnd), at = varying(t.T.xz), r3 = varying(right), f3 = varying(vec3(dir.x, 0, dir.y));
   // Two neighbouring views are mixed in dots, so trees turn smoothly as they pass
-  const view = floor(ang.add(dots())).mod(8), inset = clampUv(q), uv = vec2(view.add(inset.x).div(8), row.add(float(1).sub(inset.y)).div(6)), gx = q.x.div(8), lod = max(log2(max(fwidth(gx).mul(1024), fwidth(q.y).mul(256))), 0).min(5), A = texture(far!.a, uv).level(lod); m.maskNode = A.a.mul(lod.mul(0.06).add(1)).greaterThan(mix(float(0.42), 0.3, dots()));
+  const view = floor(ang.add(dots())).mod(8), tier = fract(q.y.mul(rr.mul(3).add(6.5)).add(rr.mul(7)).add(step(0.5, q.x).mul(0.5))), ragged = mix(float(1), tier.mul(0.42).add(0.94), LOOK.real ? smoothstep(150, 420, varying(to.length())).mul(smoothstep(1, 0.9, q.y)) : float(0)), /* far off a tree is only its outline: give it the steps of its branches back */ inset = clampUv(vec2(q.x.sub(0.5).mul(ragged).add(0.5), q.y)), uv = vec2(view.add(inset.x).div(8), row.add(float(1).sub(inset.y)).div(6)), gx = q.x.div(8), lod = max(log2(max(fwidth(gx).mul(LOOK.small ? 512 : 1024), fwidth(q.y).mul(LOOK.small ? 128 : 256))).sub(LOOK.real ? 1.1 : 0.6), 0).min(LOOK.small ? 3 : 5), A = texture(far!.a, uv).level(lod); soft(m, A.a.mul(lod.mul(0.06).add(1)), 0.36, A.a.mul(lod.mul(0.06).add(1)).greaterThan(mix(float(0.52), 0.34, dots())));
   m.colorNode = Fn(() => {
     const p = positionWorld, d = at.sub(cameraPosition.xz).length(); If(smoothstep(to0(from), from, d).lessThanEqual(float(1).sub(dots())), () => { Discard(); });
-    const Q = texture(far!.n, uv).level(lod), nx = Q.x.mul(2).sub(1), ny = Q.y.mul(2).sub(1), nz = max(float(1).sub(nx.mul(nx)).sub(ny.mul(ny)), 0.02).sqrt(), n = normalize(r3.mul(nx).add(vec3(0, 1, 0).mul(ny)).add(f3.mul(nz))), snow = smoothstep(0.3, 0.7, Q.z);
-    return haze(lit(p, { albedo: A.rgb.mul(mix(vec3(0.86, 0.95, 0.9), vec3(1.16, 1.08, 0.88), rr)), n, rough: float(0.75), ao: Q.w, vis: sunHigh(p), thin: float(1).sub(snow).mul(0.2) }), p);
+    const Q = texture(far!.n, uv).level(lod), nx = Q.x.mul(2).sub(1), ny = Q.y.mul(2).sub(1), nz = max(float(1).sub(nx.mul(nx)).sub(ny.mul(ny)), 0.02).sqrt(), side = q.x.sub(0.5).mul(2.2).clamp(-1, 1), n = normalize(r3.mul(nx.add(side.mul(0.9))).add(vec3(0, 1, 0).mul(ny.add(0.1))).add(f3.mul(nz.mul(0.7)))), tufts = noise(vec2(q.x.mul(0.9).add(rr.mul(9)), q.y.mul(2.6).add(rr.mul(5)))).z, snow = smoothstep(0.24, 0.62, Q.z.add(tufts.sub(0.42).mul(0.9))), foot = smoothstep(0, 0.55, q.y).mul(0.45).add(0.55); // round trees: a sunny side, a shaded side, a dark foot and snow in clumps
+    return haze(lit(p, { albedo: mix(A.rgb.mul(0.85), vec3(0.8, 0.84, 0.9), snow.mul(0.42)).mul(mix(vec3(0.86, 0.95, 0.9), vec3(1.16, 1.08, 0.88), rr)), n, rough: float(0.75), ao: Q.w.mul(foot), vis: sunHigh(p), thin: float(1).sub(snow).mul(0.2) }), p);
   })(); void vec4; void cross; return m;
 }
 const clampUv = (q: any) => q.mul(0.984).add(0.008), to0 = (r: any) => r.sub(25);

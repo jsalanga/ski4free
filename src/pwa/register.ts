@@ -8,6 +8,8 @@ export function registerPwa(riding: () => boolean, inRun: () => boolean) {
   const sw = navigator.serviceWorker; let asked: unknown = null, stale = false, accepted = false;
   // Another tab may accept an update: follow it, unless that would throw away a run here
   let had = !!sw.controller; sw.addEventListener('controllerchange', () => { if (had) { if (accepted || !inRun()) location.reload(); else stale = true; } had = true; });
+  const used = () => { const base = new URL('./', location.href).href; sw.controller?.postMessage({ used: performance.getEntriesByType('resource').map(r => r.name.split('?')[0]).filter(n => n.startsWith(base)).map(n => './' + decodeURI(n.slice(base.length))) }); };
+  if (!had) { performance.setResourceTimingBufferSize(600); sw.addEventListener('controllerchange', () => { used(); setTimeout(used, 60_000); }, { once: true }); }
   addEventListener('load', async () => {
     try {
       const reg = await sw.register('./sw.js', { updateViaCache: 'none' }), look = () => { reg.update().catch(() => { /* offline */ }); };

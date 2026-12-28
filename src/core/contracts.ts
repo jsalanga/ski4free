@@ -47,6 +47,7 @@ export interface UIHost {
   startClassic(d: Discipline, code?: string): void; checkCode(code: string): string | null; bestDistance: number;
   /** A mountain code that came with the link, until it is used. */
   invite: string | null;
+  /** Photo mode, from the pause menu. */ photo?(): void;
   pause(): void; resume(): void; restart(): void; quitToMenu(): void;
   touch: TouchInput;            // UI writes, game reads every frame
   sound(name: 'hover' | 'select' | 'back' | 'start' | 'medal'): void;
