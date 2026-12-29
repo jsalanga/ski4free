@@ -53,16 +53,22 @@ export class Terrain {
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.group.add(this.mesh);
     this.group.add(this.buildFar());
   }
+  /** The groomer's map read as one smooth curve: joined up straight from point to point, grooves would kink every four metres in a bend. */
+  private groomAt(uv: any) {
+    if (!LOOK.real) return texture(this.groomTex, uv);
+    const st = uv.mul(1024).sub(0.5), i = floor(st), f = st.sub(i), f2 = f.mul(f), f3 = f2.mul(f), w1 = float(4).sub(f2.mul(6)).add(f3.mul(3)).div(6), w3 = f3.div(6), g1 = float(1).add(f.mul(3)).add(f2.mul(3)).sub(f3.mul(3)).div(6).add(w3), g0 = float(1).sub(g1), a = i.sub(0.5).add(w1.div(g0)).div(1024), b = i.add(1.5).add(w3.div(g1)).div(1024), T = (x: any, y: any) => texture(this.groomTex, vec2(x, y));
+    return T(a.x, a.y).mul(g0.x).add(T(b.x, a.y).mul(g1.x)).mul(g0.y).add(T(a.x, b.y).mul(g0.x).add(T(b.x, b.y).mul(g1.x)).mul(g1.y)).toVar();
+  }
   private snowShader(uvS: any, uvC: any, shadowNode: any) {
     const p = positionWorld, s = texture(this.surfTex, uvS(p)), c = texture(this.coverTex, uvC(p));
-    const gr = texture(this.groomTex, uvC(p)); return snowSurface(p, s.x, s.y, s.z, s.w, c, shadowNode, gr);
+    const gr = this.groomAt(uvC(p)); return snowSurface(p, s.x, s.y, s.z, s.w, c, shadowNode, gr);
   }
   /** Same snow as the terrain for park features, using the feature's own geometric normal. */
   private featureMat: THREE.MeshBasicNodeMaterial | null = null;
   featureMaterial(shadowNode: any) {
     if (this.featureMat) return this.featureMat;
     const m = new THREE.MeshBasicNodeMaterial(), n = this.a.field.n, p = positionWorld, uv = p.xz.div(2).add(n / 2 + 0.5).div(n), s = texture(this.surfTex, uv), g = N.normalWorld, uc = p.xz.div(4).add(512.5).div(1024);
-    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, texture(this.groomTex, uc), true); return this.featureMat = m;
+    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, this.groomAt(uc), true); return this.featureMat = m;
   }
   /** Stores metres across the active course so corduroy follows the run. R = lateral distance, G = groomed amount, BA = place along the run as a turn of 96 m (for old ski tracks). */
   setCourse(line: [number, number, number, number][]) {

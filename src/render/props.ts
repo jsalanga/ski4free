@@ -22,7 +22,7 @@ export class Kit {
 export function propMaterial(sun: any, shadowNode: any) { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), t = varying(attribute('tint', 'vec4')), n = normalize(normalWorld), p = positionWorld, near = smoothstep(95, 70, p.sub(env.rider).length()); const vis = mix(sun(p, false), sun(p, false).mul(shadowNode), near), c = LOOK.real ? lit(p, { albedo: t.xyz.mul(0.85), n, rough: 0.42, vis }) : cel(t.xyz, n, vis, 0.35, 0.04); 
   // Anything between the camera and the rider's body dissolves in dots, as the trees do
   m.colorNode = N.Fn(() => { const to = p.sub(N.cameraPosition), chest = env.rider.add(N.vec3(0, 1, 0)).sub(N.cameraPosition), rd = chest.length(), dir = chest.div(rd), t2 = N.dot(to, dir), side = to.sub(dir.mul(t2)).length(), sc = N.screenCoordinate, dots = N.fract(N.sin(N.floor(sc.x).mul(12.9898).add(N.floor(sc.y).mul(78.233))).mul(43758.5)), fade = smoothstep(0.85, 0.5, side).mul(smoothstep(rd.sub(0.5), rd.sub(0.9), t2)).mul(N.step(rd, float(14)));
-    N.If(fade.mul(0.9).greaterThan(dots), () => { N.Discard(); }); return haze(mix(c, t.xyz.mul(2.4), t.w) as any, p); })(); return m; }
+    N.If(fade.mul(1.02).greaterThan(dots), () => { N.Discard(); }); return haze(mix(c, t.xyz.mul(2.4), t.w) as any, p); })(); return m; }
 
 /** Dye sprayed on the snow: soft edges, a little uneven, and the snow still shows through. `tint.w` runs from -1 to 1 across a line. */
 let dyeM: THREE.Material | null = null; function dyeMaterial(shadowNode: any) {
