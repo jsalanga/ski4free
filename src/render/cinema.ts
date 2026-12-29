@@ -32,15 +32,16 @@ export class Cinema {
   /** Bounced colour from what is near on screen (rgb) and how closed-in the spot is (a). Half size. */
   private lightNode() {
     return Fn(() => {
-      const uv = screenUV, z = this.depthAt(uv), res = vec4(0, 0, 0, 1).toVar();
+      // Places are read at the middle of a full-size pixel and measured from the camera: anything less exact draws fine lines on slopes seen edge-on
+      const exact = (u: any, k = 0) => floor(u.mul(this.size).add(k)).add(0.5).div(this.size), uv = exact(screenUV, 0.25).toVar(), z = this.depthAt(uv), res = vec4(0, 0, 0, 1).toVar();
       If(z.lessThan(0.999999), () => {
-        const px = vec2(1).div(this.size), P = this.world(uv, z).toVar(), D = length(P.sub(this.cam)).toVar();
-        const at = (x: number, y: number) => { const u = uv.add(px.mul(vec2(x, y))); return this.world(u, this.depthAt(u)); };
-        const l = P.sub(at(-1.5, 0)).toVar(), r = at(1.5, 0).sub(P).toVar(), u = P.sub(at(0, -1.5)).toVar(), d = at(0, 1.5).sub(P).toVar(), dx = select(dot(l, l).lessThan(dot(r, r)), l, r), dy = select(dot(u, u).lessThan(dot(d, d)), u, d), n = normalize(cross(dy, dx)).toVar();
+        const px = vec2(1).div(this.size), P = this.rel(uv, z).toVar(), D = length(P).toVar();
+        const at = (x: number, y: number) => { const u = uv.add(px.mul(vec2(x, y))); return this.rel(u, this.depthAt(u)); };
+        const l = P.sub(at(-2, 0)).toVar(), r = at(2, 0).sub(P).toVar(), u = P.sub(at(0, -2)).toVar(), d = at(0, 2).sub(P).toVar(), dx = select(dot(l, l).lessThan(dot(r, r)), l, r), dy = select(dot(u, u).lessThan(dot(d, d)), u, d), n = normalize(cross(dy, dx)).toVar();
         const R = clamp(D.mul(0.045), 0.7, 9).toVar(), rad = min(R.div(D).mul(this.focal), 0.16).toVar(), a0 = this.grain(1).mul(6.2832), j = this.grain(2), occ = float(0).toVar(), col = vec3(0).toVar(), S = this.cfg.aoSteps;
         Loop(S, ({ i }: any) => {
-          const t = float(i).add(j).div(S), a = a0.add(float(i).mul(2.39996)), q = uv.add(vec2(cos(a).mul(this.size.y.div(this.size.x)), sin(a)).mul(rad).mul(t.mul(t).add(0.02))).toVar();
-          const Q = this.world(q, this.depthAt(q)), w = Q.sub(P).toVar(), dd = max(length(w), 0.0001), c = max(dot(n, w).div(dd).sub(0.07), 0), f = smoothstep(R.mul(1.6), R.mul(0.15), dd);
+          const t = float(i).add(j).div(S), a = a0.add(float(i).mul(2.39996)), q = exact(uv.add(vec2(cos(a).mul(this.size.y.div(this.size.x)), sin(a)).mul(rad).mul(t.mul(t).add(0.02)))).toVar();
+          const Q = this.rel(q, this.depthAt(q)), w = Q.sub(P).toVar(), dd = max(length(w), 0.0001), c = max(dot(n, w).div(dd).sub(0.07), 0), f = smoothstep(R.mul(1.6), R.mul(0.15), dd);
           occ.addAssign(c.mul(f)); col.addAssign(min(texture(this.scene.texture, q).rgb, vec3(1.4)).mul(c).mul(f));
         });
         res.assign(vec4(col.mul(2.4 / S), clamp(float(1).sub(occ.mul(2.6 / S)), 0, 1)));
