@@ -39,14 +39,15 @@ export class Grooves {
     const r = this.r as any, was = r.getRenderTarget(), auto = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = false; r.render(this.scene, this.cam); r.autoClear = auto; r.setRenderTarget(was);
   }
   /** Where skis last left the snow: tracks run out softly there. */
-  private lifts = [0, 1, 2, 3, 4, 5, 6, 7].map(() => uniform(new THREE.Vector2(1e6, 1e6))); private li = 0;
-  lift(x: number, z: number) { (this.lifts[this.li++ % 8].value as THREE.Vector2).set(x, z); }
-  clear() { for (const l of this.lifts) (l.value as THREE.Vector2).set(1e6, 1e6); this.cx = this.cz = 1e6; this.n = this.w = this.next = 0; }
+  private lifts = [0, 1, 2, 3, 4, 5, 6, 7].map(() => uniform(new THREE.Vector3(1e6, 1e6, 0.01))); private li = 0;
+  /** The mark fades out around where a ski left the snow, over `r` metres: grown as the ski flies on, so nothing changes at once. */
+  lift(x: number, z: number, r = 3.2, slot = -1) { const i = slot < 0 ? this.li++ % 8 : slot; (this.lifts[i].value as THREE.Vector3).set(x, z, Math.min(3.2, Math.max(0.01, r))); return i; }
+  clear() { for (const l of this.lifts) (l.value as THREE.Vector3).set(1e6, 1e6, 0.01); this.cx = this.cz = 1e6; this.n = this.w = this.next = 0; }
   /** The endless mountain moved its origin. */
   shift(dx: number, dz: number) { const o = this.off.value as THREE.Vector2; o.x -= dx; o.y -= dz; this.at0.value.x += dx; this.at0.value.y += dz; for (const l of this.lifts) { l.value.x += dx; l.value.y += dz; } }
   /** Depth, pushed-up edge, wall slope and a little shadow at a world position. */
   at(p: any) {
-    const u = p.xz.add(this.off).div(SPAN), e = 1.4 / PX, S = (x: any, y: any) => { const t = this.node.sample(u.add(vec2(x, y))); return t; }, H = (t: any) => t.y.mul(clamp(float(1).sub(t.x.mul(40)), 0, 1)).sub(t.x), c = S(0, 0), l = p.xz.sub(this.at0), soft = this.lifts.reduce((k: any, q: any) => k.mul(smoothstep(0.3, 3.2, length(p.xz.sub(q)))), float(1)), inside = smoothstep(HALF - 0.6, HALF - 3, max(abs(l.x), abs(l.y))).mul(soft), sd = normalize(env.sunDir.xz), tan = env.sunDir.y.div(length(env.sunDir.xz).max(0.05));
+    const u = p.xz.add(this.off).div(SPAN), e = 1.4 / PX, S = (x: any, y: any) => { const t = this.node.sample(u.add(vec2(x, y))); return t; }, H = (t: any) => t.y.mul(clamp(float(1).sub(t.x.mul(40)), 0, 1)).sub(t.x), c = S(0, 0), l = p.xz.sub(this.at0), soft = this.lifts.reduce((k: any, q: any) => k.mul(smoothstep(q.z.mul(0.1), q.z, length(p.xz.sub(q.xy)))), float(1)), inside = smoothstep(HALF - 0.6, HALF - 3, max(abs(l.x), abs(l.y))).mul(soft), sd = normalize(env.sunDir.xz), tan = env.sunDir.y.div(length(env.sunDir.xz).max(0.05));
     const hx = H(S(e, 0)).sub(H(S(-e, 0))), hz = H(S(0, e)).sub(H(S(0, -e))), k = SPAN * e * 2; let block: any = float(0); for (const m of [0.05, 0.11, 0.2]) block = max(block, H(S(sd.x.mul(m / SPAN), sd.y.mul(m / SPAN))).sub(H(c)).sub(tan.mul(m)));
     return { depth: c.x.mul(inside), berm: c.y.mul(inside), slope: vec2(hx, hz).div(-k).mul(inside).clamp(-1.6, 1.6), shade: smoothstep(0, 0.045, block).mul(inside) };
   }

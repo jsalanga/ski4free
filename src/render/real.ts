@@ -72,7 +72,7 @@ export const glitter = (p: any, n: any, view: any, d: any, density: any) => {
   for (const k of [0, 1]) {
     const s = exp2(lv.add(k)), q = p.xz.div(s), id = floor(q), r = hash2(id.add(k * 17)), r2 = hash2(id.yx.add(3.7)), c = fract(q).sub(vec2(0.5).add(r.sub(0.5).mul(0.5))), dotS = smoothstep(0.24, 0.1, length(c));
     // Each crystal has its own tilt; it flashes when that tilt halves the angle between eye and sun
-    const tilt = normalize(n.add(vec3(r2.x.sub(0.5), 0, r2.y.sub(0.5)).mul(1.5))), hit = pow(max(dot(tilt, H), 0), 70);
+    const tilt = normalize(n.add(vec3(r2.x.sub(0.5), 0, r2.y.sub(0.5)).mul(2.3))), hit = pow(max(dot(tilt, H), 0), 70);
     out = out.add(dotS.mul(hit).mul(step(float(1).sub(density), fract(r.x.mul(91.7).add(r.y.mul(13.1))))).mul(k ? f : float(1).sub(f)));
   }
   return out;
@@ -148,7 +148,9 @@ export function snowReal(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: an
   const back = pow(max(dot(view.negate(), env.sunDir), 0), 6), graze = pow(float(1).sub(max(dot(N1, view), 0)), 4); col = col.add(sun.mul(visC).mul(back.mul(graze.mul(0.1).add(raised.mul(1.1).min(0.3)))));
   const rough = mix(mix(float(0.62), 0.48, run), 0.36, crust.mul(0.8)); col = col.add(sun.mul(ggx(N1, view, env.sunDir, rough)).mul(vis).mul(0.03).mul(fresnel(vec3(0.6), max(dot(view, normalize(view.add(env.sunDir))), 0))));
   col = mix(col, surroundings(reflect(view.negate(), N1), float(0.6)), graze.mul(0.22));
-  const gd = smoothstep(170, 30, d).mul(vis).mul(smoothstep(0.02, 0.3, nl)); col = col.add(sun.mul(glitter(p, normalize(macro.add(vec3(b1.x, 0, b1.y))), view, d, mix(float(0.3), 0.5, off))).mul(gd).mul(smoothstep(0.75, 0.98, vis)).mul(60));
+  const gd = smoothstep(170, 30, d).mul(vis).mul(smoothstep(0.02, 0.3, nl)); col = col.add(sun.mul(glitter(p, normalize(macro.add(vec3(b1.x, 0, b1.y))), view, d, mix(float(0.3), 0.5, off))).mul(gd).mul(smoothstep(0.75, 0.98, vis)).mul(42));
+  // A whole slope in the mountain's own shade: the eye opens up a little
+  col = col.mul(mix(vec3(1.16, 1.13, 1.08), vec3(1), smoothstep(0, 0.6, sunTerrain)));
   // Rock on steep faces, with snow caught on ledges
   const sq = p.xz.add(vec2(p.y.mul(0.9), p.y.mul(-0.7))), rg0 = noise(sq.mul(0.33)), strata = noise(vec2(p.x.add(p.z).mul(0.035), p.y.mul(0.11))), rn = noise(p.xz.mul(0.07)), rockAmt = smoothstep(0.42, 0.56, cover.y.add(rn.z.sub(0.5).mul(0.75)).add(strata.z.sub(0.5).mul(0.4)).add(rg0.z.sub(0.5).mul(0.7).mul(near.mul(0.4).add(0.6))).sub(run.mul(0.6)).sub(smoothstep(0.1, 0.4, gr.y))).mul(smoothstep(0.1, 0.3, cover.y)); /* no stray grey smudges where the map knows no rock */
   const rf = noise(vec2(p.x.add(p.z).mul(0.31), p.y.mul(0.62))), rg = noise(sq.mul(0.97)), rN = normalize(macro.add(vec3(rn.x.sub(0.5), strata.y.sub(0.5).mul(0.6), rn.y.sub(0.5)).mul(1.4)).add(vec3(rf.x.sub(0.5), rf.z.sub(0.5), rg.y.sub(0.5)).mul(mid.mul(1.7).add(0.3))));
