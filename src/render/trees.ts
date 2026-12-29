@@ -105,10 +105,11 @@ export class Forest {
     this.farR.value = this.ranges[2];
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m, cam.coordinateSystem);
     const W = this.woods, R0 = W ? W.r0.value : 0, R1 = W ? W.r1.value : 0, one = (l: Forest['lods'][0], i: number) => { if (l.n < l.max) { const k = i * 4, q = l.n++ * 4, a = l.attr.array; a[q] = this.packed[k]; a[q + 1] = this.packed[k + 1]; a[q + 2] = this.packed[k + 2]; a[q + 3] = this.packed[k + 3]; } };
+    const sd = env.sunDir.value as THREE.Vector3, reach = Math.min(90, 20 / Math.max(0.05, sd.y)), sx = -sd.x * reach, sz = -sd.z * reach;
     for (const l of this.lods) l.n = 0; const px = cam.position.x, pz = cam.position.z, S = this.cell;
     for (const c of this.cells) {
       const dx = Math.max(c.x - px, 0, px - c.x - S), dz = Math.max(c.z - pz, 0, pz - c.z - S), d = Math.hypot(dx, dz); if (d > this.ranges[2]) continue;
-      if (d > 60) { this.box.min.set(c.x - 4, c.y0, c.z - 4); this.box.max.set(c.x + S + 4, c.y1, c.z + S + 4); if (!this.fr.intersectsBox(this.box)) continue; }
+      if (d > 60) { this.box.min.set(c.x - 4, c.y0, c.z - 4); this.box.max.set(c.x + S + 4, c.y1, c.z + S + 4); if (d < 170) { /* a tree just out of view still throws its shadow into it */ this.box.min.x += Math.min(0, sx); this.box.max.x += Math.max(0, sx); this.box.min.z += Math.min(0, sz); this.box.max.z += Math.max(0, sz); this.box.min.y -= 12; } if (!this.fr.intersectsBox(this.box)) continue; }
       if (W) { if (d < R1) for (let i = c.start; i < c.start + c.count; i++) { const q = Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz), s = Math.min(5, Math.abs(this.packed[i * 4 + 3]) / 64 | 0); if (q < R0) one(W.near[s], i); if (q > R0 - 8 && q < R1 && !LOOK.small) one(W.mid[s], i); if (q > R1 - 25) one(W.far, i); } else { const l = W.far, n = Math.min(c.count, l.max - l.n); (l.attr.array as Float32Array).set(this.packed.subarray(c.start * 4, (c.start + n) * 4), l.n * 4); l.n += n; } continue; }
       if (d < this.ranges[0]) { // split near cells per tree so the switch is hard to spot
         for (let i = c.start; i < c.start + c.count; i++) { const l = this.lods[Math.hypot(this.packed[i * 4] - px, this.packed[i * 4 + 2] - pz) < this.ranges[0] ? 0 : 1]; if (l.n < l.max) { const k = i * 4, q = l.n * 4, a = l.attr.array; a[q] = this.packed[k]; a[q + 1] = this.packed[k + 1]; a[q + 2] = this.packed[k + 2]; a[q + 3] = this.packed[k + 3]; l.n++; } }
