@@ -30,7 +30,7 @@ class Things {
   async lodge(id: string) { const n = `lodge-${id}`; if (this.lodgeOf.has(n) || !LODGES.has(id)) return; this.lodgeOf.add(n); ART[n] = await model(n); this.crowd(n, ART[n], 2, [90, 320, 4000]); }
   get rocks() { return this.stones; }
   has(name: string) { return !!this.crowds[name]; }
-  private crowd(name: string, a: ArtModel, max: number, far: [number, number, number]) { const c = this.crowds[name] = new Crowd(a, artMaterial(this.made, /^(rail|box|log)/.test(name) ? 'ridden' : 'main'), max, far); this.group.add(c.group); }
+  private crowd(name: string, a: ArtModel, max: number, far: [number, number, number]) { const c = this.crowds[name] = new Crowd(a, artMaterial(this.made, /^(rail|box|log)/.test(name) ? 'ridden' : /^jump-flag/.test(name) ? 'flag' : 'main'), max, far); this.group.add(c.group); }
   build(shadowNode: any) {
     if ((!this.ready && !this.stones) || Object.keys(this.crowds).length) return; this.made = shadowNode; if (this.stones) for (const k in STONES) this.crowd(k, ART[k], STONES[k][0], STONES[k].slice(1) as [number, number, number]);
     if (this.ready) for (const k in KIT) { const [max, a, b, c] = KIT[k], [f, part] = k.split(':'); if (f === 'jump-flag') { for (const q of Object.values(CLOTH)) this.crowd(f + q, dyed(ART[f], q), 60, [a, b, c]); continue; } this.crowd(k, part ? ART[f].parts![part] : ART[f], max, [a, b, c]); }

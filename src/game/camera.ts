@@ -1,7 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { Heightfield } from '../core/heightfield';
-import type { Rider } from './rider';
+import type { Rail, Rider } from './rider';
 import { angleDiff } from './rider';
+/** How high to stay so a rail beside or under the camera is never cut open by it: a soft hump along each rail that starts well before its ends. */
+export function overRails(rails: Rail[], x: number, z: number): number {
+  let g = -1e9; for (const q of rails) { const dx = q.bx - q.ax, dz = q.bz - q.az, l = Math.hypot(dx, dz) || 1, u = ((x - q.ax) * dx + (z - q.az) * dz) / l, over = Math.max(0, -u, u - l); if (over > 7) continue;
+    const side = Math.abs((x - q.ax) * dz - (z - q.az) * dx) / l; if (side > 1.4) continue; const t = Math.max(0, Math.min(1, u / l)); g = Math.max(g, q.ay + (q.by - q.ay) * t + 0.8 - 1.1 * Math.max(0, side - 0.3) - 0.16 * over); }
+  return g;
+}
 /** Chase camera: lags, widens with speed, banks into turns, drops low for big air. */
 export class ChaseCamera {
   readonly cam: THREE.PerspectiveCamera; private yaw = 0; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private roll = 0; private fov = 62; private shake = 0; private vy = 0; private airB = 0; private t = 0; motion = 1; private aim = new THREE.Vector3();
@@ -45,7 +51,7 @@ export class ChaseCamera {
     const dist = 3.9 + sp * 1.0 + this.airB * 1.5 - this.low * 0.25, height = 1.55 + sp * 0.15 + this.airB * 0.45 - this.low * 0.55 - slope * dist * 0.72, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
     const want = new THREE.Vector3(p.x - fx * dist - rx * r.lean * 0.75 * this.motion, p.y + height, p.z - fz * dist - rz * r.lean * 0.75 * this.motion);
     this.pos.x += (want.x - this.pos.x) * K(15); this.pos.z += (want.z - this.pos.z) * K(15); this.pos.y += (want.y - this.pos.y) * K(11); this.pos.x += r.vx * dt * 0.9 * (1 - K(15)); this.pos.z += r.vz * dt * 0.9 * (1 - K(15)); this.pos.y += this.vy * dt * 0.8 * (1 - K(11));
-    let g = -1e9; for (const s of [0, 0.35, 0.7]) g = Math.max(g, field.seen(this.pos.x + (p.x - this.pos.x) * s, this.pos.z + (p.z - this.pos.z) * s) + 1.25 - s * 0.9 - Math.max(0, (p.y + 1 - this.pos.y)) * s * 0); if (this.pos.y < g) this.pos.y = g;
+    let g = -1e9; for (const s of [0, 0.35, 0.7]) g = Math.max(g, field.seen(this.pos.x + (p.x - this.pos.x) * s, this.pos.z + (p.z - this.pos.z) * s) + 1.25 - s * 0.9 - Math.max(0, (p.y + 1 - this.pos.y)) * s * 0); g = Math.max(g, overRails(r.w.rails, this.pos.x, this.pos.z)); if (this.pos.y < g) this.pos.y = g;
     const ahead = 5.5 + sp * 5; this.aim.set(p.x + fx * ahead, p.y + 1.15 + slope * ahead * 0.8, p.z + fz * ahead); this.look.lerp(this.aim, K(13)); this.look.x += r.vx * dt * (1 - K(13)); this.look.y += this.vy * dt * (1 - K(13)); this.look.z += r.vz * dt * (1 - K(13));
     this.shake *= Math.exp(-6 * dt); const rum = (this.shake * 0.16 + (r.mode === 'ground' ? sp * sp * 0.012 : r.mode === 'rail' ? 0.012 : 0)) * this.motion, n = (k: number) => Math.sin(this.t * 31 * k + k * 9) * Math.sin(this.t * 17.3 * k + k);
     this.cam.position.set(this.pos.x + n(1) * rum, this.pos.y + n(1.3) * rum, this.pos.z + n(0.8) * rum); this.roll += (r.lean * 0.075 * sp * this.motion - this.roll) * K(5); this.cam.up.set(-rx * Math.sin(-this.roll), Math.cos(this.roll), -rz * Math.sin(-this.roll)); this.cam.lookAt(this.look); if (this.cam.aspect < 1) this.cam.rotateX(-0.15 * (1 - this.turned)); /* upright phones: the rider rides higher, clear of the buttons */

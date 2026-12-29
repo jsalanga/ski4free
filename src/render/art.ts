@@ -51,9 +51,12 @@ export function artMaterial(shadowNode: any, key = 'main'): THREE.Material {
   const tile = uniformArray(rows.map(r => 1 / r.tile), 'float'), layer = uniformArray(rows.map(r => r.layer), 'float'), metal = uniformArray(rows.map(r => r.metalness), 'float'), glow = uniformArray(rows.map(r => r.index === 9 ? 1 : 0), 'float'), cloth = uniformArray(rows.map(r => r.index === 8 ? 1 : 0), 'float'), uvm = varying(attribute('uvm', 'vec3')), tint = varying(attribute('tint', 'vec4'));
   m.colorNode = Fn(() => {
     const p = positionWorld, id = int(uvm.z.add(0.5)).toVar(), uv = uvm.xy.mul(tile.element(id)).toVar(), lay = int(layer.element(id).add(0.5)), A = texture(s.a, uv).depth(lay).toVar(), Q = texture(s.n, uv).depth(lay).toVar(), n0 = normalize(normalWorld).mul(LOOK.real ? 1 : 1), n = bent(n0, p, uv, Q.xy.mul(2).sub(1)).toVar(); void faceDirection; void mix; void vec2;
-    seeThrough(p, key === 'ridden' ? float(0) /* rails are low: they never hide the rider */ : float(1).sub(cloth.element(id)) /* a flag you pass stays whole: it is gone in a blink */, cloth.element(id)); const near = smoothstep(95, 70, p.sub(env.rider).length()), vis = sunHigh(p).mul(mix(float(1), shadowNode, near));
+    seeThrough(p, key === 'ridden' || key === 'flag' ? float(0) /* rails are low and flagpoles thin: they never hide the rider */ : float(1).sub(cloth.element(id)) /* a flag you pass stays whole: it is gone in a blink */, cloth.element(id)); const near = smoothstep(95, 70, p.sub(env.rider).length()), vis = sunHigh(p).mul(mix(float(1), shadowNode, near));
     return haze(lit(p, { albedo: A.rgb.mul(tint.rgb), n, rough: key === 'ridden' && LOOK.real ? max(A.a, 0.6) : A.a, metal: key === 'ridden' && LOOK.real ? metal.element(id).mul(0.3) : metal.element(id) /* frosted steel: a clean mirror showed nothing but blue sky */, ao: Q.z.mul(tint.a), vis, thin: cloth.element(id).mul(0.5), glow: A.rgb.mul(tint.rgb).mul(glow.element(id)).mul(0.9) }), p);
-  })(); mats.set(key, m); return m;
+  })();
+  // A flagpole is thinner than the shadow picture can hold: in there it is drawn thicker, or its shadow breaks up into a smear
+  if (key === 'flag' && LOOK.real) m.castShadowPositionNode = N.positionLocal.add(N.normalLocal.mul(0.035));
+  mats.set(key, m); return m;
 }
 
 /** Many copies of one model. Each frame, the ones in view are handed to the right level of detail. */
