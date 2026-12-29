@@ -148,7 +148,7 @@ export function snowReal(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: an
   const back = pow(max(dot(view.negate(), env.sunDir), 0), 6), graze = pow(float(1).sub(max(dot(N1, view), 0)), 4); col = col.add(sun.mul(visC).mul(back.mul(graze.mul(0.1).add(raised.mul(1.1).min(0.3)))));
   const rough = mix(mix(float(0.62), 0.48, run), 0.36, crust.mul(0.8)); col = col.add(sun.mul(ggx(N1, view, env.sunDir, rough)).mul(vis).mul(0.03).mul(fresnel(vec3(0.6), max(dot(view, normalize(view.add(env.sunDir))), 0))));
   col = mix(col, surroundings(reflect(view.negate(), N1), float(0.6)), graze.mul(0.22));
-  const gd = smoothstep(170, 30, d).mul(vis).mul(smoothstep(0.02, 0.3, nl)); col = col.add(sun.mul(glitter(p, normalize(macro.add(vec3(b1.x, 0, b1.y))), view, d, mix(float(0.3), 0.5, off))).mul(gd).mul(smoothstep(0.75, 0.98, vis)).mul(42));
+  const gd = smoothstep(170, 30, d).mul(vis).mul(smoothstep(0.02, 0.3, nl)); col = col.add(sun.mul(glitter(p, normalize(macro.add(vec3(b1.x, 0, b1.y))), view, d, mix(float(0.045), 0.1, off))).mul(gd).mul(smoothstep(0.75, 0.98, vis)).mul(30));
   // A whole slope in the mountain's own shade: the eye opens up a little
   col = col.mul(mix(vec3(1.16, 1.13, 1.08), vec3(1), smoothstep(0, 0.6, sunTerrain)));
   // Rock on steep faces, with snow caught on ledges

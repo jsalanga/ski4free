@@ -38,8 +38,8 @@ function ropes(runs: THREE.Vector3[][]) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('out3', new THREE.Float32BufferAttribute(out, 3)); g.setIndex(ix); return g;
 }
 function ropeMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), d = N.positionGeometry.sub(N.cameraPosition).length(), r = N.max(float(0.035), d.mul(0.0006)), thin = varying(float(0.035).div(r));
-  m.positionNode = N.positionGeometry.add(attribute('out3', 'vec3').mul(r)); /* a widened far cable lets the sky through, as a thin one would */ m.colorNode = haze(mix(mix(env.skyLow, env.skyMid, 0.4), vec3(0.03, 0.035, 0.05), thin.mul(0.6).add(0.4)), positionWorld); return m;
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), d = N.positionGeometry.sub(N.cameraPosition).length(), r = N.max(float(0.035), d.mul(0.0009)), thin = varying(float(0.035).div(r));
+  m.positionNode = N.positionGeometry.add(attribute('out3', 'vec3').mul(r)); /* a widened far cable lets the sky through, as a thin one would */ m.colorNode = haze(mix(mix(env.skyLow, env.skyMid, 0.4), vec3(0.03, 0.035, 0.05), thin.mul(0.65).add(0.35)), positionWorld); return m;
 }
 /** Lift towers, cables and moving chairs for the whole resort. */
 export class Lifts {
