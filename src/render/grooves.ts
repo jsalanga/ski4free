@@ -4,7 +4,7 @@ import { env } from './env';
 import { N } from './tsl';
 const { attribute, varying, vec2, vec3, vec4, float, smoothstep, texture, uniform, max, abs, length, normalize, clamp } = N;
 
-const SPAN = 48, HALF = SPAN / 2, PX = 2048, MAX = 192;
+const SPAN = 48, HALF = SPAN / 2, PX = 3072, MAX = 192;
 export class Grooves {
   /** The one in use, or null when this look is off. */ static now: Grooves | null = null;
   private rt = new THREE.RenderTarget(PX, PX, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false }); private at0 = uniform(new THREE.Vector2(1e6, 1e6)); private off = uniform(new THREE.Vector2());
