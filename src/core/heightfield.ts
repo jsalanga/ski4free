@@ -91,10 +91,21 @@ export class TreeField {
 
 export interface MountainAssets { json: MountainJson; field: Heightfield; trees: TreeField; far: Float32Array; cover: Uint8Array }
 
+/** Downloads a file whole. When nothing arrives for a while, the connection is dropped and tried afresh: a stalled download otherwise holds the loading screen for minutes. */
+export async function steadyFetch(url: string, quiet = 12000, tries = 4): Promise<Response> {
+  for (let n = 1; ; n++) {
+    const stop = new AbortController(); let timer = setTimeout(() => stop.abort(), quiet); const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), quiet); };
+    try {
+      const r = await fetch(url, { signal: stop.signal }); alive(); if (!r.ok) throw Object.assign(new Error(`Could not load ${url} (${r.status})`), { final: r.status < 500 });
+      if (!r.body) return new Response(await r.arrayBuffer()); const parts: Uint8Array<ArrayBuffer>[] = [], from = r.body.getReader();
+      for (;;) { const { done, value } = await from.read(); if (done) break; alive(); parts.push(value); } return new Response(new Blob(parts));
+    } catch (e) { if (n >= tries || (e as { final?: boolean }).final) throw e; await new Promise(k => setTimeout(k, 400 * n)); } finally { clearTimeout(timer); }
+  }
+}
 export async function loadMountain(id: string, onProgress?: (f: number) => void): Promise<MountainAssets> {
   const base = `${import.meta.env.BASE_URL}mountains/${id}/`;
   let done = 0; const total = 5;
-  const get = async <T>(f: string, read: (r: Response) => Promise<T>) => { const r = await fetch(base + f, { signal: AbortSignal.timeout(120000) }); /* covers the body too: a stalled download ends in a message, not an endless loading screen */ if (!r.ok) throw new Error(`Could not load ${f} (${r.status})`); const v = await read(r); onProgress?.(++done / total); return v; };
+  const get = async <T>(f: string, read: (r: Response) => Promise<T>) => { const v = await read(await steadyFetch(base + f)); onProgress?.(++done / total); return v; };
   const buf = (r: Response) => r.arrayBuffer();
   const [json, h, far, cover, trees] = await Promise.all([get('mountain.json', r => r.json() as Promise<MountainJson>), get('height.bin', buf), get('far.bin', buf), get('cover.bin', buf), get('trees.bin', buf)]);
   return assemble(json, h, far, cover, trees);
