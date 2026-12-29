@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { env, noise, skyColor } from './env';
 import { LOOK } from './real';
 import { N } from './tsl';
-const { positionLocal, normalize, varying, vec2, vec3, float, smoothstep, mix, max, dot, pow, clamp, cameraPosition, positionWorld, attribute, texture, uv, uniform, cross } = N;
+const { positionLocal, normalize, varying, vec2, vec3, float, smoothstep, mix, max, dot, pow, clamp, cameraPosition, positionWorld, attribute, texture, uv, uniform, cross, fract, abs, sin, min } = N;
 /** Gradient sky with two drifting layers of painterly cel clouds and a stylised sun. */
 export function buildSky(): THREE.Mesh {
   const g = new THREE.SphereGeometry(1, 48, 32), m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }), d = normalize(varying(positionLocal));
@@ -68,7 +68,9 @@ export class PaintedClouds {
     // Thin edges glow when the sun is behind them
     const edge = smoothstep(0.95, 0.25, t.w); c = c.add(env.hazeSun.mul(edge.mul(0.5).add(0.06)).mul(pow(s, 6)).mul(0.9));
     c = mix(c, mix(env.skyLow, sunC, 0.35), smoothstep(0.6, 1, f.w).mul(0.4).add(f.y).min(0.9).mul(float(1).sub(f.z))); c = mix(c, vec3(1.02), f.z);
-    m.colorNode = c; m.opacityNode = t.w.mul(mix(float(1), 0.62, f.z)).mul(this.ready).mul(smoothstep(-0.03, 0.03, d.y)).mul(mix(float(1), smoothstep(0.999, 0.985, s).mul(0.6).add(0.4), f.z));
+    // Where a cloud runs to the side of its picture it ends in soft puffs, not in a straight cut
+    const cu = fract(u0.x.mul(4)), wob = abs(sin(u0.y.mul(71))).mul(0.022).add(abs(sin(u0.y.mul(167).add(1))).mul(0.011)), rim = smoothstep(wob.add(0.004), wob.add(0.016), min(cu, float(1).sub(cu)));
+    m.colorNode = c; m.opacityNode = t.w.mul(rim).mul(mix(float(1), 0.62, f.z)).mul(this.ready).mul(smoothstep(-0.03, 0.03, d.y)).mul(mix(float(1), smoothstep(0.999, 0.985, s).mul(0.6).add(0.4), f.z));
   }
   /** Fetches the picture the first time a painted sky is wanted, and drifts the clouds slowly. */
   update(cam: THREE.Camera) {
