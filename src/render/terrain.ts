@@ -17,14 +17,15 @@ export class Terrain {
   /** Fraction 0..1 of sunlight reaching a world position; shared with trees and props. */
   sunBaked: (wp: any, withTrees?: boolean) => any;
   dispose() { for (const t of [this.heightTex, this.surfTex, this.coverTex, this.groomTex, this.farMap]) t?.dispose(); }
-  constructor(readonly a: MountainAssets, shadowNode: any) {
+  constructor(readonly a: MountainAssets, shadowNode: any, rock?: Uint8Array) {
     // Ground trees with soft occlusion in the 4 m cover map
     { const c = a.cover, t = a.trees; for (let i = 0; i < t.count; i++) { const u = t.x[i] / 4 + 512, v = t.z[i] / 4 + 512, iu = Math.floor(u), iv = Math.floor(v); for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = iu + p, y = iv + q; if (x < 0 || y < 0 || x > 1023 || y > 1023) continue; const w = (1 - Math.abs(u - x)) * (1 - Math.abs(v - y)), k = (y * 1024 + x) * 4 + 3; c[k] = Math.max(70, c[k] * (1 - 0.42 * w)); } } }
     const f = a.field, n = f.n; this.shown = f.data; if (f.lift) { this.shown = new Float32Array(f.data); for (let i = 0; i < f.lift.length; i++) this.shown[i] += f.lift[i]; }
     this.heightTex = new THREE.DataTexture(this.shown as any, n, n, THREE.RedFormat, THREE.FloatType); this.heightTex.magFilter = this.heightTex.minFilter = THREE.NearestFilter; this.heightTex.needsUpdate = true;
     this.surf = new Uint16Array(n * n * 4); this.bakeNormals();
     this.surfTex = new THREE.DataTexture(this.surf as any, n, n, THREE.RGBAFormat, THREE.HalfFloatType); this.surfTex.magFilter = THREE.LinearFilter; this.surfTex.minFilter = THREE.LinearMipmapLinearFilter; this.surfTex.generateMipmaps = true; this.surfTex.anisotropy = 8;
-    this.coverTex = new THREE.DataTexture(a.cover as any, a.json.cover.size, a.json.cover.size, THREE.RGBAFormat); this.coverTex.magFilter = THREE.LinearFilter; this.coverTex.minFilter = THREE.LinearMipmapLinearFilter; this.coverTex.generateMipmaps = true; this.coverTex.needsUpdate = true;
+    let cover = a.cover; if (rock) { cover = new Uint8Array(a.cover); for (let i = 0; i < rock.length; i++) if (rock[i] > cover[i * 4 + 1]) cover[i * 4 + 1] = rock[i]; } /* a copy: what you ride on keeps its own map */
+    this.coverTex = new THREE.DataTexture(cover as any, a.json.cover.size, a.json.cover.size, THREE.RGBAFormat); this.coverTex.magFilter = THREE.LinearFilter; this.coverTex.minFilter = THREE.LinearMipmapLinearFilter; this.coverTex.generateMipmaps = true; this.coverTex.needsUpdate = true;
     const uvS = (p: any) => p.xz.div(2).add(n / 2 + 0.5).div(n), uvC = (p: any) => p.xz.div(4).add(512.5).div(1024);
     this.sunBaked = (wp, trees = true) => { const t = texture(this.surfTex, uvS(wp)); return trees ? t.w : t.z; };
     this.buildMinMax(); this.groomTex = new THREE.DataTexture(this.groom as any, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); this.groomTex.magFilter = this.groomTex.minFilter = THREE.LinearFilter; this.groomTex.needsUpdate = true;

@@ -23,7 +23,7 @@ import { buildRocks } from '../render/rocks';
 import { rockField } from './rocks';
 import { buildSky, PaintedClouds, type Skyline } from '../render/sky';
 import { Terrain } from '../render/terrain';
-import { snowDrifts } from '../render/drifts';
+import { builtOn, snowDrifts } from '../render/drifts';
 import { Forest } from '../render/trees';
 import { createUI } from '../ui';
 import { Bot } from './bot';
@@ -92,8 +92,8 @@ export class Game {
   /** Builds everything that belongs to one mountain. */
   private async raise(a: MountainAssets) {
     const e = this.engine, S = e.scene, add = (...o: THREE.Object3D[]) => { S.add(...o); this.standing.push(...o); }; this.assets = a; this.info = mountainInfo(a); this.course = null; this.rider = null; this.bakedPreset = ''; this.menuInit = false; this.ui.setLoading(0.65, 'Shaping the snow'); await tick();
-    a.field.lift = LOOK.real ? snowDrifts(a) : null; this.terrain = new Terrain(a, e.shadowNode); this.terrain.lodScale = e.cfg.lod; add(this.terrain.group); this.ui.setLoading(0.75, 'Planting the forest'); await tick();
-    growOn(a.json.id); this.forest = new Forest(a, this.terrain.sunBaked, e.shadowNode); this.forest.ranges = [...e.cfg.trees]; add(this.forest.group); this.aspens = a.trees.kind.includes(2) ? new Forest(a, this.terrain.sunBaked, e.shadowNode, undefined, true) : null; if (this.aspens) { this.aspens.ranges = [...e.cfg.trees]; add(this.aspens.group); } this.propMat = propMaterial(this.terrain.sunBaked, e.shadowNode); this.lifts = new Lifts(a, this.propMat, this.terrain.sunBaked, e.shadowNode); if (LOOK.models) { THINGS.build(e.shadowNode); await THINGS.lodge(a.json.id).catch(() => {}); if (!THINGS.group.parent) S.add(THINGS.group); const drift = LOOK.real ? buildSpindrift(a) : null; if (drift) add(drift); } add(this.lifts.group); add(buildRocks(a, rockField(a), this.terrain.sunBaked, e.shadowNode, e.tier === 'mobile' ? 0.25 : e.tier === 'medium' ? 0.6 : 1));
+    a.field.lift = null; const extra = LOOK.real ? snowDrifts(a, builtOn(a)) : null; a.field.lift = extra?.lift ?? null; this.terrain = new Terrain(a, e.shadowNode, extra?.rock); this.terrain.lodScale = e.cfg.lod; add(this.terrain.group); this.ui.setLoading(0.75, 'Planting the forest'); await tick();
+    growOn(a.json.id); this.forest = new Forest(a, this.terrain.sunBaked, e.shadowNode); this.forest.ranges = [...e.cfg.trees]; add(this.forest.group); this.aspens = a.trees.kind.includes(2) ? new Forest(a, this.terrain.sunBaked, e.shadowNode, undefined, true) : null; if (this.aspens) { this.aspens.ranges = [...e.cfg.trees]; add(this.aspens.group); } this.propMat = propMaterial(this.terrain.sunBaked, e.shadowNode); this.lifts = new Lifts(a, this.propMat, this.terrain.sunBaked, e.shadowNode); if (LOOK.models) { THINGS.build(e.shadowNode); await THINGS.lodge(a.json.id).catch(() => {}); if (!THINGS.group.parent) S.add(THINGS.group); const drift = LOOK.real ? buildSpindrift(a) : null; if (drift) add(drift); } add(this.lifts.group); add(buildRocks(a, rockField(a), this.terrain.sunBaked, e.shadowNode, e.tier === 'mobile' ? 0.25 : e.tier === 'medium' ? 0.6 : 1, extra?.rock));
     this.powder = new Powder(e.cfg.particles, a.field); add(this.powder.mesh); for (const d of ['ski', 'board'] as const) { const f = new RideEffects(this.powder, a.field, d === 'board', this.terrain.sunBaked, e.cfg.trackLen); for (const t of f.tracks) { t.mesh.visible = false; add(t.mesh); } this.fxs.set(d, f); }
     this.usePreset(this.mountain.preset); await tick();
   }
