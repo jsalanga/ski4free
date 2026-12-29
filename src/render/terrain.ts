@@ -12,6 +12,7 @@ export class Terrain {
   private mesh: THREE.Mesh; private inst: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
   private camU = uniform(new THREE.Vector3()); private minmax: Float32Array[] = []; private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private m4 = new THREE.Matrix4();
   private surf: Uint16Array; private groomTex: THREE.DataTexture; private groom = new Uint16Array(1024 * 1024 * 4);
+  /** Heights as drawn: the ground plus the drifts. */ private shown!: Float32Array;
   lodScale = 2.7;
   /** Fraction 0..1 of sunlight reaching a world position; shared with trees and props. */
   sunBaked: (wp: any, withTrees?: boolean) => any;
@@ -19,8 +20,8 @@ export class Terrain {
   constructor(readonly a: MountainAssets, shadowNode: any) {
     // Ground trees with soft occlusion in the 4 m cover map
     { const c = a.cover, t = a.trees; for (let i = 0; i < t.count; i++) { const u = t.x[i] / 4 + 512, v = t.z[i] / 4 + 512, iu = Math.floor(u), iv = Math.floor(v); for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = iu + p, y = iv + q; if (x < 0 || y < 0 || x > 1023 || y > 1023) continue; const w = (1 - Math.abs(u - x)) * (1 - Math.abs(v - y)), k = (y * 1024 + x) * 4 + 3; c[k] = Math.max(70, c[k] * (1 - 0.42 * w)); } } }
-    const f = a.field, n = f.n;
-    this.heightTex = new THREE.DataTexture(f.data as any, n, n, THREE.RedFormat, THREE.FloatType); this.heightTex.magFilter = this.heightTex.minFilter = THREE.NearestFilter; this.heightTex.needsUpdate = true;
+    const f = a.field, n = f.n; this.shown = f.data; if (f.lift) { this.shown = new Float32Array(f.data); for (let i = 0; i < f.lift.length; i++) this.shown[i] += f.lift[i]; }
+    this.heightTex = new THREE.DataTexture(this.shown as any, n, n, THREE.RedFormat, THREE.FloatType); this.heightTex.magFilter = this.heightTex.minFilter = THREE.NearestFilter; this.heightTex.needsUpdate = true;
     this.surf = new Uint16Array(n * n * 4); this.bakeNormals();
     this.surfTex = new THREE.DataTexture(this.surf as any, n, n, THREE.RGBAFormat, THREE.HalfFloatType); this.surfTex.magFilter = THREE.LinearFilter; this.surfTex.minFilter = THREE.LinearMipmapLinearFilter; this.surfTex.generateMipmaps = true; this.surfTex.anisotropy = 8;
     this.coverTex = new THREE.DataTexture(a.cover as any, a.json.cover.size, a.json.cover.size, THREE.RGBAFormat); this.coverTex.magFilter = THREE.LinearFilter; this.coverTex.minFilter = THREE.LinearMipmapLinearFilter; this.coverTex.generateMipmaps = true; this.coverTex.needsUpdate = true;
@@ -66,11 +67,11 @@ export class Terrain {
   setCourse(line: [number, number, number, number][]) {
     const g = this.groom, best = new Float32Array(1024 * 1024).fill(1e9), H = THREE.DataUtils.toHalfFloat; g.fill(0); let gone = 0;
     for (let i = 0; i < line.length - 1; i++) { const [ax, , az, hw] = line[i], [bx, , bz] = line[i + 1], dx = bx - ax, dz = bz - az, q = dx * dx + dz * dz || 1, ql = Math.sqrt(q), ci = Math.round(ax / 4 + 512), cj = Math.round(az / 4 + 512);
-      for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) { const u = ci + a, v = cj + b; if (u < 0 || v < 0 || u > 1023 || v > 1023) continue; const x = (u - 512) * 4 - ax, z = (v - 512) * 4 - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / q)), ex = x - dx * t, ez = z - dz * t, d = ex * ex + ez * ez, k = v * 1024 + u; if (d < best[k]) { best[k] = d; const s = (z * dx - x * dz) / ql, e = Math.max(0, Math.min(1, (hw + 3 - Math.sqrt(d)) / 5)); g[k * 4] = H(s); g[k * 4 + 1] = H(e); const w = (gone + t * ql) / 96 * Math.PI * 2; g[k * 4 + 2] = H(Math.sin(w)); g[k * 4 + 3] = H(Math.cos(w)); } } gone += ql; }
+      for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) { const u = ci + a, v = cj + b; if (u < 0 || v < 0 || u > 1023 || v > 1023) continue; const x = (u - 512) * 4 - ax, z = (v - 512) * 4 - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / q)), ex = x - dx * t, ez = z - dz * t, d = ex * ex + ez * ez, k = v * 1024 + u; if (d < best[k]) { best[k] = d; const s = (z * dx - x * dz) / ql, e = Math.max(0, Math.min(1, (hw + 3 - Math.sqrt(d)) / (LOOK.real ? Math.max(5, (hw - 5) * 0.95) : 5))); /* wide runs are freshly groomed down the middle and skied out towards the sides */ g[k * 4] = H(s); g[k * 4 + 1] = H(e); const w = (gone + t * ql) / 96 * Math.PI * 2; g[k * 4 + 2] = H(Math.sin(w)); g[k * 4 + 3] = H(Math.cos(w)); } } gone += ql; }
     this.groomTex.needsUpdate = true;
   }
   private bakeNormals() {
-    const { data, n, s } = this.a.field, o = this.surf, H = THREE.DataUtils.toHalfFloat, one = H(1);
+    const { n, s } = this.a.field, data = this.shown, o = this.surf, H = THREE.DataUtils.toHalfFloat, one = H(1);
     for (let j = 0; j < n; j++) { const u = Math.max(j - 1, 0) * n, d = Math.min(j + 1, n - 1) * n, r = j * n; for (let i = 0; i < n; i++) { const dx = (data[r + Math.min(i + 1, n - 1)] - data[r + Math.max(i - 1, 0)]) / (2 * s), dz = (data[d + i] - data[u + i]) / (2 * s), l = 1 / Math.sqrt(dx * dx + dz * dz + 1), k = (r + i) * 4; o[k] = H(-dx * l); o[k + 1] = H(-dz * l); o[k + 2] = one; o[k + 3] = one; } }
   }
   /** The mountains around, 64 m apart: slope (x, z), sun past the other ridges, and hollow or crest. */
@@ -88,7 +89,7 @@ export class Terrain {
   }
   /** Sweeps the sun across the heightfield once per preset: long terrain and tree shadows for free at run time. */
   bakeSun(sun: THREE.Vector3) {
-    const { data, n, s } = this.a.field, tr = this.a.trees, occ = new Float32Array(data), H = THREE.DataUtils.toHalfFloat, one = H(1), lut = new Uint16Array(256); for (let i = 0; i < 256; i++) lut[i] = H(i / 255);
+    const { n, s } = this.a.field, data = this.shown, tr = this.a.trees, occ = new Float32Array(data), H = THREE.DataUtils.toHalfFloat, one = H(1), lut = new Uint16Array(256); for (let i = 0; i < 256; i++) lut[i] = H(i / 255);
     for (let t = 0; t < tr.count; t++) { const i = Math.round(tr.x[t] / s + n / 2), j = Math.round(tr.z[t] / s + n / 2); if (i > 0 && j > 0 && i < n && j < n) { const k = j * n + i, y = data[k] + tr.h[t] * 0.8; if (y > occ[k]) occ[k] = y; } }
     const hx = sun.x, hz = sun.z, major = Math.abs(hz) >= Math.abs(hx), md = major ? hz : hx, mi = (major ? hx : hz) / Math.abs(md), dir = md > 0 ? 1 : -1;
     const drop = sun.y / Math.hypot(hx, hz) * s * Math.hypot(1, mi);
@@ -109,7 +110,7 @@ export class Terrain {
   }
   private buildMinMax() {
     // min/max heights per 32 m leaf, then reduced upwards for culling
-    const { data, n } = this.a.field, q = 128, leaf = new Float32Array(q * q * 2);
+    const { n } = this.a.field, data = this.shown, q = 128, leaf = new Float32Array(q * q * 2);
     for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { let a = 1e9, b = -1e9; for (let y = j * 16; y <= Math.min(j * 16 + 16, n - 1); y += 2) for (let x = i * 16; x <= Math.min(i * 16 + 16, n - 1); x += 2) { const v = data[y * n + x]; if (v < a) a = v; if (v > b) b = v; } leaf[(j * q + i) * 2] = a - 1; leaf[(j * q + i) * 2 + 1] = b + 1; }
     this.minmax[0] = leaf; for (let l = 1, s = q; s > 1; l++) { const p = this.minmax[l - 1], h = s / 2, o = new Float32Array(h * h * 2); for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) { let a = 1e9, b = -1e9; for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((j * 2 + y) * s + i * 2 + x) * 2; a = Math.min(a, p[k]); b = Math.max(b, p[k + 1]); } o[(j * h + i) * 2] = a; o[(j * h + i) * 2 + 1] = b; } this.minmax[l] = o; s = h; }
   }

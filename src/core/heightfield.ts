@@ -48,6 +48,15 @@ export class Heightfield {
     return h;
   }
   height(x: number, z: number): number { return this.base(x, z) + this.featureHeight(x, z); }
+  /** Snow drawn on top of the ground beside the runs, in metres. For looks only: riding never asks for it. */
+  lift: Float32Array | null = null;
+  liftAt(x: number, z: number): number {
+    const l = this.lift, n = this.n; if (!l) return 0;
+    const u = Math.max(0, Math.min(n - 1.001, x / this.s + this.half)), v = Math.max(0, Math.min(n - 1.001, z / this.s + this.half)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * n + i;
+    return (l[k] * (1 - f) + l[k + 1] * f) * (1 - g) + (l[k + n] * (1 - f) + l[k + n + 1] * f) * g;
+  }
+  /** Height of the snow as drawn. */
+  seen(x: number, z: number): number { return this.height(x, z) + this.liftAt(x, z); }
   /** Unit normal written to out. */
   normal(x: number, z: number, out: { x: number; y: number; z: number }, e = 0.6) {
     const dx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e), dz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e);

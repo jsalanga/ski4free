@@ -66,7 +66,7 @@ export class RiderModel {
   private level = 0;
   /** Skis and boards are stiff: on curved snow, tip them up and lift the rider so neither end goes under. */
   private settleGear(field: Heightfield) {
-    const half = this.disc === 'board' ? 0.62 : 0.74; let lift = 0; const sink = (g: THREE.Object3D, z: number) => { const q = tmpA.set(0, 0, z).applyMatrix4(g.matrixWorld); return Math.max(0, field.height(q.x, q.z) + 0.012 - q.y); };
+    const half = this.disc === 'board' ? 0.62 : 0.74; let lift = 0; const sink = (g: THREE.Object3D, z: number) => { const q = tmpA.set(0, 0, z).applyMatrix4(g.matrixWorld); return Math.max(0, field.seen(q.x, q.z) + 0.012 - q.y); };
     for (const g of this.gear) { const a = sink(g, half), b = sink(g, -half), m = sink(g, 0); g.rotateX(-Math.max(-0.2, Math.min(0.2, (a - b) / (2 * half)))); lift = Math.max(lift, m, Math.min(a, b), (a + b) / 2); }
     if (lift > 0.001) this.body.position.y += Math.min(0.18, lift); this.root.updateMatrixWorld(true);
   }

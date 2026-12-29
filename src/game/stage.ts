@@ -10,7 +10,7 @@ const IDLE = { mode: 'ground', speed: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0
 export class Stage {
   private at = new THREE.Vector3(); private yaw = 0; private turn = 0; private flat: Heightfield; model: RiderModel | null = null;
   private wide = false;
-  constructor(readonly mound: THREE.Mesh) { mound.visible = false; const self = this; this.flat = { height: () => self.at.y } as unknown as Heightfield; }
+  constructor(readonly mound: THREE.Mesh) { mound.visible = false; const self = this; this.flat = { height: () => self.at.y, seen: () => self.at.y } as unknown as Heightfield; }
   /** Stands the rider on a course line, facing back up at the camera. */
   open(line: [number, number, number, number][], field: Heightfield) {
     const i = Math.min(6, line.length - 2), p = line[i], q = line[Math.min(line.length - 1, i + 12)]; this.yaw = Math.atan2(q[0] - p[0], q[2] - p[2]); this.turn = 0; this.at.set(p[0], field.height(p[0], p[2]) + 0.35, p[2]); this.mound.position.copy(this.at); this.mound.visible = true;

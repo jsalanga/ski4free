@@ -23,6 +23,7 @@ import { buildRocks } from '../render/rocks';
 import { rockField } from './rocks';
 import { buildSky, PaintedClouds, type Skyline } from '../render/sky';
 import { Terrain } from '../render/terrain';
+import { snowDrifts } from '../render/drifts';
 import { Forest } from '../render/trees';
 import { createUI } from '../ui';
 import { Bot } from './bot';
@@ -91,7 +92,7 @@ export class Game {
   /** Builds everything that belongs to one mountain. */
   private async raise(a: MountainAssets) {
     const e = this.engine, S = e.scene, add = (...o: THREE.Object3D[]) => { S.add(...o); this.standing.push(...o); }; this.assets = a; this.info = mountainInfo(a); this.course = null; this.rider = null; this.bakedPreset = ''; this.menuInit = false; this.ui.setLoading(0.65, 'Shaping the snow'); await tick();
-    this.terrain = new Terrain(a, e.shadowNode); this.terrain.lodScale = e.cfg.lod; add(this.terrain.group); this.ui.setLoading(0.75, 'Planting the forest'); await tick();
+    a.field.lift = LOOK.real ? snowDrifts(a) : null; this.terrain = new Terrain(a, e.shadowNode); this.terrain.lodScale = e.cfg.lod; add(this.terrain.group); this.ui.setLoading(0.75, 'Planting the forest'); await tick();
     growOn(a.json.id); this.forest = new Forest(a, this.terrain.sunBaked, e.shadowNode); this.forest.ranges = [...e.cfg.trees]; add(this.forest.group); this.aspens = a.trees.kind.includes(2) ? new Forest(a, this.terrain.sunBaked, e.shadowNode, undefined, true) : null; if (this.aspens) { this.aspens.ranges = [...e.cfg.trees]; add(this.aspens.group); } this.propMat = propMaterial(this.terrain.sunBaked, e.shadowNode); this.lifts = new Lifts(a, this.propMat, this.terrain.sunBaked, e.shadowNode); if (LOOK.models) { THINGS.build(e.shadowNode); await THINGS.lodge(a.json.id).catch(() => {}); if (!THINGS.group.parent) S.add(THINGS.group); const drift = LOOK.real ? buildSpindrift(a) : null; if (drift) add(drift); } add(this.lifts.group); add(buildRocks(a, rockField(a), this.terrain.sunBaked, e.shadowNode, e.tier === 'mobile' ? 0.25 : e.tier === 'medium' ? 0.6 : 1));
     this.powder = new Powder(e.cfg.particles, a.field); add(this.powder.mesh); for (const d of ['ski', 'board'] as const) { const f = new RideEffects(this.powder, a.field, d === 'board', this.terrain.sunBaked, e.cfg.trackLen); for (const t of f.tracks) { t.mesh.visible = false; add(t.mesh); } this.fxs.set(d, f); }
     this.usePreset(this.mountain.preset); await tick();
@@ -186,7 +187,7 @@ export class Game {
   }
   closePhoto() { if (!this.photo) return; this.photo.dispose(); this.photo = null; this.uiRoot.style.visibility = ''; const c = this.chase.cam, b = this.before!; c.position.copy(b.position); c.quaternion.copy(b.quaternion); c.fov = b.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.engine.still.value = 0; (this.uiRoot.querySelector('[data-first]') as HTMLElement | null)?.focus({ preventScroll: true }); }
   private photoKey = ''; private aimPhoto() {
-    const v = this.photo!.v, c = this.chase.cam, p = this.pos, y = p.y + 0.95, x = p.x + Math.sin(v.yaw) * Math.cos(v.rise) * v.far, z = p.z + Math.cos(v.yaw) * Math.cos(v.rise) * v.far; c.position.set(x, Math.max(y + Math.sin(v.rise) * v.far, this.snow.height(x, z) + 0.35), z); c.up.set(0, 1, 0); c.fov = 42; c.lookAt(p.x, y, p.z); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const v = this.photo!.v, c = this.chase.cam, p = this.pos, y = p.y + 0.95, x = p.x + Math.sin(v.yaw) * Math.cos(v.rise) * v.far, z = p.z + Math.cos(v.yaw) * Math.cos(v.rise) * v.far; c.position.set(x, Math.max(y + Math.sin(v.rise) * v.far, this.snow.seen(x, z) + 0.35), z); c.up.set(0, 1, 0); c.fov = 42; c.lookAt(p.x, y, p.z); c.updateProjectionMatrix(); c.updateMatrixWorld();
     const k = `${v.yaw},${v.rise},${v.far}`; this.engine.still.value = k === this.photoKey ? this.engine.still.value + 1 : 0; this.photoKey = k; /* the longer it stands still, the finer it gets */
   }
   pause() { if (this.state !== 'ride' && this.state !== 'count') return; this.keepDistance(); this.resumeTo = this.state; this.state = 'paused'; this.input.riding = false; this.ui.show('paused'); }
@@ -210,7 +211,7 @@ export class Game {
       this.acc += dt; while (this.acc >= TUNING.step) { if (w && this.state === 'done') { this.acc = 0; break; } this.acc -= TUNING.step; this.copyPrev(); const i = this.state !== 'ride' ? { ...NO_INPUT, brake: r.mode === 'ground' ? 1 : 0 } : this.bot ? this.bot.input(r) : human; r.step(i); if (this.state === 'ride') { s.update(r, TUNING.step); if (w?.tick(TUNING.step)) this.pushOn(); } if (r.events.length) { for (const e of r.events) this.onEvent(e); r.events.length = 0; } }
       if (w && w.chase.events.length) this.yetiSays();
     }
-    const k = this.acc / TUNING.step; if (!w || this.state !== 'done') this.pos.set(this.prev.x + (r.x - this.prev.x) * k, this.prev.y + (r.y - this.prev.y) * k, this.prev.z + (r.z - this.prev.z) * k); const yaw = this.prev.yaw + (Math.abs(angleDiff(r.yaw - this.prev.yaw)) > 2 ? angleDiff(r.yaw - this.prev.yaw) : angleDiff(r.yaw - this.prev.yaw) * k);
+    const k = this.acc / TUNING.step; if (!w || this.state !== 'done') this.pos.set(this.prev.x + (r.x - this.prev.x) * k, this.prev.y + (r.y - this.prev.y) * k, this.prev.z + (r.z - this.prev.z) * k), this.pos.y += this.snow.liftAt(this.pos.x, this.pos.z); const yaw = this.prev.yaw + (Math.abs(angleDiff(r.yaw - this.prev.yaw)) > 2 ? angleDiff(r.yaw - this.prev.yaw) : angleDiff(r.yaw - this.prev.yaw) * k);
     if (w && dt > 0) { if (this.state === 'done') this.eaten(dt); else if (w.draw(dt, this.vis)) { this.audio.yeti('step', w.chase.near); this.chase.kick(0.12 * w.chase.near); } }
     if (dt > 0) { const m = this.model!; this.vis += (this.lit(this.pos) - this.vis) * Math.min(1, dt * 10); m.setLight(this.vis); this.dust.vis.value = this.vis; if (!w || this.state !== 'done') { m.update(r, f, dt, this.pos, yaw); this.fx!.update(r, dt, m.footL, m.footR, this.pos); } this.chase.update(r, this.pos, f, dt); if (this.orbit) { const [a, l, h] = this.orbit, c = this.chase.cam; c.position.set(this.pos.x + Math.sin(yaw + a) * l, Math.max(this.pos.y + h, f.height(this.pos.x + Math.sin(yaw + a) * l, this.pos.z + Math.cos(yaw + a) * l) + 0.3), this.pos.z + Math.cos(yaw + a) * l); c.up.set(0, 1, 0); c.fov = 40; c.lookAt(this.pos.x, this.pos.y + 0.95, this.pos.z); c.updateProjectionMatrix(); c.updateMatrixWorld(); } }
     this.engine.speed.value += ((r.mode === 'crash' ? 0 : Math.max(0, Math.min(1, (r.speed - 17) / 15))) * this.chase.motion - this.engine.speed.value) * Math.min(1, dt * 4);

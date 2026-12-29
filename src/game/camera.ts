@@ -14,7 +14,7 @@ export class ChaseCamera {
    */
   private front(r: Rider, p: THREE.Vector3, field: Heightfield, slope: number, k: number) {
     const v = r.speed, tall = this.cam.aspect < 1, D = tall ? Math.max(32.5, 1.9 * v + 1) * 1.03 : 25 + 1.55 * v, H = D * (tall ? 0.62 : 0.42), e = k * k * (3 - 2 * k), a = this.run + Math.PI * (1 - e), x0 = this.pos.x - p.x, z0 = this.pos.z - p.z, near = Math.hypot(x0, z0), d = near + (D - near) * e, sx = Math.sin(a), cz = Math.cos(a);
-    const x = p.x + sx * d, z = p.z + cz * d, hill = p.y + slope * d * e, y = Math.max((this.pos.y - p.y) * (1 - e) + p.y * (1 - e) + (hill + H) * e, field.height(x, z) + 1.5 + 7 * e);
+    const x = p.x + sx * d, z = p.z + cz * d, hill = p.y + slope * d * e, y = Math.max((this.pos.y - p.y) * (1 - e) + p.y * (1 - e) + (hill + H) * e, field.seen(x, z) + 1.5 + 7 * e);
     this.cam.position.set(x, y, z); const fov = (tall ? 62 : 40), dx = p.x - x, dy = p.y + 1 - y, dz = p.z - z, h = Math.hypot(dx, dz), pitch = Math.atan2(dy, h) - Math.atan((tall ? 0.24 : 0.23) * Math.tan(fov * Math.PI / 360)) * e, l = Math.hypot(h, dy); this.aim.set(x + dx / h * Math.cos(pitch) * l, y + Math.sin(pitch) * l, z + dz / h * Math.cos(pitch) * l);
     this.cam.up.set(0, 1, 0); this.cam.lookAt(this.aim); this.cam.fov = this.fov + (fov - this.fov) * e; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
@@ -28,13 +28,13 @@ export class ChaseCamera {
     const face = r.yaw + (r.switchStance ? Math.PI : 0) - (r.discipline === 'board' ? 0.2 : 0); let best = 1e9, to = face;
     for (const o of [0.55, -0.55, 0.25, -0.25, 0.9, -0.9, 1.3, -1.3]) {
       const x = Math.sin(face + o), z = Math.cos(face + o); let cost = Math.abs(o); for (const [d, w, k] of [[5.4, 3, 9], [2.8, 2, 9], [-5, 4, 4], [-11, 5, 1.5]]) trees.near(p.x + x * d, p.z + z * d, w, () => { cost += k; });
-      cost += Math.max(0, field.height(p.x + x * 5.4, p.z + z * 5.4) - p.y - 0.8) * 4; if (cost < best) { best = cost; to = face + o; }
+      cost += Math.max(0, field.seen(p.x + x * 5.4, p.z + z * 5.4) - p.y - 0.8) * 4; if (cost < best) { best = cost; to = face + o; }
     }
     const from = Math.atan2(this.pos.x - p.x, this.pos.z - p.z); this.show = { a: from, to: from + angleDiff(to - from), d: Math.hypot(this.pos.x - p.x, this.pos.z - p.z), h: this.pos.y - p.y, far };
   }
   private present(p: THREE.Vector3, field: Heightfield, dt: number) {
     const s = this.show!, k = 1 - Math.exp(-2.6 * dt); s.a += (s.to - s.a) * k; s.d += (s.far - s.d) * k; s.h += (s.far * 0.24 - s.h) * k; const x = p.x + Math.sin(s.a) * s.d, z = p.z + Math.cos(s.a) * s.d;
-    this.pos.set(x, Math.max(p.y + s.h, field.height(x, z) + 0.8), z); this.look.lerp(this.aim.set(p.x, p.y + (s.far > 6 ? 1.75 : 1.05), p.z), 1 - Math.exp(-6 * dt)); this.fov += ((this.cam.aspect < 1 ? 58 : 40) - this.fov) * k; this.roll *= 1 - k;
+    this.pos.set(x, Math.max(p.y + s.h, field.seen(x, z) + 0.8), z); this.look.lerp(this.aim.set(p.x, p.y + (s.far > 6 ? 1.75 : 1.05), p.z), 1 - Math.exp(-6 * dt)); this.fov += ((this.cam.aspect < 1 ? 58 : 40) - this.fov) * k; this.roll *= 1 - k;
     this.cam.position.copy(this.pos); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.look); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
   update(r: Rider, p: THREE.Vector3, field: Heightfield, dt: number) {
@@ -45,7 +45,7 @@ export class ChaseCamera {
     const dist = 3.9 + sp * 1.0 + this.airB * 1.5 - this.low * 0.25, height = 1.55 + sp * 0.15 + this.airB * 0.45 - this.low * 0.55 - slope * dist * 0.72, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
     const want = new THREE.Vector3(p.x - fx * dist - rx * r.lean * 0.75 * this.motion, p.y + height, p.z - fz * dist - rz * r.lean * 0.75 * this.motion);
     this.pos.x += (want.x - this.pos.x) * K(15); this.pos.z += (want.z - this.pos.z) * K(15); this.pos.y += (want.y - this.pos.y) * K(11); this.pos.x += r.vx * dt * 0.9 * (1 - K(15)); this.pos.z += r.vz * dt * 0.9 * (1 - K(15)); this.pos.y += this.vy * dt * 0.8 * (1 - K(11));
-    let g = -1e9; for (const s of [0, 0.35, 0.7]) g = Math.max(g, field.height(this.pos.x + (p.x - this.pos.x) * s, this.pos.z + (p.z - this.pos.z) * s) + 1.25 - s * 0.9 - Math.max(0, (p.y + 1 - this.pos.y)) * s * 0); if (this.pos.y < g) this.pos.y = g;
+    let g = -1e9; for (const s of [0, 0.35, 0.7]) g = Math.max(g, field.seen(this.pos.x + (p.x - this.pos.x) * s, this.pos.z + (p.z - this.pos.z) * s) + 1.25 - s * 0.9 - Math.max(0, (p.y + 1 - this.pos.y)) * s * 0); if (this.pos.y < g) this.pos.y = g;
     const ahead = 5.5 + sp * 5; this.aim.set(p.x + fx * ahead, p.y + 1.15 + slope * ahead * 0.8, p.z + fz * ahead); this.look.lerp(this.aim, K(13)); this.look.x += r.vx * dt * (1 - K(13)); this.look.y += this.vy * dt * (1 - K(13)); this.look.z += r.vz * dt * (1 - K(13));
     this.shake *= Math.exp(-6 * dt); const rum = (this.shake * 0.16 + (r.mode === 'ground' ? sp * sp * 0.012 : r.mode === 'rail' ? 0.012 : 0)) * this.motion, n = (k: number) => Math.sin(this.t * 31 * k + k * 9) * Math.sin(this.t * 17.3 * k + k);
     this.cam.position.set(this.pos.x + n(1) * rum, this.pos.y + n(1.3) * rum, this.pos.z + n(0.8) * rum); this.roll += (r.lean * 0.075 * sp * this.motion - this.roll) * K(5); this.cam.up.set(-rx * Math.sin(-this.roll), Math.cos(this.roll), -rz * Math.sin(-this.roll)); this.cam.lookAt(this.look); if (this.cam.aspect < 1) this.cam.rotateX(-0.15 * (1 - this.turned)); /* upright phones: the rider rides higher, clear of the buttons */
