@@ -3,7 +3,7 @@ import type { MountainAssets } from '../core/heightfield';
 import { env, haze, noise } from './env';
 import { LOOK, SHADE, skyLight, snowReal, sunLight } from './real';
 import { N } from './tsl';
-const { attribute, positionGeometry, vec2, vec3, vec4, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, max, min, pow, abs, sin, cos, varying, uniform, length, Fn, reflect, step } = N;
+const { attribute, positionGeometry, vec2, vec3, vec4, float, int, ivec2, floor, fract, clamp, mix, smoothstep, textureLoad, texture, positionWorld, cameraPosition, normalize, dot, max, min, pow, abs, sin, cos, varying, uniform, length, Fn, If, reflect, step } = N;
 
 const GRID = 32, HALF = 2048;
 export class Terrain {
@@ -52,12 +52,18 @@ export class Terrain {
     mat.colorNode = this.snowShader(uvS, uvC, shadowNode);
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.group.add(this.mesh);
     this.group.add(this.buildFar());
+    if (LOOK.real && this.farColor) { // the last stretch of detailed ground takes on the colours of the far mountains, so no straight edge shows between them
+      const near = mat.colorNode as any, far = this.farColor, p = positionWorld, edge = smoothstep(1560, 1990, max(abs(p.x), abs(p.z)).add(noise(p.xz.mul(0.0061)).x.sub(0.5).mul(170))).mul(smoothstep(260, 640, p.sub(cameraPosition).length())); // never on snow close by: some runs lie near the border
+      mat.colorNode = Fn(() => { const c = vec3(near.xyz).toVar(), e = edge.toVar(); If(e.greaterThan(0.002), () => { c.assign(mix(c, vec3(far.xyz), e)); }); return c; })();
+    }
   }
   /** The groomer's map read as one smooth curve: joined up straight from point to point, grooves would kink every four metres in a bend. */
   private groomAt(uv: any) {
     if (!LOOK.real) return texture(this.groomTex, uv);
-    const st = uv.mul(1024).sub(0.5), i = floor(st), f = st.sub(i), f2 = f.mul(f), f3 = f2.mul(f), w1 = float(4).sub(f2.mul(6)).add(f3.mul(3)).div(6), w3 = f3.div(6), g1 = float(1).add(f.mul(3)).add(f2.mul(3)).sub(f3.mul(3)).div(6).add(w3), g0 = float(1).sub(g1), a = i.sub(0.5).add(w1.div(g0)).div(1024), b = i.add(1.5).add(w3.div(g1)).div(1024), T = (x: any, y: any) => texture(this.groomTex, vec2(x, y));
-    return T(a.x, a.y).mul(g0.x).add(T(b.x, a.y).mul(g1.x)).mul(g0.y).add(T(a.x, b.y).mul(g0.x).add(T(b.x, b.y).mul(g1.x)).mul(g1.y)).toVar();
+    // Blended here and not by the graphics card, which only knows 256 steps between two points: 1.6 cm, seen as stairs along every groove
+    const st = uv.mul(1024).sub(0.5), b = floor(st), i = ivec2(b), f = st.sub(b).toVar(), f2 = f.mul(f), f3 = f2.mul(f), w = [float(1).sub(f.mul(3)).add(f2.mul(3)).sub(f3).div(6).toVar(), float(4).sub(f2.mul(6)).add(f3.mul(3)).div(6).toVar(), float(1).add(f.mul(3)).add(f2.mul(3)).sub(f3.mul(3)).div(6).toVar(), f3.div(6).toVar()];
+    let sum: any = vec4(0); for (let y = 0; y < 4; y++) { let row: any = vec4(0); for (let x = 0; x < 4; x++) row = row.add(textureLoad(this.groomTex, clamp(i.add(ivec2(x - 1, y - 1)), ivec2(0, 0), ivec2(1023, 1023))).mul(w[x].x)); sum = sum.add(row.mul(w[y].y)); }
+    return sum.toVar();
   }
   private snowShader(uvS: any, uvC: any, shadowNode: any) {
     const p = positionWorld, s = texture(this.surfTex, uvS(p)), c = texture(this.coverTex, uvC(p));
@@ -156,12 +162,14 @@ export class Terrain {
     // The Wasatch in winter: open snow in the valleys and on sunny sides, forest mostly on the shaded north faces
     const utah = json.id === 'park-city' || json.id === 'canyons', woods = utah ? forest.mul(smoothstep(-300, -60, p.y.add(nz.x.sub(0.5).mul(260)))).mul(smoothstep(0.1, -0.16, nn.z.add(nf.z.sub(0.5).mul(0.22))).mul(0.8).add(0.12)) : forest;
     const col = real ? mix(mix(vec3(0.9, 0.93, 0.97), vec3(0.17, 0.15, 0.145), real ? smoothstep(0.1, 0.24, float(1).sub(bn.y).add(M.w.mul(0.05)).add(nf.z.sub(0.5).mul(0.1))).mul(utah ? 0.55 : 0.85) : rock), vec3(0.035, 0.062, 0.06).mul(nf.z.add(0.5)), woods.mul(mix(float(0.7), smoothstep(0.3, 0.62, mix(noise(rotP.mul(0.031)).z, noise(p.xz.mul(0.017)).x, 0.5)).mul(0.5).add(0.45), smoothstep(3400, 1500, away)).mul(patch.mul(0.85).add(0.2).add(M.w.negate().mul(0.5)).clamp(0, 1)))).mul(glow(0.8)) : mix(mix(sn, rk, rock.mul(utah ? 0.5 : 0.85)), fo, woods.mul(0.92));
+    this.farColor = haze(col, p);
     if (wet.some(v => v > 0)) { // open water: dark blue, the sky towards the far shore, and a path of light under the sun
       const near = varying(attribute('wet', 'float')), w = smoothstep(0.44, 0.56, near.add(nf.z.sub(0.5).mul(0.12))), shore = smoothstep(0.12, 0.4, near), v = normalize(cameraPosition.sub(p)), rp = noise(p.xz.mul(0.006)), h = normalize(v.add(env.sunDir).add(vec3(rp.x.sub(0.5).mul(0.09), 0, rp.y.sub(0.5).mul(0.09)))), water = mix(vec3(0.015, 0.075, 0.17).mul(env.bounce.add(0.35)), env.skyMid.mul(0.62), pow(float(1).sub(max(v.y, 0)), 5).mul(0.75)).mul(rp.z.sub(0.5).mul(0.3).add(1.12)).add(env.sun.mul(pow(max(h.y, 0), 260).mul(1.1)));
       m.colorNode = mix(mix(haze(col, p), haze(sn.mul(0.98), p), shore.mul(0.8)), mix(water, haze(water, p), 0.5), w); return this.skyline(g, m);
     }
     m.colorNode = haze(col, p); return this.skyline(g, m);
   }
+  private farColor: any = null;
   private skyline(g: THREE.BufferGeometry, m: THREE.Material) {
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; return mesh;
   }
