@@ -53,7 +53,7 @@ export class EndlessTerrain {
   private uvC = (p: any) => vec2(p.x.div(4).add(CCOLS / 2 + 0.5).div(CCOLS), p.z.div(4).add(0.5).div(this.world.field.rows / 2));
   featureMaterial(shadowNode: any) {
     if (this.featureMat) return this.featureMat; const m = new THREE.MeshBasicNodeMaterial(), p = positionWorld, s = texture(this.surfTex, this.uvS(p)), g = N.normalWorld;
-    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, this.uvC(p)), shadowNode, texture(this.groomTex, this.uvC(p))); return this.featureMat = m;
+    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, this.uvC(p)), shadowNode, texture(this.groomTex, this.uvC(p)), true); return this.featureMat = m;
   }
   note(c: Chunk) { this.range.set(c.data.range, c.slot * 40); }
   /** Before the first frame of a mountain: fill the whole textures in memory, to be sent once. */

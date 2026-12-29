@@ -62,7 +62,7 @@ export class Terrain {
   featureMaterial(shadowNode: any) {
     if (this.featureMat) return this.featureMat;
     const m = new THREE.MeshBasicNodeMaterial(), n = this.a.field.n, p = positionWorld, uv = p.xz.div(2).add(n / 2 + 0.5).div(n), s = texture(this.surfTex, uv), g = N.normalWorld, uc = p.xz.div(4).add(512.5).div(1024);
-    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, texture(this.groomTex, uc)); return this.featureMat = m;
+    m.colorNode = snowSurface(p, g.x, g.z, s.z, s.w, texture(this.coverTex, uc), shadowNode, texture(this.groomTex, uc), true); return this.featureMat = m;
   }
   /** Stores metres across the active course so corduroy follows the run. R = lateral distance, G = groomed amount, BA = place along the run as a turn of 96 m (for old ski tracks). */
   setCourse(line: [number, number, number, number][]) {
@@ -162,8 +162,8 @@ export class Terrain {
 }
 
 /** The signature snow: cel-toned light over realistic micro detail, corduroy, wind ripples, rock and sparkle. */
-export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any, gr: any) {
-  if (LOOK.real) return snowReal(p, nx, nz, sunTerrain, sunTrees, cover, shadowNode, gr);
+export function snowSurface(p: any, nx: any, nz: any, sunTerrain: any, sunTrees: any, cover: any, shadowNode: any, gr: any, built = false) {
+  if (LOOK.real) return snowReal(p, nx, nz, sunTerrain, sunTrees, cover, shadowNode, gr, built);
   const v = cameraPosition.sub(p), d = v.length(), view = v.div(d), near = smoothstep(70, 8, d), mid = smoothstep(420, 60, d);
   const macro = normalize(vec3(nx, max(float(1).sub(nx.mul(nx)).sub(nz.mul(nz)), 0.01).sqrt(), nz));
   const n1 = noise(p.xz.mul(0.021)), n2 = noise(p.xz.mul(0.13)), n3 = noise(p.xz.add(vec2(p.y.mul(0.6), p.y.mul(-0.5))).mul(0.9)), nBig = noise(p.xz.mul(0.0043).add(env.broad));
