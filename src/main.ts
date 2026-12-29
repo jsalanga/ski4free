@@ -10,6 +10,6 @@ function fatal(message: string) {
 let game: Game | null = null;
 registerPwa(() => game?.ui?.screen === 'ride', () => !!game && game.state !== 'boot' && game.state !== 'menu');
 try {
-  game = new Game(document.getElementById('view') as HTMLCanvasElement, document.getElementById('ui')!); (window as any).__game = game; game.onFatal = fatal;
+  game = new Game(document.getElementById('view') as HTMLCanvasElement, document.getElementById('ui')!); (window as any).__game = game; try { sessionStorage.removeItem('again'); } catch { /* private mode */ } game.onFatal = fatal;
   game.boot().catch(e => { console.error(e); const net = /fetch|network|load|http/i.test(String(e?.message)); fatal(net ? 'The mountain could not load. Check your connection, then reload.' : 'This browser could not start the 3D graphics. Try updating it, or turn on hardware acceleration in its settings.'); });
 } catch (e) { console.error(e); fatal('The game could not start. Reload to try again.'); }
