@@ -23,6 +23,9 @@ export class Cinema {
     q('light', this.lightNode()); q('fog', this.fogNode()); q('mixed', this.mixNode()); q('settle', this.settleNode()); q('copy', texture(this.out.texture, screenUV));
   }
   private depthAt(uv: any) { return texture(this.scene.depthTexture!, uv).x; }
+  /** The same measured from the camera: world positions run to thousands of metres, too coarse on a graphics card to compare points millimetres apart. */
+  private rVP = uniform(new THREE.Matrix4()); private irVP = uniform(new THREE.Matrix4()); private before = new THREE.Matrix4(); private tmp = new THREE.Matrix4();
+  private rel(uv: any, z: any) { const h = this.irVP.mul(vec4(uv.x.mul(2).sub(1), uv.y.mul(-2).add(1), z, 1)); return h.xyz.div(h.w); }
   private world(uv: any, z: any) { const h = this.iVP.mul(vec4(uv.x.mul(2).sub(1), uv.y.mul(-2).add(1), z, 1)); return h.xyz.div(h.w); }
   /** Noise that a few frames average away. */
   private grain(k: number) { return fract(fract(dot(floor(screenCoordinate.xy).add(this.frame.mul(5.588238)), vec2(0.06711056, 0.00583715))).mul(52.9829189).add(k * 0.618)); }
@@ -77,11 +80,13 @@ export class Cinema {
         const P = this.world(uv, z).toVar(), D = length(P.sub(this.cam)).toVar(), li = this.up(this.light.texture, uv, z), l = dot(c, vec3(0.2126, 0.7152, 0.0722)), dark = smoothstep(0.85, 0.2, l);
         // Contact shadows: a short ray towards the sun, for skis, poles, trunks and posts
         const S = this.cfg.contactSteps, reach = clamp(D.mul(0.05), 0.35, 5), hit = float(0).toVar(), j = this.grain(4);
-        If(D.lessThan(160), () => { Loop(S, ({ i }: any) => {
-          const t = float(i).add(j).div(S), Q = P.add(env.sunDir.mul(reach.mul(t).add(D.mul(0.0012)))), h = this.VP.mul(vec4(Q, 1)), s = h.xyz.div(h.w), u = vec2(s.x.mul(0.5).add(0.5), s.y.mul(-0.5).add(0.5)), W = this.world(u, this.depthAt(u)), gap = length(Q.sub(this.cam)).sub(length(W.sub(this.cam)));
+        // Snow turned away from the sun is dark already: a ray from there only runs into the slope itself
+        const e = vec2(2).div(this.size), sx = select(uv.x.lessThan(0.5), float(1), float(-1)), sy = select(uv.y.lessThan(0.5), float(1), float(-1)), uX = uv.add(vec2(e.x.mul(sx), 0)), uY = uv.add(vec2(0, e.y.mul(sy))), R = this.rel(uv, z).toVar(), nr = cross(this.rel(uX, this.depthAt(uX)).sub(R), this.rel(uY, this.depthAt(uY)).sub(R)).toVar(), face = normalize(nr.mul(select(dot(nr, R).greaterThan(0), float(-1), float(1))).add(vec3(0, 1e-9, 0))), sunny = smoothstep(0.02, 0.2, dot(face, env.sunDir)).toVar();
+        If(D.lessThan(160).and(sunny.greaterThan(0.01)), () => { Loop(S, ({ i }: any) => {
+          const t = float(i).add(j).div(S), Q = R.add(env.sunDir.mul(reach.mul(t).add(D.mul(0.0012)))), h = this.rVP.mul(vec4(Q, 1)), s = h.xyz.div(h.w), u = vec2(s.x.mul(0.5).add(0.5), s.y.mul(-0.5).add(0.5)), W = this.rel(u, this.depthAt(u)), gap = length(Q).sub(length(W));
           If(gap.greaterThan(D.mul(0.0014).add(0.006)).and(gap.lessThan(reach.mul(0.32).add(0.05))), () => { hit.assign(mix(pow(float(1).sub(t), 1.6), float(1).sub(t.mul(0.55)), smoothstep(10, 30, D))); Break(); });
         }); });
-        const shade = hit.mul(this.on.contact).mul(smoothstep(160, 90, D)).mul(smoothstep(0.12, 0.5, l)); c.assign(mix(c, c.mul(mix(vec3(0.42, 0.5, 0.68), vec3(1), 0)), shade));
+        const shade = hit.mul(sunny).mul(this.on.contact).mul(smoothstep(160, 90, D)).mul(smoothstep(0.12, 0.5, l)); c.assign(mix(c, c.mul(mix(vec3(0.42, 0.5, 0.68), vec3(1), 0)), shade));
         // Further away the depth picture is too coarse to shade nooks, and shows as streaks
         const close = smoothstep(380, 130, D).toVar(); const ao = mix(float(1), li.a, close.mul(this.on.light).mul(dark.mul(0.5).add(0.42))); c.mulAssign(mix(vec3(ao), pow(vec3(ao), vec3(1.12, 1.03, 0.9)), 0.8)); c.addAssign(li.rgb.mul(mix(vec3(0.5), clamp(c.div(max(l, 0.04)), 0, 1.6).mul(0.5), 0.6)).mul(dark.mul(0.35).add(0.1)).mul(this.on.light).mul(close));
       });
@@ -97,7 +102,7 @@ export class Cinema {
       for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const o = px.mul(vec2(x, y)), s = texture(T, uv.add(o)), k = Y(tone(max(s.rgb, 0))).toVar(), z = this.depthAt(uv.add(o)).toVar(); const own = x || y ? float(1).sub(clamp(s.a.sub(1).mul(4), 0, 1).mul(step(s.a, RIDER_MARK - 1)).mul(0.96)) : float(1); /* one bright flake must not let old shadows live on around it */ m1.addAssign(k.mul(own)); m2.addAssign(k.mul(k).mul(own)); mw.addAssign(own); if (x || y) If(k.x.greaterThan(top.x), () => { top.assign(vec4(k, own)); }); const e = vec2(x, y).add(this.jit), w = exp(dot(e, e).mul(-2.1)); sharp.addAssign(k.mul(w)); sw.addAssign(w); If(z.lessThan(zN), () => { zN.assign(z); off.assign(o); mark.assign(s.a); }); }
       // A single glint beside this spot would stretch what counts as plausible and keep old shadows alive as tiny squares
       { const r = mw.sub(top.w).max(1), a = m1.sub(top.xyz.mul(top.w)).div(r), v = max(m2.sub(top.xyz.mul(top.xyz).mul(top.w)).div(r).sub(a.mul(a)), 0).sqrt(); If(top.x.sub(a.x).greaterThan(v.x.mul(4).add(0.07)), () => { m1.subAssign(top.xyz.mul(top.w)); m2.subAssign(top.xyz.mul(top.xyz).mul(top.w)); mw.assign(r); }); }
-      const mean = m1.div(mw), dev = max(m2.div(mw).sub(mean.mul(mean)), 0).sqrt(), now = sharp.div(sw).toVar(), rider = step(RIDER_MARK - 1, mark), P = this.world(uv.add(off), min(zN, 0.9999999)).sub(this.step3.mul(rider)), h = this.pVP.mul(vec4(P, 1)), was = vec2(h.x.div(h.w).mul(0.5).add(0.5), h.y.div(h.w).mul(-0.5).add(0.5)).sub(off).toVar();
+      const mean = m1.div(mw), dev = max(m2.div(mw).sub(mean.mul(mean)), 0).sqrt(), now = sharp.div(sw).toVar(), rider = step(RIDER_MARK - 1, mark), P = this.rel(uv.add(off), min(zN, 0.9999999)).sub(this.step3.mul(rider)), h = this.pVP.mul(vec4(P, 1)), was = vec2(h.x.div(h.w).mul(0.5).add(0.5), h.y.div(h.w).mul(-0.5).add(0.5)).sub(off).toVar();
       const inside = step(0, was.x).mul(step(was.x, 1)).mul(step(0, was.y)).mul(step(was.y, 1)), speed = length(was.sub(uv).mul(this.size));
       // A sharp lookup, so detail survives many passes
       const sp = was.mul(this.size), t1 = floor(sp.sub(0.5)).add(0.5), f = sp.sub(t1).toVar(), w0 = f.mul(f.mul(f.mul(-0.5).add(1)).sub(0.5)), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1), w2 = f.mul(f.mul(f.mul(-1.5).add(2)).add(0.5)), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5)), w12 = w1.add(w2), a = t1.sub(1).div(this.size), b = t1.add(w2.div(w12)).div(this.size), c = t1.add(2).div(this.size), H = (u: any) => texture(this.hist.texture, u);
@@ -117,9 +122,9 @@ export class Cinema {
     const r = this.r as any, W = this.scene.width, H = this.scene.height, i = this.n = (this.n + 1) % 1024, jx = halton(i % 16 + 1, 2) - 0.5, jy = halton(i % 16 + 1, 3) - 0.5, e = cam.projectionMatrix.elements;
     const rp = env.rider.value as THREE.Vector3; if (cam.position.distanceToSquared(this.lastCam) > 900) this.cut = true; this.step3.value.copy(rp).sub(this.last); if (this.step3.value.lengthSq() > 100) this.step3.value.set(0, 0, 0); this.last.copy(rp); this.lastCam.copy(cam.position);
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.pj.copy(cam.projectionMatrix); e[8] += jx * 2 / W; e[9] += jy * 2 / H; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); this.jit.value.set(-jx, jy);
-    (this.VP.value as THREE.Matrix4).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (this.iVP.value as THREE.Matrix4).copy(this.VP.value as THREE.Matrix4).invert(); this.cam.value.copy(cam.position); this.frame.value = TICK.value = i % 64; this.focal.value = e[5] * 0.5; this.keep.value = this.cut ? 0 : 1; this.cut = false;
+    (this.VP.value as THREE.Matrix4).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); (this.iVP.value as THREE.Matrix4).copy(this.VP.value as THREE.Matrix4).invert(); this.cam.value.copy(cam.position); const T = this.tmp.makeTranslation(cam.position.x, cam.position.y, cam.position.z); (this.pVP.value as THREE.Matrix4).multiplyMatrices(this.before, T); (this.rVP.value as THREE.Matrix4).multiplyMatrices(this.VP.value as THREE.Matrix4, T); (this.irVP.value as THREE.Matrix4).copy(this.rVP.value as THREE.Matrix4).invert(); this.frame.value = TICK.value = i % 64; this.focal.value = e[5] * 0.5; this.keep.value = this.cut ? 0 : 1; this.cut = false;
     const pass = (name: string, t: THREE.RenderTarget) => { if (this.skip.has(name)) return; r.setRenderTarget(t); this.quads[name].render(r); };
     r.setRenderTarget(this.scene); r.render(scene, cam); pass('light', this.light); pass('fog', this.fog); pass('mixed', this.lit); pass('settle', this.out); pass('copy', this.hist); r.setRenderTarget(null);
-    cam.projectionMatrix.copy(this.pj); cam.projectionMatrixInverse.copy(this.pj).invert(); (this.pVP.value as THREE.Matrix4).copy(this.m);
+    cam.projectionMatrix.copy(this.pj); cam.projectionMatrixInverse.copy(this.pj).invert(); this.before.copy(this.m);
   }
 }
