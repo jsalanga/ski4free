@@ -9,9 +9,9 @@ export const SNOW_SUMMIT: MountainDef = {
   defs: {
     'summit-run': { name: 'Summit Run', tagline: 'Top to bottom, with Big Bear Lake shining beyond the trees.', rating: 'easier', conditions: 'Lake morning', preset: 'lake', medals: [5000, 16000, 40000], startSpeed: 6 },
     'miracle-mile': { name: 'Miracle Mile', tagline: 'A mile of rolling blue corduroy between the pines.', rating: 'more-difficult', conditions: 'Fresh groomers', preset: 'pines', medals: [6000, 20000, 50000], startSpeed: 7 },
-    'westridge': { name: 'Westridge Park', tagline: 'The long freestyle run off the top. Jumps, rails, repeat.', rating: 'more-difficult', ratingNote: 'Freestyle terrain on the trail map', conditions: 'Park laps', preset: 'socal', medals: [9000, 31000, 78000], startSpeed: 7 },
+    'westridge': { name: 'Westridge Park', tagline: 'The long freestyle run off the top. Jumps, rails, repeat.', rating: 'more-difficult', ratingNote: 'Freestyle terrain on the trail map', conditions: 'Park laps', preset: 'socal', sun: [330, 34], medals: [9000, 31000, 78000], startSpeed: 7 },
     'log-chute': { name: 'Log Chute', tagline: 'Easygoing up top, then it tips over.', rating: 'most-difficult', ratingNote: 'The upper half is More difficult', conditions: 'Afternoon shade', preset: 'alpenglow', medals: [6000, 20000, 50000], startSpeed: 6 },
-    'the-wall': { name: 'The Wall', tagline: 'Exactly what it sounds like. Then Miracle Mile to calm down.', rating: 'expert', ratingNote: 'Joins Six Road and Miracle Mile, both More difficult', conditions: 'Cold snap', preset: 'cold', medals: [8000, 27000, 66000], startSpeed: 5 },
+    'the-wall': { name: 'The Wall', tagline: 'Exactly what it sounds like. Then Miracle Mile to calm down.', rating: 'expert', ratingNote: 'Joins Six Road and Miracle Mile, both More difficult', conditions: 'Cold snap', preset: 'cold', sun: [45, 19], medals: [8000, 27000, 66000], startSpeed: 5 },
   },
 };
 export const BEAR_MOUNTAIN: MountainDef = {
@@ -19,7 +19,7 @@ export const BEAR_MOUNTAIN: MountainDef = {
   defs: {
     'easy-street': { name: 'Easy Street', tagline: 'Wide, mellow and full of small things to play on.', rating: 'easier', ratingNote: 'Freestyle terrain on the trail map', conditions: 'Sunny side', preset: 'socal', medals: [3500, 11000, 28000], startSpeed: 6 },
     'park-run': { name: 'Park Run', tagline: 'Bear is a park with a mountain attached. Start here.', rating: 'more-difficult', ratingNote: 'The lower part is Easier', conditions: 'Park day', preset: 'lake', medals: [9000, 31000, 78000], startSpeed: 7 },
-    'exhibition': { name: 'Exhibition', tagline: 'Steep off the top, then Silver Connection and Amusement Park.', rating: 'most-difficult', ratingNote: 'Finishes on Silver Connection and Amusement Park', conditions: 'Desert light', preset: 'alpenglow', medals: [7000, 24000, 60000], startSpeed: 6 },
+    'exhibition': { name: 'Exhibition', tagline: 'Steep off the top, then Silver Connection and Amusement Park.', rating: 'most-difficult', ratingNote: 'Finishes on Silver Connection and Amusement Park', conditions: 'Desert light', preset: 'alpenglow', sun: [345, 20], medals: [7000, 24000, 60000], startSpeed: 6 },
     'showtime': { name: 'Showtime', tagline: 'A steep opening act, a fast middle and a park to finish.', rating: 'most-difficult', ratingNote: 'Finishes on Expressway and Amusement Park', conditions: 'Cold snap', preset: 'cold', medals: [6000, 21000, 52000], startSpeed: 5 },
     'geronimo': { name: 'Geronimo', tagline: 'The steepest way off Bear Peak, and a long cruise home.', rating: 'expert', ratingNote: 'Finishes on Easy Street, which is Easier', conditions: 'High pines', preset: 'pines', medals: [8000, 28000, 70000], startSpeed: 5 },
   },

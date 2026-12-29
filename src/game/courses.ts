@@ -9,16 +9,16 @@ import { SNOW_VALLEY } from './snowvalley';
 import { LAYOUTS } from './layouts';
 import { rockField } from './rocks';
 
-export interface CourseDef { name: string; tagline: string; rating: Rating; ratingNote?: string; conditions: string; preset: string; medals: [number, number, number]; startSpeed: number }
+export interface CourseDef { name: string; tagline: string; rating: Rating; ratingNote?: string; conditions: string; preset: string; /** Where the sun stands on this run (degrees from north, height), when the weather's own sun would leave it in the shade or light it too evenly. */ sun?: [number, number]; medals: [number, number, number]; startSpeed: number }
 
 export const MAMMOTH: Record<string, CourseDef> = {
   'easy-rider': { name: 'Easy Rider', tagline: 'Gentle turns through the pines. The place to find your edges.', rating: 'easiest', conditions: 'Fresh groomers', preset: 'morning', medals: [4000, 12000, 30000], startSpeed: 5 },
   'broadway': { name: 'Broadway', tagline: 'Wide open, freshly combed and very fast. Straight to Main Lodge.', rating: 'slightly-difficult', conditions: 'Painted sky', preset: 'summer', medals: [9000, 32000, 80000], startSpeed: 7 },
   'saddle-main-park': { name: 'Saddle Bowl to Main Park', tagline: 'An open bowl, then the big jumps, rails and the pipe.', rating: 'difficult', ratingNote: 'Main Park is a terrain park and has no official trail rating', conditions: 'Park day', preset: 'noon', medals: [10000, 35000, 85000], startSpeed: 7 },
   'road-runner': { name: 'Road Runner', tagline: 'Three miles from the summit, around the back, all the way home.', rating: 'difficult', ratingNote: 'Lower section is rated Easiest to Slightly Difficult', conditions: 'Golden hour', preset: 'golden', medals: [11000, 38000, 95000], startSpeed: 6 },
-  'cornice': { name: 'Cornice Bowl', tagline: 'Drop the lip, let it run, link World Cup into Terry\'s.', rating: 'very-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Wind buff', preset: 'wind', medals: [13000, 45000, 115000], startSpeed: 6 },
-  'hangmans': { name: "Hangman's Hollow", tagline: 'A rocky hourglass off the summit. Commit, thread it, breathe.', rating: 'extremely-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Storm clearing', preset: 'storm', medals: [11000, 38000, 95000], startSpeed: 4 },
-  'climax': { name: 'Climax', tagline: 'The highest run on the mountain, straight under the gondola.', rating: 'extremely-difficult', ratingNote: 'Finishes on Dry Creek', conditions: 'Summit wind', preset: 'summit', medals: [5000, 17000, 42000], startSpeed: 5 },
+  'cornice': { name: 'Cornice Bowl', tagline: 'Drop the lip, let it run, link World Cup into Terry\'s.', rating: 'very-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Wind buff', preset: 'wind', sun: [30, 22], medals: [13000, 45000, 115000], startSpeed: 6 },
+  'hangmans': { name: "Hangman's Hollow", tagline: 'A rocky hourglass off the summit. Commit, thread it, breathe.', rating: 'extremely-difficult', ratingNote: 'Finishes on World Cup and Terry\'s Run', conditions: 'Storm clearing', preset: 'storm', sun: [30, 15], medals: [11000, 38000, 95000], startSpeed: 4 },
+  'climax': { name: 'Climax', tagline: 'The highest run on the mountain, straight under the gondola.', rating: 'extremely-difficult', ratingNote: 'Finishes on Dry Creek', conditions: 'Summit wind', preset: 'summit', sun: [110, 20], medals: [5000, 17000, 42000], startSpeed: 5 },
   'south-park': { name: 'South Park', tagline: 'Down Sunset, then the longest park on the mountain. Every hit has a next one.', rating: 'slightly-difficult', ratingNote: 'Starts on Sunset, an advanced run. The park itself has no official trail rating', conditions: 'Spring park laps', preset: 'spring', medals: [8000, 28000, 70000], startSpeed: 6 },
 };
 /** A mountain to pick. `credit` names the resort for the "not affiliated" line. */
