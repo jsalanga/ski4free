@@ -78,7 +78,7 @@ export class Forest {
     const nn = varying(rot(attribute('normal', 'vec3'))), sn = varying(attribute('snow', 'float')), ty = varying(g.y), rr = varying(rnd);
     m.colorNode = Fn(() => {
       const p = positionWorld, d = p.sub(cameraPosition).length();
-      if (lod === 0) { const toR = p.sub(cameraPosition), rd = env.rider.sub(cameraPosition).length(); const dither = fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); const fade = smoothstep(rd.sub(1), rd.mul(0.45), toR.length()); If(fade.mul(0.92).mul(step(rd, 40)).greaterThan(dither), () => { Discard(); }); }
+      if (lod === 0) { const toR = p.sub(cameraPosition), rd = env.rider.sub(cameraPosition).length(); const dither = fract(sin(floor(screenCoordinate.x).mul(12.9898).add(floor(screenCoordinate.y).mul(78.233))).mul(43758.5)); const fade = smoothstep(rd.sub(1), rd.mul(0.45), toR.length()); If(fade.mul(1.02).mul(step(rd, 40)).greaterThan(dither), () => { Discard(); }); }
       const vis = lod === 2 ? sunBaked(p.add(vec3(0, 0, 0)), false) : mix(sunBaked(p, false), shadowNode.mul(sunBaked(p, false)), smoothstep(95, 70, p.sub(env.rider).length()));
       if (this.bare) {
         const out = clamp(sn, 0, 1), scar = step(0.8, fract(sin(floor(ty.mul(46)).add(rr.mul(90)).mul(12.9)).mul(4375.5))).mul(step(sn, -0.5)), pale = mix(vec3(0.74, 0.72, 0.62), vec3(0.88, 0.87, 0.78), rr), twig = mix(vec3(0.42, 0.33, 0.28), vec3(0.54, 0.42, 0.33), rr);
